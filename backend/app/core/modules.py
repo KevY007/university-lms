@@ -24,11 +24,12 @@ def init_routers(app_: FastAPI) -> None:
     	admin.add_view(UserAdmin)
 
 origins = [
-    "*",
+    # "*",
 	# "http://localhost.tiangolo.com",
 	# "https://localhost.tiangolo.com",
-	# "http://localhost",
-	# "http://localhost:8080",
+	"http://localhost",
+	"http://localhost:3000",
+	"http://localhost:8080",
 ]
 
 def make_middleware() -> List[Middleware]:
