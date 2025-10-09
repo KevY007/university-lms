@@ -5,6 +5,7 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "alembic-postgresql-enum>=1.8.0",
     "alembic==1.13.2",
     "annotated-types==0.7.0",
     "anyio==4.4.0",
