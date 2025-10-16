@@ -15,7 +15,7 @@ class User(CommonModel):
     last_name = Column(String(50), nullable=True)
     email = Column(String(50), unique=True, index=True)
     password = Column(String(100))
-    role = Column(Enum(UserRole), default=UserRole.USER)
+    role = Column(Enum(UserRole), default=UserRole.STUDENT)
 
     def __repr__(self):
         return f"{self.email}"

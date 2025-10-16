@@ -7,7 +7,7 @@ interface RoleSpecificContentProps {
 export default function RoleSpecificContent({ user }: RoleSpecificContentProps) {
   const renderContent = () => {
     switch (user.role) {
-      case 'student':
+      case 'Student':
         return (
           <div className="space-y-2">
             <h3 className="text-lg font-semibold text-blue-600">Student Dashboard</h3>
@@ -18,10 +18,10 @@ export default function RoleSpecificContent({ user }: RoleSpecificContentProps) 
           </div>
         );
       
-      case 'faculty':
+      case 'Faculty':
         return (
           <div className="space-y-2">
-            <h3 className="text-lg font-semibold text-green-600">Teacher Dashboard</h3>
+            <h3 className="text-lg font-semibold text-green-600">Faculty Dashboard</h3>
             <p className="text-gray-600">Manage your classes and grade assignments</p>
             <div className="mt-4 p-3 bg-green-50 rounded-md">
               <p className="text-sm text-green-800">Pending: 3 assignments to grade</p>
@@ -29,7 +29,7 @@ export default function RoleSpecificContent({ user }: RoleSpecificContentProps) 
           </div>
         );
       
-      case 'admin':
+      case 'Admin':
         return (
           <div className="space-y-2">
             <h3 className="text-lg font-semibold text-purple-600">Admin Dashboard</h3>

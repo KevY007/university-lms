@@ -13,9 +13,13 @@ interface LoginResponse {
 
 interface User {
   id: string;
-  name: string;
+  first_name: string | null;
+  last_name: string | null;
   email: string;
-  role: 'student' | 'faculty' | 'admin';
+  role: 'Student' | 'Faculty' | 'Admin';
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
 }
 
 // Helper function to get auth token from localStorage or cookies

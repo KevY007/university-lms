@@ -43,7 +43,7 @@ async def create_new_user(user: UserCreate, db: Session = Depends(get_db)):
 
 # get all user
 @router.get(  # TODO: chnage pagination response to use genetic
-    "/", response_model=list[User], dependencies=[Depends(RoleChecker(["admin"]))]
+    "/", response_model=list[User], dependencies=[Depends(RoleChecker(["Admin"]))]
 )
 async def read_all_user(
     pagination: PaginationParams = Depends(), db: Session = Depends(get_db)
@@ -55,7 +55,7 @@ async def read_all_user(
 @router.get(
     "/{user_id}/",
     response_model=User,
-    dependencies=[Depends(RoleChecker(["admin", "user"]))],
+    dependencies=[Depends(RoleChecker(["Admin", "Student", "Faculty"]))],
 )
 async def read_user_by_id(user_id: int, db: Session = Depends(get_db)):
     return await user_functions.get_user_by_id(db, user_id)
@@ -63,7 +63,7 @@ async def read_user_by_id(user_id: int, db: Session = Depends(get_db)):
 
 # update user
 @router.patch(
-    "/{user_id}/", response_model=User, dependencies=[Depends(RoleChecker(["admin"]))]
+    "/{user_id}/", response_model=User, dependencies=[Depends(RoleChecker(["Admin"]))]
 )
 async def update_user(user_id: int, user: UserUpdate, db: Session = Depends(get_db)):
     print(f"Received data: {user.model_dump()}")
@@ -74,7 +74,7 @@ async def update_user(user_id: int, user: UserUpdate, db: Session = Depends(get_
 @router.delete(
     "/{user_id}/",
     #    response_model=User,
-    dependencies=[Depends(RoleChecker(["admin"]))],
+    dependencies=[Depends(RoleChecker(["Admin"]))],
 )
 async def delete_user(user_id: int, db: Session = Depends(get_db)):
     deleted_user = await user_functions.delete_user(db, user_id)

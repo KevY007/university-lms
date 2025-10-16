@@ -13,6 +13,13 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const router = useRouter();
 
+  const getDisplayName = (user: User): string => {
+    if (user.first_name || user.last_name) {
+      return `${user.first_name || ''} ${user.last_name || ''}`.trim();
+    }
+    return 'User';
+  };
+
   useEffect(() => {
     const getUser = async () => {
       try {
@@ -44,12 +51,12 @@ export default function DashboardPage() {
       <Card className="space-y-6">
         <div className="flex justify-between items-start">
           <div>
-            <h1 className="text-2xl font-bold">Welcome, {user.name}!</h1>
+            <h1 className="text-2xl font-bold">Welcome, {getDisplayName(user)}!</h1>
             <p className="text-gray-600">{user.email}</p>
           </div>
           <span className={`px-3 py-1 rounded-full text-xs font-semibold ${
-            user.role === 'student' ? 'bg-blue-100 text-blue-800' :
-            user.role === 'teacher' ? 'bg-green-100 text-green-800' :
+            user.role === 'Student' ? 'bg-blue-100 text-blue-800' :
+            user.role === 'Faculty' ? 'bg-green-100 text-green-800' :
             'bg-purple-100 text-purple-800'
           }`}>
             {user.role.charAt(0).toUpperCase() + user.role.slice(1)}
