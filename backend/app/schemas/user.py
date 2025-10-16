@@ -14,6 +14,7 @@ class UserCreate(UserBase):
     password: str
     first_name: str | None = None
     last_name: str | None = None
+    role: UserRole | None = None
 
 
 class UserLogin(UserBase):

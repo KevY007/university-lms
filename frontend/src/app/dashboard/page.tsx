@@ -6,7 +6,7 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import RoleSpecificContent from '@/components/RoleSpecificContent';
 import { fetchUser } from '@/lib/api';
-import { User } from '@/types';
+import { User } from '@/lib/api';
 
 export default function DashboardPage() {
   const [user, setUser] = useState<User | null>(null);

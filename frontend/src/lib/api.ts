@@ -11,7 +11,7 @@ interface LoginResponse {
   token_type: string;
 }
 
-interface User {
+export interface User {
   id: string;
   first_name: string | null;
   last_name: string | null;
@@ -22,45 +22,34 @@ interface User {
   updated_at: string;
 }
 
-// Helper function to get auth token from localStorage or cookies
 function getAuthToken(): string | null {
   if (typeof window === 'undefined') return null;
   
-  // Try localStorage first
   const localToken = localStorage.getItem('auth_token');
   if (localToken) return localToken;
-  
-  // Fallback to cookies
+
   const cookies = document.cookie.split(';');
   const tokenCookie = cookies.find(cookie => cookie.trim().startsWith('token='));
   return tokenCookie ? tokenCookie.split('=')[1] : null;
 }
 
-// Helper function to set auth token in localStorage and cookies
 function setAuthToken(token: string): void {
   if (typeof window === 'undefined') return;
   
-  // Store in localStorage
   localStorage.setItem('auth_token', token);
   
-  // Also store in cookie with 7 days expiration for server-side access
   const expires = new Date();
   expires.setDate(expires.getDate() + 7);
   document.cookie = `token=${token}; expires=${expires.toUTCString()}; path=/`;
 }
 
-// Helper function to remove auth token from localStorage and cookies
 function removeAuthToken(): void {
   if (typeof window === 'undefined') return;
   
-  // Remove from localStorage
   localStorage.removeItem('auth_token');
-  
-  // Remove from cookies
   document.cookie = 'token=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/';
 }
 
-// Login function
 export async function login(credentials: LoginCredentials): Promise<void> {
   try {
     const formData = new URLSearchParams();
@@ -92,7 +81,6 @@ export async function login(credentials: LoginCredentials): Promise<void> {
   }
 }
 
-// Fetch current user function
 export async function fetchUser(): Promise<User> {
   try {
     const token = getAuthToken();
@@ -124,12 +112,51 @@ export async function fetchUser(): Promise<User> {
   }
 }
 
-// Logout function
 export function logout(): void {
   removeAuthToken();
 }
 
-// Check if user is authenticated
 export function isAuthenticated(): boolean {
   return getAuthToken() !== null;
+}
+
+interface CreateUserRequest {
+  email: string;
+  password: string;
+  first_name?: string;
+  last_name?: string;
+  role?: 'Student' | 'Faculty' | 'Admin';
+}
+
+export async function createUser(userData: CreateUserRequest): Promise<User> {
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new Error('No authentication token found');
+    }
+
+    const response = await fetch(`${API_BASE_URL}/users/`, {
+      method: 'POST',
+      headers: {
+        'accept': 'application/json',
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+      body: JSON.stringify(userData),
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        removeAuthToken();
+        throw new Error('Unauthorized');
+      }
+      throw new Error('Failed to create user');
+    }
+
+    const user: User = await response.json();
+    return user;
+  } catch (error) {
+    console.error('Create user error:', error);
+    throw error;
+  }
 }
