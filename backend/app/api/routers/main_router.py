@@ -2,7 +2,7 @@ from typing import Any, Dict
 
 from fastapi import APIRouter
 
-from app.api.routers import auth, user, course
+from app.api.routers import auth, user, course, course_upload
 from app.api.routers import oauth2 as social_auth
 
 NOT_FOUND_RESPONSE: Dict[int | str, Dict[str, Any]] = {
@@ -31,6 +31,14 @@ router.include_router(
     course.router,
     prefix="/courses",
     tags=["courses"],
+    responses=NOT_FOUND_RESPONSE,
+)
+
+
+router.include_router(
+    course_upload.router,
+    prefix="/course-uploads",
+    tags=["course-uploads"],
     responses=NOT_FOUND_RESPONSE,
 )
 

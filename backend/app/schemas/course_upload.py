@@ -1,0 +1,55 @@
+from datetime import datetime
+from typing import Optional
+
+from pydantic import BaseModel
+
+from app.utils.constant.globals import UserRole
+
+
+class CourseUploadBase(BaseModel):
+    course_id: int
+    access_role: UserRole
+    name: str
+    location: str
+
+
+class CourseUploadCreate(BaseModel):
+    course_id: int
+    access_role: UserRole = UserRole.STUDENT
+    name: str
+    location: str = ""  # Will be set when file is saved
+
+
+class CourseUploadUpdate(BaseModel):
+    access_role: UserRole | None = None
+    name: str | None = None
+    location: str | None = None
+
+
+class CourseUpload(CourseUploadBase):
+    id: int
+    uploader_id: int
+    upload_time: datetime
+    is_active: bool
+    created_at: datetime
+    updated_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class CourseUploadWithDetails(CourseUpload):
+    course: Optional["Course"] = None
+    uploader: Optional["User"] = None
+
+    class Config:
+        from_attributes = True
+
+
+# Forward reference to avoid circular imports
+from app.schemas.course import Course
+from app.schemas.user import User
+
+# Update forward references
+CourseUploadWithDetails.model_rebuild()
+
