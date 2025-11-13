@@ -1,19 +1,78 @@
-import '@/styles/globals.css';
-import type { Metadata } from 'next';
+import type { Metadata } from "next";
+import "./css/main.css";
+import StoreProvider from "./_stores/StoreProvider";
+import DarkModeInitializer from "./_components/DarkModeInitializer";
+import Script from "next/script";
+
+const title = `UniWise`;
+
+const description = "UniWise - The future of education";
+
+const url = "https://uniwise.com";
+
+const image = `https://uniwise.com/og-image.png`;
+
+const imageWidth = "1920";
+
+const imageHeight = "960";
 
 export const metadata: Metadata = {
-  title: 'UniWise',
-  description: 'UniWise - The future of education',
+  title,
+  description,
+  icons: "/favicon.png",
+  twitter: {
+    card: "summary_large_image",
+    title,
+    description,
+    images: {
+      url: image,
+      width: imageWidth,
+      height: imageHeight,
+    },
+  },
+  openGraph: {
+    url,
+    title,
+    images: {
+      url: image,
+      width: imageWidth,
+      height: imageHeight,
+    },
+  },
 };
 
 export default function RootLayout({
   children,
-}: {
+}: Readonly<{
   children: React.ReactNode;
-}) {
+}>) {
   return (
-    <html lang="en">
-      <body>{children}</body>
+    <html lang="en" className="style-basic" suppressHydrationWarning>
+      <head>
+        <Script
+          id="dark-mode-init"
+          strategy="beforeInteractive"
+          dangerouslySetInnerHTML={{
+            __html: `
+              (function() {
+                try {
+                  const darkMode = localStorage.getItem('darkMode');
+                  if (darkMode === 'true' || (!darkMode && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                    document.documentElement.classList.add('dark', 'dark-scrollbars-compat');
+                    document.body.classList.add('dark-scrollbars');
+                  }
+                } catch (e) {}
+              })();
+            `,
+          }}
+        />
+      </head>
+      <body className="bg-gray-50 antialiased dark:bg-slate-800 dark:text-slate-100" suppressHydrationWarning>
+        <StoreProvider>
+          <DarkModeInitializer />
+          {children}
+        </StoreProvider>
+      </body>
     </html>
   );
 }

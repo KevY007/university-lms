@@ -24,7 +24,7 @@ def init_routers(app_: FastAPI) -> None:
     	admin.add_view(UserAdmin)
 
 origins = [
-    # "*",
+    "*",
 	# "http://localhost.tiangolo.com",
 	# "https://localhost.tiangolo.com",
 	"http://localhost",

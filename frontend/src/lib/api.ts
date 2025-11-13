@@ -12,7 +12,7 @@ interface LoginResponse {
 }
 
 export interface User {
-  id: string;
+  id: number;
   first_name: string | null;
   last_name: string | null;
   email: string;
@@ -88,7 +88,7 @@ export async function fetchUser(): Promise<User> {
       throw new Error('No authentication token found');
     }
 
-    const response = await fetch(`${API_BASE_URL}/users/me`, {
+    const response = await fetch(`${API_BASE_URL}/users/me/`, {
       method: 'GET',
       headers: {
         'accept': 'application/json',
@@ -157,6 +157,126 @@ export async function createUser(userData: CreateUserRequest): Promise<User> {
     return user;
   } catch (error) {
     console.error('Create user error:', error);
+    throw error;
+  }
+}
+
+// Course-related interfaces and functions
+export interface Course {
+  id: number;
+  name: string;
+  instructor_id: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+  instructor?: {
+    id: number;
+    email: string;
+    first_name: string | null;
+    last_name: string | null;
+  };
+}
+
+export interface RegisteredCourse {
+  id: number;
+  user_id: number;
+  course_id: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+  user?: User;
+  course?: Course;
+}
+
+export async function fetchCourses(page: number = 1, size: number = 10): Promise<Course[]> {
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new Error('No authentication token found');
+    }
+
+    const response = await fetch(`${API_BASE_URL}/courses/?page=${page}&size=${size}`, {
+      method: 'GET',
+      headers: {
+        'accept': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        removeAuthToken();
+        throw new Error('Unauthorized');
+      }
+      throw new Error('Failed to fetch courses');
+    }
+
+    const courses: Course[] = await response.json();
+    return courses;
+  } catch (error) {
+    console.error('Fetch courses error:', error);
+    throw error;
+  }
+}
+
+export async function fetchMyCourses(page: number = 1, size: number = 10): Promise<RegisteredCourse[]> {
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new Error('No authentication token found');
+    }
+
+    const response = await fetch(`${API_BASE_URL}/courses/my-courses/?page=${page}&size=${size}`, {
+      method: 'GET',
+      headers: {
+        'accept': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        removeAuthToken();
+        throw new Error('Unauthorized');
+      }
+      throw new Error('Failed to fetch my courses');
+    }
+
+    const courses: RegisteredCourse[] = await response.json();
+    return courses;
+  } catch (error) {
+    console.error('Fetch my courses error:', error);
+    throw error;
+  }
+}
+
+export async function fetchActiveCourses(page: number = 1, size: number = 10): Promise<Course[]> {
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new Error('No authentication token found');
+    }
+
+    const response = await fetch(`${API_BASE_URL}/courses/active/?page=${page}&size=${size}`, {
+      method: 'GET',
+      headers: {
+        'accept': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        removeAuthToken();
+        throw new Error('Unauthorized');
+      }
+      throw new Error('Failed to fetch active courses');
+    }
+
+    const courses: Course[] = await response.json();
+    return courses;
+  } catch (error) {
+    console.error('Fetch active courses error:', error);
     throw error;
   }
 }
