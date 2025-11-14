@@ -23,32 +23,41 @@ export function getMenuAside(role: User['role']): MenuAsideItem[] {
       label: "Dashboard",
     },
     {
-      href: "/dashboard/profile",
+      href: "/profile",
       label: "Profile",
       icon: mdiAccountCircle,
     },
   ];
 
-  // Role-specific menu items
+  // Role-specific menu items - all roles use the same /courses route
   if (role === "Admin") {
     return [
       ...baseMenu,
       {
-        href: "/dashboard/users",
+        href: "/users",
         label: "Users",
         icon: mdiAccountGroup,
       },
       {
-        href: "/dashboard/courses",
+        href: "/courses",
         label: "Courses",
         icon: mdiSchool,
       },
     ];
-  } else if (role === "Faculty" || role === "Student") {
+  } else if (role === "Faculty") {
     return [
       ...baseMenu,
       {
-        href: "/dashboard/courses",
+        href: "/courses",
+        label: "Courses",
+        icon: mdiBookEducation,
+      },
+    ];
+  } else if (role === "Student") {
+    return [
+      ...baseMenu,
+      {
+        href: "/courses",
         label: "Courses",
         icon: mdiBookEducation,
       },
@@ -66,7 +75,7 @@ export function getMenuNavBar(role: User['role']): MenuNavBarItem[] {
         {
           icon: mdiAccount,
           label: "My Profile",
-          href: "/dashboard/profile",
+          href: "/profile",
         },
         {
           icon: mdiCogOutline,

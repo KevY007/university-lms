@@ -48,7 +48,9 @@ async def create_new_user(user: UserCreate, db: Session = Depends(get_db)):
 async def read_all_user(
     pagination: PaginationParams = Depends(), db: Session = Depends(get_db)
 ):
-    return user_functions.read_all_user(db, pagination.page, pagination.size)
+    # Calculate skip: page 1 = skip 0, page 2 = skip size, etc.
+    skip = (pagination.page - 1) * pagination.size
+    return user_functions.read_all_user(db, skip, pagination.size)
 
 
 # get user by id

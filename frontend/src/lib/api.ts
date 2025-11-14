@@ -11,6 +11,74 @@ interface LoginResponse {
   token_type: string;
 }
 
+// Enhanced error class with detailed information
+export class ApiError extends Error {
+  status?: number;
+  statusText?: string;
+  responseBody?: any;
+  url?: string;
+
+  constructor(message: string, status?: number, statusText?: string, responseBody?: any, url?: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.statusText = statusText;
+    this.responseBody = responseBody;
+    this.url = url;
+  }
+}
+
+// Helper function to extract error details from response
+async function getErrorDetails(response: Response, url: string): Promise<{ message: string; body?: any }> {
+  let errorMessage = `Request failed: ${response.status} ${response.statusText}`;
+  let errorBody: any = null;
+
+  try {
+    const contentType = response.headers.get('content-type');
+    if (contentType && contentType.includes('application/json')) {
+      errorBody = await response.json();
+      if (errorBody.detail) {
+        // Handle both string and array detail formats
+        if (typeof errorBody.detail === 'string') {
+          errorMessage = errorBody.detail;
+        } else if (Array.isArray(errorBody.detail) && errorBody.detail.length > 0) {
+          // Extract message from validation error array
+          const firstError = errorBody.detail[0];
+          errorMessage = firstError.msg || firstError.message || JSON.stringify(firstError);
+        } else {
+          errorMessage = JSON.stringify(errorBody.detail);
+        }
+      } else if (errorBody.message) {
+        errorMessage = errorBody.message;
+      } else if (typeof errorBody === 'string') {
+        errorMessage = errorBody;
+      }
+    } else {
+      const text = await response.text();
+      if (text) {
+        errorBody = text;
+        errorMessage = text.length > 200 ? text.substring(0, 200) + '...' : text;
+      }
+    }
+  } catch (parseError) {
+    // If we can't parse the error, use the status text
+    console.warn('Failed to parse error response:', parseError);
+  }
+
+  // Log detailed error information for debugging (especially helpful for Safari)
+  // Only log to console, don't show popup
+  console.error('API Error Details:', {
+    url,
+    status: response.status,
+    statusText: response.statusText,
+    headers: Object.fromEntries(response.headers.entries()),
+    body: errorBody,
+    message: errorMessage,
+  });
+
+  return { message: errorMessage, body: errorBody };
+}
+
 export interface User {
   id: number;
   first_name: string | null;
@@ -51,6 +119,7 @@ function removeAuthToken(): void {
 }
 
 export async function login(credentials: LoginCredentials): Promise<void> {
+  const url = `${API_BASE_URL}/auth/login`;
   try {
     const formData = new URLSearchParams();
     formData.append('grant_type', 'password');
@@ -60,7 +129,7 @@ export async function login(credentials: LoginCredentials): Promise<void> {
     formData.append('client_id', '');
     formData.append('client_secret', '');
 
-    const response = await fetch(`${API_BASE_URL}/auth/login`, {
+    const response = await fetch(url, {
       method: 'POST',
       headers: {
         'accept': 'application/json',
@@ -70,25 +139,36 @@ export async function login(credentials: LoginCredentials): Promise<void> {
     });
 
     if (!response.ok) {
-      throw new Error('Login failed');
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Login failed', response.status, response.statusText, body, url);
     }
 
     const data: LoginResponse = await response.json();
     setAuthToken(data.access_token);
   } catch (error) {
-    console.error('Login error:', error);
-    throw error;
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    // Handle network errors or other exceptions
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Login error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Login failed: ${errorMessage}`, undefined, undefined, undefined, url);
   }
 }
 
 export async function fetchUser(): Promise<User> {
+  const url = `${API_BASE_URL}/users/me/`;
   try {
     const token = getAuthToken();
     if (!token) {
-      throw new Error('No authentication token found');
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
     }
 
-    const response = await fetch(`${API_BASE_URL}/users/me/`, {
+    const response = await fetch(url, {
       method: 'GET',
       headers: {
         'accept': 'application/json',
@@ -99,16 +179,26 @@ export async function fetchUser(): Promise<User> {
     if (!response.ok) {
       if (response.status === 401) {
         removeAuthToken();
-        throw new Error('Unauthorized');
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
       }
-      throw new Error('Failed to fetch user');
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to fetch user', response.status, response.statusText, body, url);
     }
 
     const user: User = await response.json();
     return user;
   } catch (error) {
-    console.error('Fetch user error:', error);
-    throw error;
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Fetch user error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to fetch user: ${errorMessage}`, undefined, undefined, undefined, url);
   }
 }
 
@@ -129,13 +219,14 @@ interface CreateUserRequest {
 }
 
 export async function createUser(userData: CreateUserRequest): Promise<User> {
+  const url = `${API_BASE_URL}/users/`;
   try {
     const token = getAuthToken();
     if (!token) {
-      throw new Error('No authentication token found');
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
     }
 
-    const response = await fetch(`${API_BASE_URL}/users/`, {
+    const response = await fetch(url, {
       method: 'POST',
       headers: {
         'accept': 'application/json',
@@ -148,16 +239,26 @@ export async function createUser(userData: CreateUserRequest): Promise<User> {
     if (!response.ok) {
       if (response.status === 401) {
         removeAuthToken();
-        throw new Error('Unauthorized');
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
       }
-      throw new Error('Failed to create user');
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to create user', response.status, response.statusText, body, url);
     }
 
     const user: User = await response.json();
     return user;
   } catch (error) {
-    console.error('Create user error:', error);
-    throw error;
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Create user error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to create user: ${errorMessage}`, undefined, undefined, undefined, url);
   }
 }
 
@@ -189,13 +290,14 @@ export interface RegisteredCourse {
 }
 
 export async function fetchCourses(page: number = 1, size: number = 10): Promise<Course[]> {
+  const url = `${API_BASE_URL}/courses/?page=${page}&size=${size}`;
   try {
     const token = getAuthToken();
     if (!token) {
-      throw new Error('No authentication token found');
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
     }
 
-    const response = await fetch(`${API_BASE_URL}/courses/?page=${page}&size=${size}`, {
+    const response = await fetch(url, {
       method: 'GET',
       headers: {
         'accept': 'application/json',
@@ -206,27 +308,38 @@ export async function fetchCourses(page: number = 1, size: number = 10): Promise
     if (!response.ok) {
       if (response.status === 401) {
         removeAuthToken();
-        throw new Error('Unauthorized');
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
       }
-      throw new Error('Failed to fetch courses');
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to fetch courses', response.status, response.statusText, body, url);
     }
 
     const courses: Course[] = await response.json();
     return courses;
   } catch (error) {
-    console.error('Fetch courses error:', error);
-    throw error;
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Fetch courses error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to fetch courses: ${errorMessage}`, undefined, undefined, undefined, url);
   }
 }
 
 export async function fetchMyCourses(page: number = 1, size: number = 10): Promise<RegisteredCourse[]> {
+  const url = `${API_BASE_URL}/courses/my-courses/?page=${page}&size=${size}`;
   try {
     const token = getAuthToken();
     if (!token) {
-      throw new Error('No authentication token found');
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
     }
 
-    const response = await fetch(`${API_BASE_URL}/courses/my-courses/?page=${page}&size=${size}`, {
+    const response = await fetch(url, {
       method: 'GET',
       headers: {
         'accept': 'application/json',
@@ -237,27 +350,38 @@ export async function fetchMyCourses(page: number = 1, size: number = 10): Promi
     if (!response.ok) {
       if (response.status === 401) {
         removeAuthToken();
-        throw new Error('Unauthorized');
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
       }
-      throw new Error('Failed to fetch my courses');
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to fetch my courses', response.status, response.statusText, body, url);
     }
 
     const courses: RegisteredCourse[] = await response.json();
     return courses;
   } catch (error) {
-    console.error('Fetch my courses error:', error);
-    throw error;
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Fetch my courses error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to fetch my courses: ${errorMessage}`, undefined, undefined, undefined, url);
   }
 }
 
 export async function fetchActiveCourses(page: number = 1, size: number = 10): Promise<Course[]> {
+  const url = `${API_BASE_URL}/courses/active/?page=${page}&size=${size}`;
   try {
     const token = getAuthToken();
     if (!token) {
-      throw new Error('No authentication token found');
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
     }
 
-    const response = await fetch(`${API_BASE_URL}/courses/active/?page=${page}&size=${size}`, {
+    const response = await fetch(url, {
       method: 'GET',
       headers: {
         'accept': 'application/json',
@@ -268,15 +392,303 @@ export async function fetchActiveCourses(page: number = 1, size: number = 10): P
     if (!response.ok) {
       if (response.status === 401) {
         removeAuthToken();
-        throw new Error('Unauthorized');
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
       }
-      throw new Error('Failed to fetch active courses');
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to fetch active courses', response.status, response.statusText, body, url);
     }
 
     const courses: Course[] = await response.json();
     return courses;
   } catch (error) {
-    console.error('Fetch active courses error:', error);
-    throw error;
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Fetch active courses error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to fetch active courses: ${errorMessage}`, undefined, undefined, undefined, url);
+  }
+}
+
+// Course management functions
+export interface CreateCourseRequest {
+  name: string;
+  instructor_id: number;
+}
+
+export async function createCourse(courseData: CreateCourseRequest): Promise<Course> {
+  const url = `${API_BASE_URL}/courses/`;
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+    }
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'accept': 'application/json',
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+      body: JSON.stringify(courseData),
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        removeAuthToken();
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
+      }
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to create course', response.status, response.statusText, body, url);
+    }
+
+    const course: Course = await response.json();
+    return course;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Create course error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to create course: ${errorMessage}`, undefined, undefined, undefined, url);
+  }
+}
+
+export async function deleteCourse(courseId: number): Promise<void> {
+  const url = `${API_BASE_URL}/courses/${courseId}/`;
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+    }
+
+    const response = await fetch(url, {
+      method: 'DELETE',
+      headers: {
+        'accept': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        removeAuthToken();
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
+      }
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to delete course', response.status, response.statusText, body, url);
+    }
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Delete course error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to delete course: ${errorMessage}`, undefined, undefined, undefined, url);
+  }
+}
+
+export interface UpdateCourseRequest {
+  name?: string;
+  instructor_id?: number;
+}
+
+export async function updateCourse(courseId: number, courseData: UpdateCourseRequest): Promise<Course> {
+  const url = `${API_BASE_URL}/courses/${courseId}/`;
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+    }
+
+    const response = await fetch(url, {
+      method: 'PATCH',
+      headers: {
+        'accept': 'application/json',
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+      body: JSON.stringify(courseData),
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        removeAuthToken();
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
+      }
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to update course', response.status, response.statusText, body, url);
+    }
+
+    const course: Course = await response.json();
+    return course;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Update course error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to update course: ${errorMessage}`, undefined, undefined, undefined, url);
+  }
+}
+
+// Fetch all users (for admin to select instructors)
+// Note: API has a maximum page size of 100
+export async function fetchUsers(page: number = 1, size: number = 100): Promise<User[]> {
+  // Enforce API limit
+  if (size > 100) {
+    size = 100;
+  }
+  const url = `${API_BASE_URL}/users/?page=${page}&size=${size}`;
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+    }
+
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'accept': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        removeAuthToken();
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
+      }
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to fetch users', response.status, response.statusText, body, url);
+    }
+
+    const users: User[] = await response.json();
+    return users;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Fetch users error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to fetch users: ${errorMessage}`, undefined, undefined, undefined, url);
+  }
+}
+
+// Update user
+export interface UpdateUserRequest {
+  first_name?: string;
+  last_name?: string;
+  is_active?: boolean;
+  role?: 'Student' | 'Faculty' | 'Admin';
+}
+
+export async function updateUser(userId: number, userData: UpdateUserRequest): Promise<User> {
+  const url = `${API_BASE_URL}/users/${userId}/`;
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+    }
+
+    const response = await fetch(url, {
+      method: 'PATCH',
+      headers: {
+        'accept': 'application/json',
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+      body: JSON.stringify(userData),
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        removeAuthToken();
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
+      }
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to update user', response.status, response.statusText, body, url);
+    }
+
+    const user: User = await response.json();
+    return user;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Update user error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to update user: ${errorMessage}`, undefined, undefined, undefined, url);
+  }
+}
+
+// Delete user
+export async function deleteUser(userId: number): Promise<void> {
+  const url = `${API_BASE_URL}/users/${userId}/`;
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+    }
+
+    const response = await fetch(url, {
+      method: 'DELETE',
+      headers: {
+        'accept': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        removeAuthToken();
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
+      }
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to delete user', response.status, response.statusText, body, url);
+    }
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Delete user error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to delete user: ${errorMessage}`, undefined, undefined, undefined, url);
   }
 }

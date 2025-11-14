@@ -4,6 +4,7 @@ from fastapi.middleware import Middleware
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 from typing import List
+import os
 
 # sqlalchemy
 from sqladmin import Admin, ModelView
@@ -23,14 +24,28 @@ def init_routers(app_: FastAPI) -> None:
     else:
     	admin.add_view(UserAdmin)
 
-origins = [
-    "*",
-	# "http://localhost.tiangolo.com",
-	# "https://localhost.tiangolo.com",
-	"http://localhost",
-	"http://localhost:3000",
-	"http://localhost:8080",
-]
+# CORS origins - when allow_credentials=True, we cannot use "*"
+# We need to specify actual origins. For development, we allow common localhost ports
+# and can be extended via environment variable
+
+# Get allowed origins from environment or use defaults
+ALLOWED_ORIGINS_ENV = os.getenv("ALLOWED_ORIGINS", "")
+if ALLOWED_ORIGINS_ENV:
+    # Parse comma-separated origins from environment
+    origins = [origin.strip() for origin in ALLOWED_ORIGINS_ENV.split(",") if origin.strip()]
+else:
+    # Default origins for development
+    origins = [
+        "http://localhost",
+        "http://localhost:3000",
+        "http://localhost:3001",
+        "http://localhost:8080",
+        "http://127.0.0.1:3000",
+        "http://127.0.0.1:3001",
+        "http://127.0.0.1:8080",
+        # Add common local network IPs (you may need to adjust these)
+        # "http://192.168.1.100:3000",  # Example: replace with your actual IP
+    ]
 
 def make_middleware() -> List[Middleware]:
     middleware = [
@@ -42,8 +57,9 @@ def make_middleware() -> List[Middleware]:
             CORSMiddleware,
             allow_origins=origins,
             allow_credentials=True,
-            allow_methods=["*"],
+            allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
             allow_headers=["*"],
+            expose_headers=["*"],
         ),
         # Middleware(SQLAlchemyMiddleware),
     ]
