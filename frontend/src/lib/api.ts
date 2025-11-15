@@ -289,7 +289,14 @@ export interface RegisteredCourse {
   course?: Course;
 }
 
-export async function fetchCourses(page: number = 1, size: number = 10): Promise<Course[]> {
+export interface CoursesResponse {
+  items: Course[];
+  total: number;
+  active_count: number;
+  inactive_count: number;
+}
+
+export async function fetchCourses(page: number = 1, size: number = 10): Promise<CoursesResponse> {
   const url = `${API_BASE_URL}/courses/?page=${page}&size=${size}`;
   try {
     const token = getAuthToken();
@@ -315,8 +322,8 @@ export async function fetchCourses(page: number = 1, size: number = 10): Promise
       throw new ApiError(message || 'Failed to fetch courses', response.status, response.statusText, body, url);
     }
 
-    const courses: Course[] = await response.json();
-    return courses;
+    const coursesResponse: CoursesResponse = await response.json();
+    return coursesResponse;
   } catch (error) {
     if (error instanceof ApiError) {
       throw error;
@@ -373,46 +380,11 @@ export async function fetchMyCourses(page: number = 1, size: number = 10): Promi
   }
 }
 
+// Deprecated: Use fetchCourses and filter for active courses
+// Kept for backward compatibility but now uses unified endpoint
 export async function fetchActiveCourses(page: number = 1, size: number = 10): Promise<Course[]> {
-  const url = `${API_BASE_URL}/courses/active/?page=${page}&size=${size}`;
-  try {
-    const token = getAuthToken();
-    if (!token) {
-      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
-    }
-
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: {
-        'accept': 'application/json',
-        'Authorization': `Bearer ${token}`,
-      },
-    });
-
-    if (!response.ok) {
-      if (response.status === 401) {
-        removeAuthToken();
-        const { message, body } = await getErrorDetails(response, url);
-        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
-      }
-      const { message, body } = await getErrorDetails(response, url);
-      throw new ApiError(message || 'Failed to fetch active courses', response.status, response.statusText, body, url);
-    }
-
-    const courses: Course[] = await response.json();
-    return courses;
-  } catch (error) {
-    if (error instanceof ApiError) {
-      throw error;
-    }
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
-    console.error('Fetch active courses error:', {
-      message: errorMessage,
-      error,
-      url,
-    });
-    throw new ApiError(`Failed to fetch active courses: ${errorMessage}`, undefined, undefined, undefined, url);
-  }
+  const response = await fetchCourses(page, size);
+  return response.items.filter(course => course.is_active);
 }
 
 // Course management functions
@@ -507,6 +479,7 @@ export async function deleteCourse(courseId: number): Promise<void> {
 export interface UpdateCourseRequest {
   name?: string;
   instructor_id?: number;
+  is_active?: boolean;
 }
 
 export async function updateCourse(courseId: number, courseData: UpdateCourseRequest): Promise<Course> {
@@ -553,9 +526,23 @@ export async function updateCourse(courseId: number, courseData: UpdateCourseReq
   }
 }
 
+export interface UsersResponse {
+  items: User[];
+  total: number;
+  active_count: number;
+  inactive_count: number;
+}
+
+export interface RegisteredCoursesResponse {
+  items: RegisteredCourse[];
+  total: number;
+  active_count: number;
+  inactive_count: number;
+}
+
 // Fetch all users (for admin to select instructors)
 // Note: API has a maximum page size of 100
-export async function fetchUsers(page: number = 1, size: number = 100): Promise<User[]> {
+export async function fetchUsers(page: number = 1, size: number = 100): Promise<UsersResponse> {
   // Enforce API limit
   if (size > 100) {
     size = 100;
@@ -585,8 +572,8 @@ export async function fetchUsers(page: number = 1, size: number = 100): Promise<
       throw new ApiError(message || 'Failed to fetch users', response.status, response.statusText, body, url);
     }
 
-    const users: User[] = await response.json();
-    return users;
+    const usersResponse: UsersResponse = await response.json();
+    return usersResponse;
   } catch (error) {
     if (error instanceof ApiError) {
       throw error;
@@ -650,6 +637,172 @@ export async function updateUser(userId: number, userData: UpdateUserRequest): P
       url,
     });
     throw new ApiError(`Failed to update user: ${errorMessage}`, undefined, undefined, undefined, url);
+  }
+}
+
+// Fetch students for a specific course (Admin/Faculty - Faculty can only see their own courses)
+export async function fetchCourseStudents(courseId: number, page: number = 1, size: number = 100): Promise<RegisteredCourse[]> {
+  const url = `${API_BASE_URL}/courses/${courseId}/students/?page=${page}&size=${size}`;
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+    }
+
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'accept': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        removeAuthToken();
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
+      }
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to fetch course students', response.status, response.statusText, body, url);
+    }
+
+    const students: RegisteredCourse[] = await response.json();
+    return students;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Fetch course students error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to fetch course students: ${errorMessage}`, undefined, undefined, undefined, url);
+  }
+}
+
+// Fetch all course registrations (Admin only)
+export async function fetchAllRegisteredCourses(page: number = 1, size: number = 100): Promise<RegisteredCoursesResponse> {
+  const url = `${API_BASE_URL}/courses/registrations/?page=${page}&size=${size}`;
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+    }
+
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'accept': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        removeAuthToken();
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
+      }
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to fetch course registrations', response.status, response.statusText, body, url);
+    }
+
+    const registrationsResponse: RegisteredCoursesResponse = await response.json();
+    return registrationsResponse;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Fetch course registrations error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to fetch course registrations: ${errorMessage}`, undefined, undefined, undefined, url);
+  }
+}
+
+// Enroll user to course (Admin only)
+export async function enrollUserToCourse(courseId: number, userId: number): Promise<void> {
+  const url = `${API_BASE_URL}/courses/${courseId}/enroll/${userId}/`;
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+    }
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'accept': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        removeAuthToken();
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
+      }
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to enroll user to course', response.status, response.statusText, body, url);
+    }
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Enroll user to course error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to enroll user to course: ${errorMessage}`, undefined, undefined, undefined, url);
+  }
+}
+
+// Unenroll user from course (Admin only)
+export async function unenrollUserFromCourse(courseId: number, userId: number): Promise<void> {
+  const url = `${API_BASE_URL}/courses/${courseId}/enroll/${userId}/`;
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+    }
+
+    const response = await fetch(url, {
+      method: 'DELETE',
+      headers: {
+        'accept': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        removeAuthToken();
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
+      }
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to unenroll user from course', response.status, response.statusText, body, url);
+    }
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Unenroll user from course error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to unenroll user from course: ${errorMessage}`, undefined, undefined, undefined, url);
   }
 }
 

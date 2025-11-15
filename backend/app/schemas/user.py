@@ -45,3 +45,10 @@ class Token(BaseModel):
     access_token: str
     refresh_token: str
     token_type: str
+
+
+class UsersResponse(BaseModel):
+    items: list[User]
+    total: int
+    active_count: int
+    inactive_count: int

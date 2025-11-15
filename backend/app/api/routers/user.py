@@ -13,7 +13,7 @@ from app.api.functions import user as user_functions
 from app.core.dependencies import get_db
 from app.core.rolechecker import RoleChecker
 from app.schemas.pagination import PaginationParams
-from app.schemas.user import User, UserCreate, UserUpdate
+from app.schemas.user import User, UserCreate, UserUpdate, UsersResponse
 
 router = APIRouter()
 
@@ -42,12 +42,13 @@ async def create_new_user(user: UserCreate, db: Session = Depends(get_db)):
 
 
 # get all user
-@router.get(  # TODO: chnage pagination response to use genetic
-    "/", response_model=list[User], dependencies=[Depends(RoleChecker(["Admin"]))]
+@router.get(
+    "/", response_model=UsersResponse, dependencies=[Depends(RoleChecker(["Admin"]))]
 )
 async def read_all_user(
     pagination: PaginationParams = Depends(), db: Session = Depends(get_db)
 ):
+    """Get all users (active and inactive) with counts"""
     # Calculate skip: page 1 = skip 0, page 2 = skip size, etc.
     skip = (pagination.page - 1) * pagination.size
     return user_functions.read_all_user(db, skip, pagination.size)

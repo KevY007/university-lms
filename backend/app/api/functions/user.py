@@ -39,7 +39,23 @@ def create_new_user(db: Session, user: UserCreate):
 
 
 def read_all_user(db: Session, skip: int, limit: int):
-    return db.query(UserModel).offset(skip).limit(limit).all()
+    """Get all users with pagination and counts"""
+    # Get total count
+    total = db.query(UserModel).count()
+    
+    # Get active and inactive counts
+    active_count = db.query(UserModel).filter(UserModel.is_active == True).count()
+    inactive_count = db.query(UserModel).filter(UserModel.is_active == False).count()
+    
+    # Get paginated users
+    users = db.query(UserModel).offset(skip).limit(limit).all()
+    
+    return {
+        "items": users,
+        "total": total,
+        "active_count": active_count,
+        "inactive_count": inactive_count,
+    }
 
 
 async def update_user(db: Session, user_id: int, user: UserUpdate):

@@ -27,9 +27,11 @@ import { Field, Formik } from "formik";
 
 export default function UsersPage() {
   const [users, setUsers] = useState<User[]>([]);
+  const [allUsers, setAllUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [roleFilter, setRoleFilter] = useState<string>("all");
   
   // Modal states
   const [isAddModalActive, setIsAddModalActive] = useState(false);
@@ -41,12 +43,23 @@ export default function UsersPage() {
   // Pagination
   const [currentPage, setCurrentPage] = useState(0);
   const perPage = 10;
-  const numPages = Math.ceil(users.length / perPage);
+  
+  // Filter users by role
+  const filteredUsers = roleFilter === "all" 
+    ? users 
+    : users.filter(user => user.role === roleFilter);
+  
+  const numPages = Math.ceil(filteredUsers.length / perPage);
   const pagesList: number[] = [];
   for (let i = 0; i < numPages; i++) {
     pagesList.push(i);
   }
-  const usersPaginated = users.slice(perPage * currentPage, perPage * (currentPage + 1));
+  const usersPaginated = filteredUsers.slice(perPage * currentPage, perPage * (currentPage + 1));
+
+  // Reset to first page when filter changes
+  useEffect(() => {
+    setCurrentPage(0);
+  }, [roleFilter]);
 
   useEffect(() => {
     const loadData = async () => {
@@ -56,8 +69,9 @@ export default function UsersPage() {
         
         if (userData.role === "Admin") {
           // Fetch users with max page size of 100 (API limit)
-          const allUsers = await fetchUsers(1, 100);
-          setUsers(allUsers);
+          const usersResponse = await fetchUsers(1, 100);
+          setAllUsers(usersResponse.items);
+          setUsers(usersResponse.items);
         } else {
           setError("Unauthorized: Only admins can access this page");
         }
@@ -77,8 +91,9 @@ export default function UsersPage() {
       setError(null);
       const newUser = await createUser(values);
       // Reload users
-      const allUsers = await fetchUsers(1, 100);
-      setUsers(allUsers);
+      const usersResponse = await fetchUsers(1, 100);
+      setAllUsers(usersResponse.items);
+      setUsers(usersResponse.items);
       setIsAddModalActive(false);
     } catch (err) {
       // Prevent unhandled promise rejection popup
@@ -100,8 +115,9 @@ export default function UsersPage() {
       setError(null);
       await updateUser(selectedUser.id as number, values);
       // Reload users
-      const allUsers = await fetchUsers(1, 100);
-      setUsers(allUsers);
+      const usersResponse = await fetchUsers(1, 100);
+      setAllUsers(usersResponse.items);
+      setUsers(usersResponse.items);
       setIsEditModalActive(false);
       setSelectedUser(null);
     } catch (err) {
@@ -117,21 +133,22 @@ export default function UsersPage() {
     }
   };
 
-  const handleDeleteUser = async () => {
+  const handleSetInactiveUser = async () => {
     if (!selectedUser) return;
     
     try {
       setError(null);
-      await deleteUser(selectedUser.id as number);
+      await updateUser(selectedUser.id as number, { is_active: false });
       // Reload users
-      const allUsers = await fetchUsers(1, 100);
-      setUsers(allUsers);
+      const usersResponse = await fetchUsers(1, 100);
+      setAllUsers(usersResponse.items);
+      setUsers(usersResponse.items);
       setIsDeleteModalActive(false);
       setSelectedUser(null);
     } catch (err) {
-      const errorMessage = err instanceof ApiError ? err.message : "Failed to delete user";
+      const errorMessage = err instanceof ApiError ? err.message : "Failed to set user inactive";
       setError(errorMessage);
-      console.error("Delete user error:", err);
+      console.error("Set user inactive error:", err);
     }
   };
 
@@ -194,11 +211,33 @@ export default function UsersPage() {
         </div>
       )}
 
+      <CardBox className="mb-6">
+        <div className="pt-2 pb-1 flex items-center justify-between">
+          <div className="flex items-center space-x-4">
+            <label htmlFor="roleFilter" className="text-sm font-medium text-gray-700 dark:text-slate-300">
+              Filter by Role:
+            </label>
+            <select
+              id="roleFilter"
+              value={roleFilter}
+              onChange={(e) => setRoleFilter(e.target.value)}
+              className="px-3 py-1.5 text-sm border border-gray-300 rounded-md dark:border-slate-600 dark:bg-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="all">All Roles</option>
+              <option value="Admin">Admin</option>
+              <option value="Faculty">Faculty</option>
+              <option value="Student">Student</option>
+            </select>
+          </div>
+        </div>
+      </CardBox>
+
       <CardBox hasTable>
         <table>
           <thead>
             <tr>
               <th />
+              <th>Account ID</th>
               <th>Name</th>
               <th>Email</th>
               <th>Role</th>
@@ -210,7 +249,7 @@ export default function UsersPage() {
           <tbody>
             {usersPaginated.length === 0 ? (
               <tr>
-                <td colSpan={7} className="text-center py-8 text-gray-500 dark:text-slate-400">
+                <td colSpan={8} className="text-center py-8 text-gray-500 dark:text-slate-400">
                   No users found
                 </td>
               </tr>
@@ -219,6 +258,9 @@ export default function UsersPage() {
                 <tr key={user.id}>
                   <td className="border-b-0 before:hidden lg:w-6">
                     <UserAvatar username={getDisplayName(user)} className="mx-auto h-24 w-24 lg:h-6 lg:w-6" />
+                  </td>
+                  <td data-label="Account ID" className="font-mono text-sm">
+                    {user.id}
                   </td>
                   <td data-label="Name" className="font-semibold">
                     {getDisplayName(user)}
@@ -551,14 +593,14 @@ export default function UsersPage() {
         </CardBoxModal>
       )}
 
-      {/* Delete User Modal */}
+      {/* Set Inactive User Modal */}
       {isDeleteModalActive && selectedUser && (
         <CardBoxModal
-          title="Delete User"
+          title="Set User Inactive"
           buttonColor="danger"
-          buttonLabel="Delete"
+          buttonLabel="Inactive"
           isActive={isDeleteModalActive}
-          onConfirm={handleDeleteUser}
+          onConfirm={handleSetInactiveUser}
           onCancel={() => {
             setIsDeleteModalActive(false);
             setSelectedUser(null);
@@ -571,7 +613,7 @@ export default function UsersPage() {
             </div>
           )}
           <p className="mb-4">
-            Are you sure you want to delete the user <strong>{getDisplayName(selectedUser)}</strong> ({selectedUser.email})? This action cannot be undone.
+            Are you sure you want to set the user <strong>{getDisplayName(selectedUser)}</strong> ({selectedUser.email}) as inactive? This will disable their account access.
           </p>
         </CardBoxModal>
       )}

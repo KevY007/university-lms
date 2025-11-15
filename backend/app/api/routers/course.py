@@ -15,9 +15,11 @@ from app.schemas.course import (
     CourseCreate,
     CourseUpdate,
     CourseWithInstructor,
+    CoursesResponse,
     RegisteredCourse,
     RegisteredCourseCreate,
     RegisteredCourseWithDetails,
+    RegisteredCoursesResponse,
 )
 from app.utils.constant.globals import UserRole
 
@@ -39,34 +41,14 @@ async def create_course(
     return course_functions.create_course(db, course)
 
 
-@router.get("/", response_model=list[CourseWithInstructor])
+@router.get("/", response_model=CoursesResponse)
 async def get_all_courses(
     pagination: PaginationParams = Depends(),
     db: Session = Depends(get_db),
 ):
-    """Get all courses with instructor details"""
+    """Get all courses (active and inactive) with instructor details and counts"""
     skip = (pagination.page - 1) * pagination.size
     return course_functions.get_all_courses_with_instructor(db, skip, pagination.size)
-
-
-@router.get("/active/", response_model=list[CourseWithInstructor])
-async def get_all_active_courses(
-    pagination: PaginationParams = Depends(),
-    db: Session = Depends(get_db),
-):
-    """Get all active courses with instructor details"""
-    skip = (pagination.page - 1) * pagination.size
-    return course_functions.get_all_active_courses_with_instructor(db, skip, pagination.size)
-
-
-@router.get("/inactive/", response_model=list[CourseWithInstructor])
-async def get_all_inactive_courses(
-    pagination: PaginationParams = Depends(),
-    db: Session = Depends(get_db),
-):
-    """Get all inactive courses with instructor details"""
-    skip = (pagination.page - 1) * pagination.size
-    return course_functions.get_all_inactive_courses_with_instructor(db, skip, pagination.size)
 
 
 @router.get("/my-courses/", response_model=list[RegisteredCourseWithDetails])
@@ -78,6 +60,21 @@ async def get_my_registered_courses(
     """Get current user's registered courses"""
     skip = (pagination.page - 1) * pagination.size
     return course_functions.get_registered_courses_by_user(db, current_user.id, skip, pagination.size)
+
+
+@router.get("/registrations/", response_model=RegisteredCoursesResponse)
+async def get_all_registered_courses(
+    pagination: PaginationParams = Depends(),
+    db: Session = Depends(get_db),
+    current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
+):
+    """Get all course registrations (active and inactive) with user and course details and counts (Admin only)"""
+    # Check if user has permission
+    if current_user.role not in [UserRole.ADMIN]:
+        raise HTTPException(status_code=403, detail="Insufficient permissions")
+    
+    skip = (pagination.page - 1) * pagination.size
+    return course_functions.get_all_registered_courses_with_details(db, skip, pagination.size)
 
 
 @router.get("/instructor/{instructor_id}/", response_model=list[Course])
@@ -204,3 +201,23 @@ async def unregister_from_course(
 ):
     """Unregister current user from a course"""
     return await course_functions.unregister_user_from_course(db, current_user.id, course_id)
+
+
+@router.post("/{course_id}/enroll/{user_id}/", dependencies=[Depends(RoleChecker([UserRole.ADMIN]))])
+async def enroll_user_to_course(
+    course_id: int,
+    user_id: int,
+    db: Session = Depends(get_db),
+):
+    """Enroll a user to a course (Admin only)"""
+    return await course_functions.enroll_user_to_course(db, user_id, course_id)
+
+
+@router.delete("/{course_id}/enroll/{user_id}/", dependencies=[Depends(RoleChecker([UserRole.ADMIN]))])
+async def unenroll_user_from_course(
+    course_id: int,
+    user_id: int,
+    db: Session = Depends(get_db),
+):
+    """Unenroll a user from a course (Admin only)"""
+    return await course_functions.unregister_user_from_course(db, user_id, course_id)
