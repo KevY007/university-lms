@@ -210,7 +210,7 @@ export function isAuthenticated(): boolean {
   return getAuthToken() !== null;
 }
 
-interface CreateUserRequest {
+export interface CreateUserRequest {
   email: string;
   password: string;
   first_name?: string;
