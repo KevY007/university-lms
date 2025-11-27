@@ -14,7 +14,7 @@ import SectionTitleLineWithButton from "../_components/Section/TitleLineWithButt
 import CardBoxWidget from "../_components/CardBox/Widget";
 import CardBox from "../_components/CardBox";
 import { useEffect, useState } from "react";
-import { fetchUser, User, fetchMyCourses, fetchCourses, fetchActiveCourses, Course, RegisteredCourse, UsersResponse, fetchUsers, fetchAllRegisteredCourses, fetchCourseStudents } from "@/lib/api";
+import { fetchUser, User, fetchMyCourses, fetchCourses, fetchActiveCourses, Course, RegisteredCourse, UsersResponse, fetchUsers, fetchAllRegisteredCourses, fetchCourseStudents, fetchAllAssignmentsByCourse, fetchAllQuizzesByCourse, getStudentSubmissionForAssignment, getStudentSubmissionForQuiz, fetchAssignmentSubmissions, fetchQuizSubmissions } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useDispatch } from "react-redux";
 import { setUser } from "../_stores/mainSlice";
@@ -25,9 +25,10 @@ export default function DashboardPage() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [myCourses, setMyCourses] = useState<RegisteredCourse[]>([]);
   const [coursesLoading, setCoursesLoading] = useState(false);
+  const [coursePendingCounts, setCoursePendingCounts] = useState<{ [courseId: number]: { submissions: number; grading: number } }>({});
   const [usersCount, setUsersCount] = useState({ active: 0, inactive: 0 });
   const [coursesCount, setCoursesCount] = useState({ active: 0, inactive: 0 });
-  const [registrationsCount, setRegistrationsCount] = useState({ active: 0, inactive: 0 });
+  const [registrationsCount, setRegistrationsCount] = useState(0);
   const router = useRouter();
   const dispatch = useDispatch();
 
@@ -48,19 +49,49 @@ export default function DashboardPage() {
         try {
           if (userData.role === "Student") {
             const registeredCourses = await fetchMyCourses(1, 10);
-            // Only show registrations where registration is active (inactive registrations are ignored)
-            const activeRegistrations = registeredCourses.filter(rc => rc.is_active);
-            // Current courses: registration.is_active = true AND course.is_active = true
-            const currentCourses = activeRegistrations.filter(rc => 
-              rc.course?.is_active === true
-            );
-            setMyCourses(currentCourses);
+            // Show all registered courses (no filtering by registration status)
+            setMyCourses(registeredCourses);
             // Also fetch active courses for students to see available courses
             // Filter out courses the student is already enrolled in
             const activeCourses = await fetchActiveCourses(1, 10);
-            const enrolledCourseIds = activeRegistrations.map(rc => rc.course_id);
+            const enrolledCourseIds = registeredCourses.map(rc => rc.course_id);
             const availableCourses = activeCourses.filter(course => !enrolledCourseIds.includes(course.id));
             setCourses(availableCourses);
+            
+            // Calculate pending submissions for each course
+            const pendingCounts: { [courseId: number]: { submissions: number; grading: number } } = {};
+            for (const registeredCourse of registeredCourses) {
+              if (!registeredCourse.course_id) continue;
+              try {
+                const assignments = await fetchAllAssignmentsByCourse(registeredCourse.course_id);
+                const quizzes = await fetchAllQuizzesByCourse(registeredCourse.course_id);
+                let pendingSubmissions = 0;
+                
+                for (const assignment of assignments) {
+                  try {
+                    const submission = await getStudentSubmissionForAssignment(assignment.id, userData.id);
+                    if (!submission) pendingSubmissions++;
+                  } catch (err) {
+                    pendingSubmissions++; // No submission found
+                  }
+                }
+                
+                for (const quiz of quizzes) {
+                  try {
+                    const submission = await getStudentSubmissionForQuiz(quiz.id, userData.id);
+                    if (!submission) pendingSubmissions++;
+                  } catch (err) {
+                    pendingSubmissions++; // No submission found
+                  }
+                }
+                
+                pendingCounts[registeredCourse.course_id] = { submissions: pendingSubmissions, grading: 0 };
+              } catch (err) {
+                console.error(`Failed to calculate pending submissions for course ${registeredCourse.course_id}:`, err);
+                pendingCounts[registeredCourse.course_id] = { submissions: 0, grading: 0 };
+              }
+            }
+            setCoursePendingCounts(pendingCounts);
           } else if (userData.role === "Faculty") {
             // For faculty, fetch courses they teach
             const coursesResponse = await fetchCourses(1, 100);
@@ -69,18 +100,52 @@ export default function DashboardPage() {
             const activeTeachingCourses = myTeachingCourses.filter(c => c.is_active);
             setCourses(activeTeachingCourses);
             // Fetch students for each active course
-            const allActiveRegistrations: RegisteredCourse[] = [];
+            const allRegistrations: RegisteredCourse[] = [];
             for (const course of activeTeachingCourses) {
               try {
                 const students = await fetchCourseStudents(course.id, 1, 100);
-                // Filter for active registrations only
-                const activeStudents = students.filter(reg => reg.is_active);
-                allActiveRegistrations.push(...activeStudents);
+                allRegistrations.push(...students);
               } catch (err) {
                 console.error(`Failed to fetch students for course ${course.id}:`, err);
               }
             }
-            setMyCourses(allActiveRegistrations);
+            setMyCourses(allRegistrations);
+            
+            // Calculate pending grading for each course
+            const pendingCounts: { [courseId: number]: { submissions: number; grading: number } } = {};
+            for (const course of activeTeachingCourses) {
+              try {
+                const assignments = await fetchAllAssignmentsByCourse(course.id);
+                const quizzes = await fetchAllQuizzesByCourse(course.id);
+                let pendingGrading = 0;
+                
+                for (const assignment of assignments) {
+                  try {
+                    const submissions = await fetchAssignmentSubmissions(assignment.id, 1, 100);
+                    const ungraded = submissions.filter(s => s.grade === null).length;
+                    pendingGrading += ungraded;
+                  } catch (err) {
+                    console.error(`Failed to fetch assignment submissions for ${assignment.id}:`, err);
+                  }
+                }
+                
+                for (const quiz of quizzes) {
+                  try {
+                    const submissions = await fetchQuizSubmissions(quiz.id, 1, 100);
+                    const ungraded = submissions.filter(s => s.total_score === null).length;
+                    pendingGrading += ungraded;
+                  } catch (err) {
+                    console.error(`Failed to fetch quiz submissions for ${quiz.id}:`, err);
+                  }
+                }
+                
+                pendingCounts[course.id] = { submissions: 0, grading: pendingGrading };
+              } catch (err) {
+                console.error(`Failed to calculate pending grading for course ${course.id}:`, err);
+                pendingCounts[course.id] = { submissions: 0, grading: 0 };
+              }
+            }
+            setCoursePendingCounts(pendingCounts);
           } else if (userData.role === "Admin") {
             // For admin, fetch all courses and users
             const coursesResponse = await fetchCourses(1, 100);
@@ -102,13 +167,10 @@ export default function DashboardPage() {
               console.error("Failed to fetch users:", err);
             }
             
-            // Fetch course registrations for counts
+            // Fetch course registrations for total count
             try {
               const registrationsResponse = await fetchAllRegisteredCourses(1, 1); // Only need counts, so minimal page size
-              setRegistrationsCount({
-                active: registrationsResponse.active_count,
-                inactive: registrationsResponse.inactive_count,
-              });
+              setRegistrationsCount(registrationsResponse.total);
             } catch (err) {
               console.error("Failed to fetch course registrations:", err);
             }
@@ -215,7 +277,7 @@ export default function DashboardPage() {
               {coursesLoading ? (
                 <div className="text-center py-4">Loading courses...</div>
               ) : myCourses.length === 0 ? (
-                <div className="text-center py-4 text-gray-500">No active course registrations</div>
+                <div className="text-center py-4 text-gray-500">No course registrations</div>
               ) : (
                 <div className="space-y-3">
                   {myCourses
@@ -224,7 +286,14 @@ export default function DashboardPage() {
                       <div key={registeredCourse.id} className="p-4 border rounded-lg dark:border-slate-700">
                         <div className="flex justify-between items-start">
                           <div>
-                            <h3 className="font-semibold text-lg">{registeredCourse.course?.name || "Unknown Course"}</h3>
+                            <h3 className="font-semibold text-lg">
+                              {registeredCourse.course?.name || "Unknown Course"}
+                              {user?.role === "Student" && registeredCourse.course_id && coursePendingCounts[registeredCourse.course_id]?.submissions > 0 && (
+                                <span className="ml-2 px-2 py-1 text-xs bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200 rounded">
+                                  {coursePendingCounts[registeredCourse.course_id].submissions} Pending Submissions
+                                </span>
+                              )}
+                            </h3>
                             <p className="text-sm text-gray-500 dark:text-slate-400">
                               Status: Active
                             </p>
@@ -350,7 +419,14 @@ export default function DashboardPage() {
                     <div key={course.id} className="p-4 border rounded-lg dark:border-slate-700">
                       <div className="flex justify-between items-start">
                         <div className="flex-1">
-                          <h3 className="font-semibold text-lg">{course.name}</h3>
+                          <h3 className="font-semibold text-lg">
+                            {course.name}
+                            {coursePendingCounts[course.id]?.grading > 0 && (
+                              <span className="ml-2 px-2 py-1 text-xs bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200 rounded">
+                                {coursePendingCounts[course.id].grading} Pending Grading
+                              </span>
+                            )}
+                          </h3>
                           <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
                             Status: <span className={course.is_active ? "text-green-600" : "text-red-600"}>
                               {course.is_active ? "Active" : "Inactive"}
@@ -436,7 +512,7 @@ export default function DashboardPage() {
             trendColor="success"
             icon={mdiAccountGroup}
             iconColor="success"
-            number={registrationsCount.active}
+            number={registrationsCount}
             label="Course Registrations"
           />
         </div>
@@ -504,12 +580,8 @@ export default function DashboardPage() {
                   <span className="font-semibold text-red-600">{coursesCount.inactive}</span>
                 </div>
                 <div className="flex justify-between items-center p-3 bg-gray-50 dark:bg-slate-800 rounded-lg">
-                  <span className="text-gray-600 dark:text-slate-300">Active Course Registrations</span>
-                  <span className="font-semibold text-green-600">{registrationsCount.active}</span>
-                </div>
-                <div className="flex justify-between items-center p-3 bg-gray-50 dark:bg-slate-800 rounded-lg">
-                  <span className="text-gray-600 dark:text-slate-300">Inactive Course Registrations</span>
-                  <span className="font-semibold text-red-600">{registrationsCount.inactive}</span>
+                  <span className="text-gray-600 dark:text-slate-300">Course Registrations</span>
+                  <span className="font-semibold text-blue-600">{registrationsCount}</span>
                 </div>
               </div>
             </div>

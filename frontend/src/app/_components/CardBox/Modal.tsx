@@ -30,21 +30,11 @@ const CardBoxModal = ({
     return null;
   }
 
-  const footer = (
-    <Buttons>
-      <Button label={buttonLabel} color={buttonColor} onClick={onConfirm} isGrouped />
-      {!!onCancel && (
-        <Button label="Cancel" color={buttonColor} outline onClick={onCancel} isGrouped />
-      )}
-    </Buttons>
-  );
-
   return (
     <OverlayLayer onClick={onCancel} className={onCancel ? "cursor-pointer" : ""}>
       <CardBox
-        className={`z-50 max-h-[calc(100dvh-(--spacing(40)))] w-11/12 animate-fade-in shadow-lg transition-transform md:w-3/5 lg:w-2/5 xl:w-4/12`}
+        className={`z-50 max-h-[calc(100dvh-80px)] w-11/12 animate-fade-in shadow-lg transition-transform md:w-4/5 lg:w-3/4 xl:w-2/3 flex flex-col`}
         isModal
-        footer={footer}
       >
         <CardBoxComponentTitle title={title}>
           {!!onCancel && (
@@ -52,7 +42,16 @@ const CardBoxModal = ({
           )}
         </CardBoxComponentTitle>
 
-        <div className="space-y-3">{children}</div>
+        <div className="flex-1 space-y-3 overflow-y-auto max-h-[calc(100vh-250px)] px-6 pb-4">{children}</div>
+        
+        <div className="border-t dark:border-slate-700 p-4">
+          <Buttons>
+            <Button label={buttonLabel} color={buttonColor} onClick={onConfirm} isGrouped />
+            {!!onCancel && (
+              <Button label="Cancel" color={buttonColor} outline onClick={onCancel} isGrouped />
+            )}
+          </Buttons>
+        </div>
       </CardBox>
     </OverlayLayer>
   );

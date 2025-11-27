@@ -1,0 +1,95 @@
+from datetime import datetime
+from typing import Optional
+from decimal import Decimal
+
+from pydantic import BaseModel
+
+
+class AssignmentBase(BaseModel):
+    title: str
+    description: Optional[str] = None
+    deadline: datetime
+    lock_after_deadline: bool = True
+    total_marks: Decimal = Decimal("2.00")
+
+
+class AssignmentCreate(AssignmentBase):
+    course_id: int
+
+
+class AssignmentUpdate(BaseModel):
+    title: Optional[str] = None
+    description: Optional[str] = None
+    deadline: Optional[datetime] = None
+    lock_after_deadline: Optional[bool] = None
+    total_marks: Optional[Decimal] = None
+
+
+class Assignment(AssignmentBase):
+    id: int
+    course_id: int
+    created_by_id: int
+    created_at: datetime
+    updated_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class AssignmentWithDetails(Assignment):
+    course: Optional["Course"] = None
+    created_by: Optional["User"] = None
+    submission_count: Optional[int] = None
+    graded_count: Optional[int] = None
+
+    class Config:
+        from_attributes = True
+
+
+class AssignmentSubmissionBase(BaseModel):
+    upload_id: int
+
+
+class AssignmentSubmissionCreate(AssignmentSubmissionBase):
+    assignment_id: int
+
+
+class AssignmentSubmissionGrade(BaseModel):
+    grade: Decimal
+    feedback: Optional[str] = None
+
+
+class AssignmentSubmission(AssignmentSubmissionBase):
+    id: int
+    assignment_id: int
+    student_id: int
+    submission_time: datetime
+    grade: Optional[Decimal] = None
+    graded_by_id: Optional[int] = None
+    graded_at: Optional[datetime] = None
+    feedback: Optional[str] = None
+    created_at: datetime
+    updated_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class AssignmentSubmissionWithDetails(AssignmentSubmission):
+    assignment: Optional[Assignment] = None
+    student: Optional["User"] = None
+    graded_by: Optional["User"] = None
+    upload: Optional["CourseUpload"] = None
+
+    class Config:
+        from_attributes = True
+
+
+# Forward references
+from app.schemas.course import Course
+from app.schemas.user import User
+from app.schemas.course_upload import CourseUpload
+
+AssignmentWithDetails.model_rebuild()
+AssignmentSubmissionWithDetails.model_rebuild()
+

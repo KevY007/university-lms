@@ -177,6 +177,48 @@ async def get_course_students(
     return course_functions.get_registered_courses_by_course(db, course_id, skip, pagination.size)
 
 
+@router.get("/{course_id}/students/count/")
+async def get_course_student_count(
+    course_id: int,
+    db: Session = Depends(get_db),
+    current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
+):
+    """Get the count of students registered for a specific course (accessible to all enrolled users)"""
+    # Verify course exists
+    course = await course_functions.get_course_by_id(db, course_id)
+    
+    # Check if user is enrolled, is faculty, or is admin
+    from app.models.registered_course import RegisteredCourse as RegisteredCourseModel
+    is_enrolled = (
+        db.query(RegisteredCourseModel)
+        .filter(
+            RegisteredCourseModel.course_id == course_id,
+            RegisteredCourseModel.user_id == current_user.id,
+        )
+        .first()
+    ) is not None
+    
+    is_faculty = current_user.role == UserRole.FACULTY and course.instructor_id == current_user.id
+    is_admin = current_user.role == UserRole.ADMIN
+    
+    if not (is_enrolled or is_faculty or is_admin):
+        raise HTTPException(
+            status_code=403,
+            detail="You must be enrolled in this course to view student count"
+        )
+    
+    # Count students (all registrations are active)
+    count = (
+        db.query(RegisteredCourseModel)
+        .filter(
+            RegisteredCourseModel.course_id == course_id,
+        )
+        .count()
+    )
+    
+    return {"count": count}
+
+
 @router.delete("/register/{registration_id}/")
 async def delete_course_registration(
     registration_id: int,

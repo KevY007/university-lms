@@ -35,7 +35,6 @@ class RegisteredCourseAdmin(ModelView, model=RegisteredCourse):
         RegisteredCourse.id,
         RegisteredCourse.user_id,
         RegisteredCourse.course_id,
-        RegisteredCourse.is_active,
         RegisteredCourse.created_at,
         RegisteredCourse.updated_at,
     ]  # type: ignore

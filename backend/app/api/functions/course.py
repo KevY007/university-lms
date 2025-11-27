@@ -132,7 +132,7 @@ async def get_registered_course_by_id(db: Session, registration_id: int):
 
 
 def create_registered_course(db: Session, registration: RegisteredCourseCreate):
-    """Register a student for a course (or reactivate if already exists but inactive)"""
+    """Register a student for a course"""
     # Verify user and course exist
     user = db.query(UserModel).filter(UserModel.id == registration.user_id).first()
     if user is None:
@@ -152,18 +152,10 @@ def create_registered_course(db: Session, registration: RegisteredCourseCreate):
         .first()
     )
     if existing_registration:
-        # If exists but inactive, reactivate it
-        if not existing_registration.is_active:
-            existing_registration.is_active = True
-            db.add(existing_registration)
-            db.commit()
-            db.refresh(existing_registration)
-            return existing_registration
-        else:
-            raise HTTPException(
-                status_code=400, 
-                detail="User is already registered for this course"
-            )
+        raise HTTPException(
+            status_code=400, 
+            detail="User is already registered for this course"
+        )
     
     new_registration = RegisteredCourseModel(
         user_id=registration.user_id,
@@ -202,17 +194,15 @@ def get_registered_courses_by_course(db: Session, course_id: int, skip: int, lim
 
 
 async def delete_registered_course(db: Session, registration_id: int):
-    """Delete a course registration (soft delete)"""
+    """Delete a course registration (hard delete)"""
     db_registration = await get_registered_course_by_id(db, registration_id)
-    db_registration.is_active = False
-    db.add(db_registration)
+    db.delete(db_registration)
     db.commit()
-    db.refresh(db_registration)
     return {"msg": "Course registration deleted successfully"}
 
 
 async def unregister_user_from_course(db: Session, user_id: int, course_id: int):
-    """Unregister a user from a course (sets is_active to False)"""
+    """Unregister a user from a course (hard delete)"""
     db_registration = (
         db.query(RegisteredCourseModel)
         .filter(
@@ -224,15 +214,13 @@ async def unregister_user_from_course(db: Session, user_id: int, course_id: int)
     if db_registration is None:
         raise HTTPException(status_code=404, detail="Registration not found")
     
-    db_registration.is_active = False
-    db.add(db_registration)
+    db.delete(db_registration)
     db.commit()
-    db.refresh(db_registration)
     return {"msg": "Successfully unregistered from course"}
 
 
 async def enroll_user_to_course(db: Session, user_id: int, course_id: int):
-    """Enroll a user to a course (Admin only - can reactivate inactive registrations)"""
+    """Enroll a user to a course (Admin only)"""
     # Verify user and course exist
     user = db.query(UserModel).filter(UserModel.id == user_id).first()
     if user is None:
@@ -242,7 +230,7 @@ async def enroll_user_to_course(db: Session, user_id: int, course_id: int):
     if course is None:
         raise HTTPException(status_code=404, detail="Course not found")
     
-    # Check if registration exists
+    # Check if registration already exists
     existing_registration = (
         db.query(RegisteredCourseModel)
         .filter(
@@ -253,15 +241,7 @@ async def enroll_user_to_course(db: Session, user_id: int, course_id: int):
     )
     
     if existing_registration:
-        # Reactivate if inactive
-        if not existing_registration.is_active:
-            existing_registration.is_active = True
-            db.add(existing_registration)
-            db.commit()
-            db.refresh(existing_registration)
-            return {"msg": "User successfully enrolled in course", "registration": existing_registration}
-        else:
-            raise HTTPException(status_code=400, detail="User is already enrolled in this course")
+        raise HTTPException(status_code=400, detail="User is already enrolled in this course")
     
     # Create new registration
     new_registration = RegisteredCourseModel(
@@ -279,9 +259,19 @@ def get_all_registered_courses_with_details(db: Session, skip: int, limit: int):
     # Get total count
     total = db.query(RegisteredCourseModel).count()
     
-    # Get active and inactive counts
-    active_count = db.query(RegisteredCourseModel).filter(RegisteredCourseModel.is_active == True).count()
-    inactive_count = db.query(RegisteredCourseModel).filter(RegisteredCourseModel.is_active == False).count()
+    # Get counts by course status (not registration status)
+    active_count = (
+        db.query(RegisteredCourseModel)
+        .join(CourseModel)
+        .filter(CourseModel.is_active == True)
+        .count()
+    )
+    inactive_count = (
+        db.query(RegisteredCourseModel)
+        .join(CourseModel)
+        .filter(CourseModel.is_active == False)
+        .count()
+    )
     
     # Get paginated registrations
     registrations = (

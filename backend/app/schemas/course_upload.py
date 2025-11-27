@@ -11,6 +11,8 @@ class CourseUploadBase(BaseModel):
     access_role: UserRole
     name: str
     location: str
+    is_course_material: bool = False
+    material_date: Optional[datetime] = None
 
 
 class CourseUploadCreate(BaseModel):
@@ -18,19 +20,22 @@ class CourseUploadCreate(BaseModel):
     access_role: UserRole = UserRole.STUDENT
     name: str
     location: str = ""  # Will be set when file is saved
+    is_course_material: bool = False
+    material_date: Optional[datetime] = None
 
 
 class CourseUploadUpdate(BaseModel):
     access_role: UserRole | None = None
     name: str | None = None
     location: str | None = None
+    is_course_material: bool | None = None
+    material_date: Optional[datetime] = None
 
 
 class CourseUpload(CourseUploadBase):
     id: int
     uploader_id: int
     upload_time: datetime
-    is_active: bool
     created_at: datetime
     updated_at: datetime
 

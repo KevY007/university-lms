@@ -1,5 +1,5 @@
 // API functions for communicating with the backend
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000';
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000';
 
 interface LoginCredentials {
   username: string;
@@ -100,6 +100,9 @@ function getAuthToken(): string | null {
   const tokenCookie = cookies.find(cookie => cookie.trim().startsWith('token='));
   return tokenCookie ? tokenCookie.split('=')[1] : null;
 }
+
+// Export getAuthToken for use in components that need direct access
+export { getAuthToken };
 
 function setAuthToken(token: string): void {
   if (typeof window === 'undefined') return;
@@ -282,7 +285,6 @@ export interface RegisteredCourse {
   id: number;
   user_id: number;
   course_id: number;
-  is_active: boolean;
   created_at: string;
   updated_at: string;
   user?: User;
@@ -335,6 +337,48 @@ export async function fetchCourses(page: number = 1, size: number = 10): Promise
       url,
     });
     throw new ApiError(`Failed to fetch courses: ${errorMessage}`, undefined, undefined, undefined, url);
+  }
+}
+
+export async function fetchCourseById(courseId: number): Promise<Course> {
+  const url = `${API_BASE_URL}/courses/${courseId}/`;
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+    }
+
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'accept': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        removeAuthToken();
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
+      }
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to fetch course', response.status, response.statusText, body, url);
+    }
+
+    const course: Course = await response.json();
+    return course;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Fetch course error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to fetch course: ${errorMessage}`, undefined, undefined, undefined, url);
   }
 }
 
@@ -642,6 +686,10 @@ export async function updateUser(userId: number, userData: UpdateUserRequest): P
 
 // Fetch students for a specific course (Admin/Faculty - Faculty can only see their own courses)
 export async function fetchCourseStudents(courseId: number, page: number = 1, size: number = 100): Promise<RegisteredCourse[]> {
+  // Enforce API limit
+  if (size > 100) {
+    size = 100;
+  }
   const url = `${API_BASE_URL}/courses/${courseId}/students/?page=${page}&size=${size}`;
   try {
     const token = getAuthToken();
@@ -680,6 +728,49 @@ export async function fetchCourseStudents(courseId: number, page: number = 1, si
       url,
     });
     throw new ApiError(`Failed to fetch course students: ${errorMessage}`, undefined, undefined, undefined, url);
+  }
+}
+
+// Fetch student count for a course (accessible to all enrolled users)
+export async function fetchCourseStudentCount(courseId: number): Promise<number> {
+  const url = `${API_BASE_URL}/courses/${courseId}/students/count/`;
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+    }
+
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'accept': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        removeAuthToken();
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
+      }
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to fetch course student count', response.status, response.statusText, body, url);
+    }
+
+    const data: { count: number } = await response.json();
+    return data.count;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Fetch course student count error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to fetch course student count: ${errorMessage}`, undefined, undefined, undefined, url);
   }
 }
 
@@ -843,5 +934,1178 @@ export async function deleteUser(userId: number): Promise<void> {
       url,
     });
     throw new ApiError(`Failed to delete user: ${errorMessage}`, undefined, undefined, undefined, url);
+  }
+}
+
+// Assignment-related interfaces and functions
+export interface Assignment {
+  id: number;
+  course_id: number;
+  created_by_id: number;
+  title: string;
+  description: string | null;
+  deadline: string;
+  lock_after_deadline: boolean;
+  total_marks: string;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+  course?: Course;
+  created_by?: User;
+  submission_count?: number;
+  graded_count?: number;
+}
+
+export interface AssignmentSubmission {
+  id: number;
+  assignment_id: number;
+  student_id: number;
+  upload_id: number;
+  submission_time: string;
+  grade: string | null;
+  graded_by_id: number | null;
+  graded_at: string | null;
+  feedback: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+  assignment?: Assignment;
+  student?: User;
+  graded_by?: User;
+  upload?: CourseUpload;
+}
+
+export interface CreateAssignmentRequest {
+  course_id: number;
+  title: string;
+  description?: string;
+  deadline: string;
+  lock_after_deadline?: boolean;
+  total_marks?: string;
+}
+
+export interface UpdateAssignmentRequest {
+  title?: string;
+  description?: string;
+  deadline?: string;
+  lock_after_deadline?: boolean;
+  total_marks?: string;
+}
+
+export interface CreateAssignmentSubmissionRequest {
+  assignment_id: number;
+  upload_id: number;
+}
+
+export interface GradeAssignmentSubmissionRequest {
+  grade: string;
+  feedback?: string;
+}
+
+export interface CourseUpload {
+  id: number;
+  course_id: number;
+  uploader_id: number;
+  upload_time: string;
+  access_role: 'Student' | 'Faculty' | 'Admin';
+  name: string;
+  location: string;
+  is_course_material: boolean;
+  material_date: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export async function uploadCourseFile(
+  courseId: number, 
+  file: File, 
+  accessRole: 'Student' | 'Faculty' | 'Admin' = 'Student',
+  isCourseMaterial: boolean = false,
+  materialDate?: string
+): Promise<CourseUpload> {
+  const url = `${API_BASE_URL}/course-uploads/`;
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+    }
+
+    const formData = new FormData();
+    formData.append('course_id', courseId.toString());
+    formData.append('access_role', accessRole);
+    formData.append('file', file);
+    formData.append('is_course_material', isCourseMaterial.toString());
+    if (materialDate) {
+      formData.append('material_date', materialDate);
+    }
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'accept': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+      body: formData,
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        removeAuthToken();
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
+      }
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to upload file', response.status, response.statusText, body, url);
+    }
+
+    const upload: CourseUpload = await response.json();
+    return upload;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Upload file error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to upload file: ${errorMessage}`, undefined, undefined, undefined, url);
+  }
+}
+
+export async function fetchCourseMaterials(courseId: number, page: number = 1, size: number = 100): Promise<CourseUpload[]> {
+  // Enforce API limit
+  if (size > 100) {
+    size = 100;
+  }
+  const url = `${API_BASE_URL}/course-uploads/course/${courseId}/materials/?page=${page}&size=${size}`;
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+    }
+
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'accept': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        removeAuthToken();
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
+      }
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to fetch course materials', response.status, response.statusText, body, url);
+    }
+
+    const uploads: CourseUpload[] = await response.json();
+    return uploads;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Fetch course materials error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to fetch course materials: ${errorMessage}`, undefined, undefined, undefined, url);
+  }
+}
+
+export async function deleteCourseUpload(uploadId: number): Promise<void> {
+  const url = `${API_BASE_URL}/course-uploads/${uploadId}/`;
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+    }
+
+    const response = await fetch(url, {
+      method: 'DELETE',
+      headers: {
+        'accept': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        removeAuthToken();
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
+      }
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to delete course upload', response.status, response.statusText, body, url);
+    }
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Delete course upload error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to delete course upload: ${errorMessage}`, undefined, undefined, undefined, url);
+  }
+}
+
+export async function fetchAssignmentsByCourse(courseId: number, page: number = 1, size: number = 100): Promise<Assignment[]> {
+  // Enforce API limit
+  if (size > 100) {
+    size = 100;
+  }
+  const url = `${API_BASE_URL}/assignments/course/${courseId}/?page=${page}&size=${size}`;
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+    }
+
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'accept': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        removeAuthToken();
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
+      }
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to fetch assignments', response.status, response.statusText, body, url);
+    }
+
+    const assignments: Assignment[] = await response.json();
+    return assignments;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Fetch assignments error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to fetch assignments: ${errorMessage}`, undefined, undefined, undefined, url);
+  }
+}
+
+// Helper function to fetch all assignments for a course (handles pagination automatically)
+export async function fetchAllAssignmentsByCourse(courseId: number): Promise<Assignment[]> {
+  const allAssignments: Assignment[] = [];
+  let page = 1;
+  const size = 100; // Max allowed by API
+  
+  while (true) {
+    const assignments = await fetchAssignmentsByCourse(courseId, page, size);
+    if (assignments.length === 0) {
+      break;
+    }
+    allAssignments.push(...assignments);
+    if (assignments.length < size) {
+      break; // Last page
+    }
+    page++;
+  }
+  
+  return allAssignments;
+}
+
+export async function fetchAssignmentById(assignmentId: number): Promise<Assignment> {
+  const url = `${API_BASE_URL}/assignments/${assignmentId}/`;
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+    }
+
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'accept': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        removeAuthToken();
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
+      }
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to fetch assignment', response.status, response.statusText, body, url);
+    }
+
+    const assignment: Assignment = await response.json();
+    return assignment;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Fetch assignment error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to fetch assignment: ${errorMessage}`, undefined, undefined, undefined, url);
+  }
+}
+
+export async function createAssignment(assignmentData: CreateAssignmentRequest): Promise<Assignment> {
+  const url = `${API_BASE_URL}/assignments/`;
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+    }
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'accept': 'application/json',
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+      body: JSON.stringify(assignmentData),
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        removeAuthToken();
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
+      }
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to create assignment', response.status, response.statusText, body, url);
+    }
+
+    const assignment: Assignment = await response.json();
+    return assignment;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Create assignment error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to create assignment: ${errorMessage}`, undefined, undefined, undefined, url);
+  }
+}
+
+export async function updateAssignment(assignmentId: number, assignmentData: UpdateAssignmentRequest): Promise<Assignment> {
+  const url = `${API_BASE_URL}/assignments/${assignmentId}/`;
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+    }
+
+    const response = await fetch(url, {
+      method: 'PATCH',
+      headers: {
+        'accept': 'application/json',
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+      body: JSON.stringify(assignmentData),
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        removeAuthToken();
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
+      }
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to update assignment', response.status, response.statusText, body, url);
+    }
+
+    const assignment: Assignment = await response.json();
+    return assignment;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Update assignment error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to update assignment: ${errorMessage}`, undefined, undefined, undefined, url);
+  }
+}
+
+export async function deleteAssignment(assignmentId: number): Promise<void> {
+  const url = `${API_BASE_URL}/assignments/${assignmentId}/`;
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+    }
+
+    const response = await fetch(url, {
+      method: 'DELETE',
+      headers: {
+        'accept': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        removeAuthToken();
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
+      }
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to delete assignment', response.status, response.statusText, body, url);
+    }
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Delete assignment error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to delete assignment: ${errorMessage}`, undefined, undefined, undefined, url);
+  }
+}
+
+export async function submitAssignment(submissionData: CreateAssignmentSubmissionRequest): Promise<AssignmentSubmission> {
+  const url = `${API_BASE_URL}/assignments/submissions/`;
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+    }
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'accept': 'application/json',
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+      body: JSON.stringify(submissionData),
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        removeAuthToken();
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
+      }
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to submit assignment', response.status, response.statusText, body, url);
+    }
+
+    const submission: AssignmentSubmission = await response.json();
+    return submission;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Submit assignment error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to submit assignment: ${errorMessage}`, undefined, undefined, undefined, url);
+  }
+}
+
+export async function fetchAssignmentSubmissions(assignmentId: number, page: number = 1, size: number = 100): Promise<AssignmentSubmission[]> {
+  // Enforce API limit
+  if (size > 100) {
+    size = 100;
+  }
+  const url = `${API_BASE_URL}/assignments/submissions/assignment/${assignmentId}/?page=${page}&size=${size}`;
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+    }
+
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'accept': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        removeAuthToken();
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
+      }
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to fetch submissions', response.status, response.statusText, body, url);
+    }
+
+    const submissions: AssignmentSubmission[] = await response.json();
+    return submissions;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Fetch assignment submissions error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to fetch submissions: ${errorMessage}`, undefined, undefined, undefined, url);
+  }
+}
+
+export async function gradeAssignmentSubmission(submissionId: number, gradeData: GradeAssignmentSubmissionRequest): Promise<AssignmentSubmission> {
+  const url = `${API_BASE_URL}/assignments/submissions/${submissionId}/grade/`;
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+    }
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'accept': 'application/json',
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+      body: JSON.stringify(gradeData),
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        removeAuthToken();
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
+      }
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to grade submission', response.status, response.statusText, body, url);
+    }
+
+    const submission: AssignmentSubmission = await response.json();
+    return submission;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Grade assignment submission error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to grade submission: ${errorMessage}`, undefined, undefined, undefined, url);
+  }
+}
+
+export async function getStudentSubmissionForAssignment(assignmentId: number, studentId: number): Promise<AssignmentSubmission | null> {
+  const url = `${API_BASE_URL}/assignments/submissions/assignment/${assignmentId}/student/${studentId}/`;
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+    }
+
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'accept': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) {
+      if (response.status === 404) {
+        return null;
+      }
+      if (response.status === 401) {
+        removeAuthToken();
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
+      }
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to fetch submission', response.status, response.statusText, body, url);
+    }
+
+    const submission: AssignmentSubmission = await response.json();
+    return submission;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Get student submission error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to fetch submission: ${errorMessage}`, undefined, undefined, undefined, url);
+  }
+}
+
+// Quiz-related interfaces and functions
+export interface QuizOption {
+  id: number;
+  question_id: number;
+  option_text: string;
+  is_correct: boolean | null; // null when hidden from students
+  order: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface QuizQuestion {
+  id: number;
+  quiz_id: number;
+  question_text: string;
+  marks: string;
+  order: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+  options?: QuizOption[];
+}
+
+export interface Quiz {
+  id: number;
+  course_id: number;
+  created_by_id: number;
+  title: string;
+  description: string | null;
+  deadline: string;
+  lock_after_deadline: boolean;
+  total_marks: string;
+  time_limit_minutes: number | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+  course?: Course;
+  created_by?: User;
+  questions?: QuizQuestion[];
+  submission_count?: number;
+  graded_count?: number;
+}
+
+export interface QuizSubmissionAnswer {
+  id: number;
+  submission_id: number;
+  question_id: number;
+  selected_option_id: number;
+  is_correct: boolean | null;
+  marks_earned: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+  question?: QuizQuestion;
+  selected_option?: QuizOption;
+}
+
+export interface QuizSubmission {
+  id: number;
+  quiz_id: number;
+  student_id: number;
+  submission_time: string;
+  total_score: string | null;
+  graded_by_id: number | null;
+  graded_at: string | null;
+  feedback: string | null;
+  time_taken_minutes: number | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+  quiz?: Quiz;
+  student?: User;
+  graded_by?: User;
+  answers?: QuizSubmissionAnswer[];
+}
+
+export interface CreateQuizRequest {
+  course_id: number;
+  title: string;
+  description?: string;
+  deadline: string;
+  lock_after_deadline?: boolean;
+  total_marks?: string;
+  time_limit_minutes?: number;
+  questions: Array<{
+    question_text: string;
+    marks?: string;
+    order?: number;
+    options: Array<{
+      option_text: string;
+      is_correct: boolean;
+      order?: number;
+    }>;
+  }>;
+}
+
+export interface UpdateQuizRequest {
+  title?: string;
+  description?: string;
+  deadline?: string;
+  lock_after_deadline?: boolean;
+  total_marks?: string;
+  time_limit_minutes?: number;
+}
+
+export interface CreateQuizSubmissionRequest {
+  quiz_id: number;
+  answers: Array<{
+    question_id: number;
+    selected_option_id: number;
+  }>;
+  time_taken_minutes?: number;
+}
+
+export interface GradeQuizSubmissionRequest {
+  total_score: string;
+  feedback?: string;
+}
+
+export async function fetchQuizzesByCourse(courseId: number, page: number = 1, size: number = 100): Promise<Quiz[]> {
+  // Enforce API limit
+  if (size > 100) {
+    size = 100;
+  }
+  const url = `${API_BASE_URL}/quizzes/course/${courseId}/?page=${page}&size=${size}`;
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+    }
+
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'accept': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        removeAuthToken();
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
+      }
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to fetch quizzes', response.status, response.statusText, body, url);
+    }
+
+    const quizzes: Quiz[] = await response.json();
+    return quizzes;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Fetch quizzes error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to fetch quizzes: ${errorMessage}`, undefined, undefined, undefined, url);
+  }
+}
+
+// Helper function to fetch all quizzes for a course (handles pagination automatically)
+export async function fetchAllQuizzesByCourse(courseId: number): Promise<Quiz[]> {
+  const allQuizzes: Quiz[] = [];
+  let page = 1;
+  const size = 100; // Max allowed by API
+  
+  while (true) {
+    const quizzes = await fetchQuizzesByCourse(courseId, page, size);
+    if (quizzes.length === 0) {
+      break;
+    }
+    allQuizzes.push(...quizzes);
+    if (quizzes.length < size) {
+      break; // Last page
+    }
+    page++;
+  }
+  
+  return allQuizzes;
+}
+
+export async function fetchQuizById(quizId: number, includeCorrectAnswers: boolean = false): Promise<Quiz> {
+  const url = `${API_BASE_URL}/quizzes/${quizId}/?include_correct_answers=${includeCorrectAnswers}`;
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+    }
+
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'accept': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        removeAuthToken();
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
+      }
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to fetch quiz', response.status, response.statusText, body, url);
+    }
+
+    const quiz: Quiz = await response.json();
+    return quiz;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Fetch quiz error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to fetch quiz: ${errorMessage}`, undefined, undefined, undefined, url);
+  }
+}
+
+export async function createQuiz(quizData: CreateQuizRequest): Promise<Quiz> {
+  const url = `${API_BASE_URL}/quizzes/`;
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+    }
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'accept': 'application/json',
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+      body: JSON.stringify(quizData),
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        removeAuthToken();
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
+      }
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to create quiz', response.status, response.statusText, body, url);
+    }
+
+    const quiz: Quiz = await response.json();
+    return quiz;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Create quiz error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to create quiz: ${errorMessage}`, undefined, undefined, undefined, url);
+  }
+}
+
+export async function updateQuiz(quizId: number, quizData: UpdateQuizRequest): Promise<Quiz> {
+  const url = `${API_BASE_URL}/quizzes/${quizId}/`;
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+    }
+
+    const response = await fetch(url, {
+      method: 'PATCH',
+      headers: {
+        'accept': 'application/json',
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+      body: JSON.stringify(quizData),
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        removeAuthToken();
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
+      }
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to update quiz', response.status, response.statusText, body, url);
+    }
+
+    const quiz: Quiz = await response.json();
+    return quiz;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Update quiz error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to update quiz: ${errorMessage}`, undefined, undefined, undefined, url);
+  }
+}
+
+export async function deleteQuiz(quizId: number): Promise<void> {
+  const url = `${API_BASE_URL}/quizzes/${quizId}/`;
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+    }
+
+    const response = await fetch(url, {
+      method: 'DELETE',
+      headers: {
+        'accept': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        removeAuthToken();
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
+      }
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to delete quiz', response.status, response.statusText, body, url);
+    }
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Delete quiz error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to delete quiz: ${errorMessage}`, undefined, undefined, undefined, url);
+  }
+}
+
+export async function submitQuiz(submissionData: CreateQuizSubmissionRequest): Promise<QuizSubmission> {
+  const url = `${API_BASE_URL}/quizzes/submissions/`;
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+    }
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'accept': 'application/json',
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+      body: JSON.stringify(submissionData),
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        removeAuthToken();
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
+      }
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to submit quiz', response.status, response.statusText, body, url);
+    }
+
+    const submission: QuizSubmission = await response.json();
+    return submission;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Submit quiz error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to submit quiz: ${errorMessage}`, undefined, undefined, undefined, url);
+  }
+}
+
+export async function fetchQuizSubmissions(quizId: number, page: number = 1, size: number = 100): Promise<QuizSubmission[]> {
+  // Enforce API limit
+  if (size > 100) {
+    size = 100;
+  }
+  const url = `${API_BASE_URL}/quizzes/submissions/quiz/${quizId}/?page=${page}&size=${size}`;
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+    }
+
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'accept': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        removeAuthToken();
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
+      }
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to fetch submissions', response.status, response.statusText, body, url);
+    }
+
+    const submissions: QuizSubmission[] = await response.json();
+    return submissions;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Fetch quiz submissions error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to fetch submissions: ${errorMessage}`, undefined, undefined, undefined, url);
+  }
+}
+
+export async function gradeQuizSubmission(submissionId: number, gradeData: GradeQuizSubmissionRequest): Promise<QuizSubmission> {
+  const url = `${API_BASE_URL}/quizzes/submissions/${submissionId}/grade/`;
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+    }
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'accept': 'application/json',
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+      body: JSON.stringify(gradeData),
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        removeAuthToken();
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
+      }
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to grade submission', response.status, response.statusText, body, url);
+    }
+
+    const submission: QuizSubmission = await response.json();
+    return submission;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Grade quiz submission error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to grade submission: ${errorMessage}`, undefined, undefined, undefined, url);
+  }
+}
+
+export async function getStudentSubmissionForQuiz(quizId: number, studentId: number): Promise<QuizSubmission | null> {
+  const url = `${API_BASE_URL}/quizzes/submissions/quiz/${quizId}/student/${studentId}/`;
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+    }
+
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'accept': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) {
+      if (response.status === 404) {
+        return null;
+      }
+      if (response.status === 401) {
+        removeAuthToken();
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
+      }
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to fetch submission', response.status, response.statusText, body, url);
+    }
+
+    const submission: QuizSubmission = await response.json();
+    return submission;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Get student quiz submission error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to fetch submission: ${errorMessage}`, undefined, undefined, undefined, url);
   }
 }

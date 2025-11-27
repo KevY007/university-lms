@@ -15,6 +15,8 @@ class Course(CommonModel):
     # Relationships
     instructor = relationship("User", foreign_keys=[instructor_id])
     registered_students = relationship("RegisteredCourse", back_populates="course")
+    assignments = relationship("Assignment", back_populates="course", cascade="all, delete-orphan")
+    quizzes = relationship("Quiz", back_populates="course", cascade="all, delete-orphan")
 
     def __repr__(self):
         return f"Course(name={self.name}, instructor_id={self.instructor_id})"

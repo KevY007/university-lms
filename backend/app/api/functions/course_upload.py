@@ -1,5 +1,5 @@
 import os
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import HTTPException, UploadFile
@@ -38,14 +38,21 @@ async def get_course_upload_with_details(db: Session, upload_id: int):
 
 async def save_uploaded_file(file: UploadFile, course_id: int, upload_id: int) -> str:
     """Save uploaded file to disk and return the location"""
-    # Create directory if it doesn't exist
-    upload_dir = Path(f"/data/course_uploads/{course_id}")
+    # Get the backend directory (parent of app directory)
+    # __file__ is at backend/app/api/functions/course_upload.py
+    # .parent = backend/app/api/functions/
+    # .parent.parent = backend/app/api/
+    # .parent.parent.parent = backend/app/
+    # .parent.parent.parent.parent = backend/
+    backend_dir = Path(__file__).parent.parent.parent.parent
+    # Create directory if it doesn't exist: backend/data/course_uploads/{course_id}
+    upload_dir = backend_dir / "data" / "course_uploads" / str(course_id)
     upload_dir.mkdir(parents=True, exist_ok=True)
     
     # Get file extension
     file_extension = Path(file.filename).suffix if file.filename else ""
     
-    # Create file path: /data/course_uploads/{course_id}/{upload_id}{extension}
+    # Create file path: data/course_uploads/{course_id}/{upload_id}{extension}
     file_path = upload_dir / f"{upload_id}{file_extension}"
     
     # Read file content
@@ -58,8 +65,8 @@ async def save_uploaded_file(file: UploadFile, course_id: int, upload_id: int) -
     # Reset file pointer for potential reuse
     await file.seek(0)
     
-    # Return relative path as string
-    return str(file_path)
+    # Return relative path from backend directory as string
+    return str(file_path.relative_to(backend_dir))
 
 
 async def create_course_upload(
@@ -83,10 +90,12 @@ async def create_course_upload(
     new_upload = CourseUploadModel(
         course_id=upload.course_id,
         uploader_id=uploader_id,
-        upload_time=datetime.utcnow(),
+        upload_time=datetime.now(timezone.utc),
         access_role=upload.access_role,
         name=upload.name,
         location="",  # Will be updated after file is saved
+        is_course_material=upload.is_course_material,
+        material_date=upload.material_date,
     )
     db.add(new_upload)
     db.commit()
@@ -142,6 +151,28 @@ def get_uploads_by_course(db: Session, course_id: int, skip: int, limit: int):
             joinedload(CourseUploadModel.uploader)
         )
         .filter(CourseUploadModel.course_id == course_id)
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
+
+
+def get_course_materials(db: Session, course_id: int, skip: int, limit: int):
+    """Get course materials (is_course_material=True) for a specific course"""
+    # Verify course exists
+    course = db.query(CourseModel).filter(CourseModel.id == course_id).first()
+    if course is None:
+        raise HTTPException(status_code=404, detail="Course not found")
+    
+    return (
+        db.query(CourseUploadModel)
+        .options(
+            joinedload(CourseUploadModel.uploader)
+        )
+        .filter(
+            CourseUploadModel.course_id == course_id,
+            CourseUploadModel.is_course_material == True
+        )
         .offset(skip)
         .limit(limit)
         .all()
@@ -211,12 +242,24 @@ async def update_course_upload(db: Session, upload_id: int, upload: CourseUpload
 
 
 async def delete_course_upload(db: Session, upload_id: int):
-    """Delete a course upload (soft delete)"""
+    """Delete a course upload and its file from disk (hard delete)"""
     db_upload = await get_course_upload_by_id(db, upload_id)
     
-    db_upload.is_active = False
-    db.add(db_upload)
+    # Delete file from disk if it exists
+    if db_upload.location:
+        from pathlib import Path
+        # Get the backend directory (same as in save_uploaded_file)
+        backend_dir = Path(__file__).parent.parent.parent.parent
+        # The location is stored as relative path from backend directory
+        file_path = backend_dir / db_upload.location
+        if file_path.exists():
+            try:
+                file_path.unlink()
+            except Exception as e:
+                print(f"Failed to delete file {db_upload.location}: {e}")
+    
+    # Delete the upload record
+    db.delete(db_upload)
     db.commit()
-    db.refresh(db_upload)
     return {"msg": f"Course upload '{db_upload.id}' deleted successfully"}
 

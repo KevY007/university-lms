@@ -15,3 +15,15 @@ class CommonModel(Base):
     updated_at = Column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+
+class ConcreteDataModel(Base):
+    """Base model for concrete data that should be hard-deleted, not soft-deleted.
+    This includes submissions, course uploads, etc. - data that doesn't need is_active."""
+    __abstract__ = True
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )

@@ -29,6 +29,8 @@ async def create_course_upload(
     course_id: int = Form(...),
     access_role: str = Form("Student"),
     file: UploadFile = File(...),
+    is_course_material: bool = Form(False),
+    material_date: str = Form(None),  # ISO format datetime string
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
@@ -46,12 +48,23 @@ async def create_course_upload(
     except ValueError:
         raise HTTPException(status_code=400, detail=f"Invalid access_role. Must be one of: {[r.value for r in UserRole]}")
     
+    # Parse material_date if provided
+    parsed_material_date = None
+    if material_date:
+        try:
+            from datetime import datetime
+            parsed_material_date = datetime.fromisoformat(material_date.replace('Z', '+00:00'))
+        except (ValueError, AttributeError):
+            raise HTTPException(status_code=400, detail="Invalid material_date format. Use ISO format datetime string.")
+    
     # Create upload data
     upload_data = CourseUploadCreate(
         course_id=course_id,
         access_role=role_enum,
         name=file.filename or "unnamed_file",
         location="",  # Will be set after file is saved
+        is_course_material=is_course_material,
+        material_date=parsed_material_date,
     )
     
     return await upload_functions.create_course_upload(db, upload_data, current_user.id, file)
@@ -92,6 +105,41 @@ async def get_course_uploads(
     return upload_functions.get_accessible_uploads_for_user(
         db, course_id, current_user.role, skip, pagination.size
     )
+
+
+@router.get("/course/{course_id}/materials/", response_model=list[CourseUploadWithDetails])
+async def get_course_materials(
+    course_id: int,
+    pagination: PaginationParams = Depends(),
+    db: Session = Depends(get_db),
+    current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
+):
+    """Get course materials for a specific course (accessible to all enrolled users)"""
+    # Verify course exists
+    course = await course_functions.get_course_by_id(db, course_id)
+    
+    # Check if user is enrolled, is faculty, or is admin
+    from app.models.registered_course import RegisteredCourse as RegisteredCourseModel
+    is_enrolled = (
+        db.query(RegisteredCourseModel)
+        .filter(
+            RegisteredCourseModel.course_id == course_id,
+            RegisteredCourseModel.user_id == current_user.id,
+        )
+        .first()
+    ) is not None
+    
+    is_faculty = current_user.role == UserRole.FACULTY and course.instructor_id == current_user.id
+    is_admin = current_user.role == UserRole.ADMIN
+    
+    if not (is_enrolled or is_faculty or is_admin):
+        raise HTTPException(
+            status_code=403,
+            detail="You must be enrolled in this course to view materials"
+        )
+    
+    skip = (pagination.page - 1) * pagination.size
+    return upload_functions.get_course_materials(db, course_id, skip, pagination.size)
 
 
 @router.get("/my-uploads/", response_model=list[CourseUploadWithDetails])
@@ -204,12 +252,23 @@ async def delete_course_upload(
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
-    """Delete a course upload (Admin or upload owner only)"""
-    db_upload = await upload_functions.get_course_upload_by_id(db, upload_id)
+    """Delete a course upload (Admin, course instructor, or upload owner)"""
+    # Load upload with course relationship to check instructor
+    db_upload = await upload_functions.get_course_upload_with_details(db, upload_id)
     
-    # Only admin or the person who uploaded it can delete
-    if current_user.role != UserRole.ADMIN and db_upload.uploader_id != current_user.id:
-        raise HTTPException(status_code=403, detail="Can only delete your own uploads")
+    # Admin can always delete
+    if current_user.role == UserRole.ADMIN:
+        return await upload_functions.delete_course_upload(db, upload_id)
     
-    return await upload_functions.delete_course_upload(db, upload_id)
+    # Faculty can delete if they are the course instructor or the upload owner
+    if current_user.role == UserRole.FACULTY:
+        # Check if faculty is the instructor of the course
+        if db_upload.course and db_upload.course.instructor_id == current_user.id:
+            return await upload_functions.delete_course_upload(db, upload_id)
+        
+        # Or if they uploaded it themselves
+        if db_upload.uploader_id == current_user.id:
+            return await upload_functions.delete_course_upload(db, upload_id)
+    
+    raise HTTPException(status_code=403, detail="Insufficient permissions to delete this upload")
 

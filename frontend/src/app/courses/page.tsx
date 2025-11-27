@@ -78,17 +78,15 @@ export default function CoursesPage() {
           // Default tab is "my-courses"
           setActiveTab("my-courses");
           const registeredCourses = await fetchMyCourses(1, 100);
-          // Only show registrations where registration is active (inactive registrations are ignored)
-          const activeRegistrations = registeredCourses.filter(rc => rc.is_active);
-          setAllMyCourses(activeRegistrations);
-          // Current courses: registration.is_active = true AND course.is_active = true
-          const currentCourses = activeRegistrations.filter(rc => 
+          setAllMyCourses(registeredCourses);
+          // Current courses: course.is_active = true (past courses: course.is_active = false)
+          const currentCourses = registeredCourses.filter(rc => 
             rc.course?.is_active === true
           );
           setMyCourses(currentCourses);
           // Fetch active courses and filter out courses the student is already enrolled in
           const activeCourses = await fetchActiveCourses(1, 100);
-          const enrolledCourseIds = activeRegistrations.map(rc => rc.course_id);
+          const enrolledCourseIds = registeredCourses.map(rc => rc.course_id);
           const availableCourses = activeCourses.filter(course => !enrolledCourseIds.includes(course.id));
           setAvailableCourses(availableCourses);
         } else if (userData.role === "Faculty") {
@@ -100,19 +98,17 @@ export default function CoursesPage() {
           // Store all courses, we'll filter by active/inactive in the UI
           setCourses(allTeachingCourses);
           
-          // Fetch students for all courses that faculty teaches (both active and inactive)
-          const allActiveRegistrations: RegisteredCourse[] = [];
+          // Fetch students for all courses that faculty teaches
+          const allRegistrations: RegisteredCourse[] = [];
           for (const course of allTeachingCourses) {
             try {
               const students = await fetchCourseStudents(course.id, 1, 100);
-              // Filter for active registrations only
-              const activeStudents = students.filter(reg => reg.is_active);
-              allActiveRegistrations.push(...activeStudents);
+              allRegistrations.push(...students);
             } catch (err) {
               console.error(`Failed to fetch students for course ${course.id}:`, err);
             }
           }
-          setMyCourses(allActiveRegistrations);
+          setMyCourses(allRegistrations);
         }
       } catch (error) {
         console.error("Failed to load courses:", error);
@@ -190,7 +186,7 @@ export default function CoursesPage() {
       // Use the course-specific endpoint which works for both Admin and Faculty
       const students = await fetchCourseStudents(courseId, 1, 100);
       // Filter for active registrations only
-      const activeStudents = students.filter(reg => reg.is_active);
+      const activeStudents = students; // All registrations are active (no inactive registrations)
       setCourseStudents(prev => ({ ...prev, [courseId]: activeStudents }));
     } catch (err) {
       console.error("Failed to load course students:", err);
@@ -382,8 +378,8 @@ export default function CoursesPage() {
                         className="p-4 border rounded-lg dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700"
                       >
                         <div className="flex justify-between items-start">
-                          <div className="flex-1">
-                            <h3 className="font-semibold text-lg">{course.name}</h3>
+                          <div className="flex-1 cursor-pointer" onClick={() => window.location.href = `/courses/${course.id}`}>
+                            <h3 className="font-semibold text-lg hover:text-blue-600 dark:hover:text-blue-400">{course.name}</h3>
                             {course.instructor && (
                               <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
                                 Instructor: {course.instructor.first_name} {course.instructor.last_name} ({course.instructor.email})
@@ -393,7 +389,7 @@ export default function CoursesPage() {
                               Status: <span className="text-green-600">Active</span>
                             </p>
                           </div>
-                          <div className="flex items-center space-x-2 ml-4">
+                          <div className="flex items-center space-x-2 ml-4" onClick={(e) => e.stopPropagation()}>
                             <Button
                               icon={mdiAccountPlus}
                               color="success"
@@ -440,7 +436,6 @@ export default function CoursesPage() {
                               icon={mdiDelete}
                               color="danger"
                               small
-                              label="Inactive"
                               onClick={() => {
                                 setSelectedCourse(course);
                                 setIsDeleteModalActive(true);
@@ -823,7 +818,7 @@ export default function CoursesPage() {
                     : "text-gray-600 dark:text-slate-400 hover:text-gray-800 dark:hover:text-slate-200"
                 }`}
               >
-                Past Courses ({allMyCourses.filter(rc => rc.is_active && rc.course?.is_active === false).length})
+                Past Courses ({allMyCourses.filter(rc => rc.course?.is_active === false).length})
               </button>
               <button
                 onClick={() => setActiveTab("available")}
@@ -850,8 +845,8 @@ export default function CoursesPage() {
                         className="p-4 border rounded-lg dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700"
                       >
                         <div className="flex justify-between items-start">
-                          <div className="flex-1">
-                            <h3 className="font-semibold text-lg">{registeredCourse.course?.name || "Unknown Course"}</h3>
+                          <div className="flex-1 cursor-pointer" onClick={() => registeredCourse.course && (window.location.href = `/courses/${registeredCourse.course.id}`)}>
+                            <h3 className="font-semibold text-lg hover:text-blue-600 dark:hover:text-blue-400">{registeredCourse.course?.name || "Unknown Course"}</h3>
                             {registeredCourse.course?.instructor && (
                               <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
                                 Instructor: {registeredCourse.course.instructor.first_name} {registeredCourse.course.instructor.last_name}
@@ -875,12 +870,12 @@ export default function CoursesPage() {
             ) : activeTab === "past-courses" ? (
               <>
                 <h2 className="text-xl font-semibold mb-4">Past Courses</h2>
-                {allMyCourses.filter(rc => rc.is_active && rc.course?.is_active === false).length === 0 ? (
+                {allMyCourses.filter(rc => rc.course?.is_active === false).length === 0 ? (
                   <p className="text-gray-600 dark:text-slate-400">You have no past course registrations.</p>
                 ) : (
                   <div className="space-y-3">
                     {allMyCourses
-                      .filter(rc => rc.is_active && rc.course?.is_active === false)
+                      .filter(rc => rc.course?.is_active === false)
                       .map((registeredCourse) => (
                         <div
                           key={registeredCourse.id}
@@ -991,7 +986,7 @@ export default function CoursesPage() {
                   <div className="space-y-3">
                     {courses.filter(c => c.is_active).map((course) => {
                       const registrationCount = myCourses.filter(reg => 
-                        reg.course_id === course.id && reg.is_active && reg.course?.is_active === true
+                        reg.course_id === course.id && reg.course?.is_active === true
                       ).length;
                       return (
                         <div
@@ -999,8 +994,8 @@ export default function CoursesPage() {
                           className="p-4 border rounded-lg dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700"
                         >
                           <div className="flex justify-between items-start">
-                            <div className="flex-1">
-                              <h3 className="font-semibold text-lg">{course.name}</h3>
+                            <div className="flex-1 cursor-pointer" onClick={() => window.location.href = `/courses/${course.id}`}>
+                              <h3 className="font-semibold text-lg hover:text-blue-600 dark:hover:text-blue-400">{course.name}</h3>
                               <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
                                 Course ID: {course.id}
                               </p>
@@ -1032,7 +1027,7 @@ export default function CoursesPage() {
                   <div className="space-y-3">
                     {courses.filter(c => !c.is_active).map((course) => {
                       const registrationCount = myCourses.filter(reg => 
-                        reg.course_id === course.id && reg.is_active
+                        reg.course_id === course.id
                       ).length;
                       return (
                         <div
@@ -1040,8 +1035,8 @@ export default function CoursesPage() {
                           className="p-4 border rounded-lg dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700"
                         >
                           <div className="flex justify-between items-start">
-                            <div className="flex-1">
-                              <h3 className="font-semibold text-lg">{course.name}</h3>
+                            <div className="flex-1 cursor-pointer" onClick={() => window.location.href = `/courses/${course.id}`}>
+                              <h3 className="font-semibold text-lg hover:text-blue-600 dark:hover:text-blue-400">{course.name}</h3>
                               <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
                                 Course ID: {course.id}
                               </p>

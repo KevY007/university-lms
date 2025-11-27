@@ -1,0 +1,53 @@
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Boolean, Numeric, Text
+from sqlalchemy.orm import relationship
+
+from app.core.database import Base
+from app.models.course import Course
+from app.models.user import User
+from .common import ConcreteDataModel
+
+
+class Assignment(ConcreteDataModel):
+    __tablename__ = "assignments"
+
+    course_id = Column(Integer, ForeignKey("courses.id"), nullable=False)
+    created_by_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    title = Column(String(255), nullable=False)
+    description = Column(Text, nullable=True)
+    deadline = Column(DateTime(timezone=True), nullable=False)
+    lock_after_deadline = Column(Boolean, default=True, nullable=False)
+    total_marks = Column(Numeric(10, 2), nullable=False, default=2.00)
+    
+    # Relationships
+    course = relationship("Course", foreign_keys=[course_id])
+    created_by = relationship("User", foreign_keys=[created_by_id])
+    submissions = relationship("AssignmentSubmission", back_populates="assignment", cascade="all, delete-orphan")
+
+    def __repr__(self):
+        return f"Assignment(id={self.id}, course_id={self.course_id}, title={self.title})"
+
+
+class AssignmentSubmission(ConcreteDataModel):
+    __tablename__ = "assignment_submissions"
+
+    assignment_id = Column(Integer, ForeignKey("assignments.id"), nullable=False)
+    student_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    upload_id = Column(Integer, ForeignKey("course_uploads.id"), nullable=False)
+    submission_time = Column(DateTime(timezone=True), nullable=False)
+    grade = Column(Numeric(10, 2), nullable=True)
+    graded_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    graded_at = Column(DateTime(timezone=True), nullable=True)
+    feedback = Column(Text, nullable=True)
+    
+    # Relationships
+    assignment = relationship("Assignment", foreign_keys=[assignment_id], back_populates="submissions")
+    student = relationship("User", foreign_keys=[student_id])
+    graded_by = relationship("User", foreign_keys=[graded_by_id])
+    upload = relationship("CourseUpload", foreign_keys=[upload_id])
+
+    def __repr__(self):
+        return f"AssignmentSubmission(id={self.id}, assignment_id={self.assignment_id}, student_id={self.student_id})"
+
+
+metadata = Base.metadata
+

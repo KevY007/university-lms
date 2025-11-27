@@ -1,14 +1,14 @@
-from sqlalchemy import Column, DateTime, Enum, ForeignKey, Integer, String
+from sqlalchemy import Boolean, Column, DateTime, Enum, ForeignKey, Integer, String
 from sqlalchemy.orm import relationship
 
 from app.core.database import Base
 from app.models.course import Course
 from app.models.user import User
 from app.utils.constant.globals import UserRole
-from .common import CommonModel
+from .common import ConcreteDataModel
 
 
-class CourseUpload(CommonModel):
+class CourseUpload(ConcreteDataModel):
     __tablename__ = "course_uploads"
 
     course_id = Column(Integer, ForeignKey("courses.id"), nullable=False)
@@ -17,6 +17,8 @@ class CourseUpload(CommonModel):
     access_role = Column(Enum(UserRole), default=UserRole.STUDENT)
     name = Column(String(255), nullable=False)
     location = Column(String(500), nullable=False)
+    is_course_material = Column(Boolean, default=False, nullable=False)
+    material_date = Column(DateTime(timezone=True), nullable=True)  # Date when material should appear in timeline
     
     # Relationships
     course = relationship("Course", foreign_keys=[course_id])

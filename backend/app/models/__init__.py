@@ -2,5 +2,19 @@ from .user import User
 from .course import Course
 from .registered_course import RegisteredCourse
 from .course_upload import CourseUpload
+from .assignment import Assignment, AssignmentSubmission
+from .quiz import Quiz, QuizQuestion, QuizOption, QuizSubmission, QuizSubmissionAnswer
 
-__all__ = ["User", "Course", "RegisteredCourse", "CourseUpload"]
+__all__ = [
+    "User", 
+    "Course", 
+    "RegisteredCourse", 
+    "CourseUpload",
+    "Assignment",
+    "AssignmentSubmission",
+    "Quiz",
+    "QuizQuestion",
+    "QuizOption",
+    "QuizSubmission",
+    "QuizSubmissionAnswer",
+]
