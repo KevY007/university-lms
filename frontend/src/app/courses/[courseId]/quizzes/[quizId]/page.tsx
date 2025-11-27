@@ -197,10 +197,14 @@ export default function QuizDetailPage() {
       setAllSubmissions((prev) =>
         prev.map((s) => {
           if (s.id === submissionId) {
-            // Preserve the answers field from the original submission if the updated one doesn't have it
+            // Preserve the answers field from the original submission if the updated one doesn't have it or is empty
+            // The grading API might not return the full answers array, so we preserve the original
+            const preservedAnswers = (updatedSubmission.answers && updatedSubmission.answers.length > 0) 
+              ? updatedSubmission.answers 
+              : (s.answers && s.answers.length > 0 ? s.answers : []);
             return {
               ...updatedSubmission,
-              answers: updatedSubmission.answers || s.answers,
+              answers: preservedAnswers,
             };
           }
           return s;
@@ -211,9 +215,12 @@ export default function QuizDetailPage() {
       if (studentSubmission && studentSubmission.id === submissionId) {
         setStudentSubmission((prev) => {
           if (!prev) return prev;
+          const preservedAnswers = (updatedSubmission.answers && updatedSubmission.answers.length > 0) 
+            ? updatedSubmission.answers 
+            : (prev.answers && prev.answers.length > 0 ? prev.answers : []);
           return {
             ...updatedSubmission,
-            answers: updatedSubmission.answers || prev.answers,
+            answers: preservedAnswers,
           };
         });
       }
@@ -358,7 +365,7 @@ export default function QuizDetailPage() {
                   {studentSubmission.answers.map((answer, index) => {
                     const question = quiz.questions?.find((q) => q.id === answer.question_id);
                     return (
-                      <div key={index} className="p-4 border rounded-lg dark:border-slate-700">
+                      <div key={answer.id || `student-answer-${answer.question_id}-${index}`} className="p-4 border rounded-lg dark:border-slate-700">
                         <p className="font-semibold mb-2">
                           Question {index + 1}: {question?.question_text}
                         </p>
@@ -533,16 +540,16 @@ export default function QuizDetailPage() {
                             />
                             <span>View Quiz Answers</span>
                           </button>
-                          {isAnswersExpanded && (
+                          {isAnswersExpanded && submission.answers && submission.answers.length > 0 && (
                             <div className="mt-2 p-3 bg-gray-50 dark:bg-slate-800 rounded-lg space-y-3">
                               {submission.answers.map((answer, index) => {
                                 const question = quiz.questions?.find((q) => q.id === answer.question_id);
                                 const selectedOption = question?.options?.find((o) => o.id === answer.selected_option_id);
-                                const isCorrect = answer.is_correct;
+                                const isCorrect = answer.is_correct === true; // Explicitly check for true
                                 
                                 return (
                                   <div
-                                    key={answer.id}
+                                    key={answer.id || `answer-${submission.id}-${answer.question_id}-${index}`}
                                     className={`p-3 border rounded ${
                                       isCorrect
                                         ? "bg-green-50 border-green-200 dark:bg-green-900/20 dark:border-green-800"
@@ -565,7 +572,7 @@ export default function QuizDetailPage() {
                                       <div className="text-sm">
                                         <span className="font-medium">Selected:</span> {selectedOption?.option_text || "Unknown option"}
                                       </div>
-                                      {answer.marks_earned !== null && (
+                                      {answer.marks_earned !== null && answer.marks_earned !== undefined && (
                                         <div className="text-sm text-gray-600 dark:text-slate-400">
                                           Marks: {formatMarks(answer.marks_earned)} / {formatMarks(question?.marks || 0)}
                                         </div>
