@@ -8,8 +8,8 @@ from app.seeders.database_seeder import DatabaseSeeder
 
 def create_app() -> FastAPI:
     app_ = FastAPI(
-        title="Makoto Backend API",
-        description="Backend API for the makoto project.",
+        title="UniWise Backend API",
+        description="Backend API for the UniWise project.",
         version="1.0.0",
         # docs_url=None if config.ENVIRONMENT == "production" else "/docs",
         # redoc_url=None if config.ENVIRONMENT == "production" else "/redoc",
