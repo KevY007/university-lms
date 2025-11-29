@@ -503,7 +503,7 @@ export default function CourseViewPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 mb-6">
         {/* Statistics Card */}
-        <CardBox className="lg:col-span-3">
+        <CardBox className="lg:col-span-4">
           <div className="flex items-center mb-4">
             <h2 className="text-xl font-semibold flex items-center">
               <span className="mr-2">📊</span>
