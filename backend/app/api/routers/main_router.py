@@ -3,7 +3,6 @@ from typing import Any, Dict
 from fastapi import APIRouter
 
 from app.api.routers import auth, user, course, course_upload, assignment, quiz
-from app.api.routers import oauth2 as social_auth
 
 NOT_FOUND_RESPONSE: Dict[int | str, Dict[str, Any]] = {
     404: {"description": "Not found"}
@@ -57,12 +56,3 @@ router.include_router(
     tags=["quizzes"],
     responses=NOT_FOUND_RESPONSE,
 )
-
-
-router.include_router(
-    social_auth.social_auth_module,
-    prefix="/social",
-    tags=["social-auth"],
-    responses={404: {"description": "Not found"}},
-)
-
