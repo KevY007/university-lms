@@ -28,6 +28,8 @@ import {
   fetchCourseStudents
 } from "@/lib/api";
 import { Field, Formik } from "formik";
+import EnrollModalWithDrag from "./EnrollModalWithDrag";
+import UnenrollModalWithDrag from "./UnenrollModalWithDrag";
 
 export default function CoursesPage() {
   const [courses, setCourses] = useState<Course[]>([]);
@@ -395,8 +397,9 @@ export default function CoursesPage() {
                               color="success"
                               small
                               label="Enroll"
-                              onClick={() => {
+                              onClick={async () => {
                                 setSelectedCourseForEnroll(course);
+                                await loadCourseStudents(course.id);
                                 setEnrollModalActive(true);
                               }}
                             />
@@ -405,10 +408,10 @@ export default function CoursesPage() {
                               color="warning"
                               small
                               label="Unenroll"
-                              onClick={() => {
+                              onClick={async () => {
                                 setSelectedCourseForEnroll(course);
+                                await loadCourseStudents(course.id);
                                 setUnenrollModalActive(true);
-                                loadCourseStudents(course.id);
                               }}
                             />
                             <Button
@@ -690,102 +693,71 @@ export default function CoursesPage() {
           </CardBoxModal>
         )}
 
-        {/* Enroll User Modal */}
+        {/* Enroll User Modal with Drag and Drop */}
         {enrollModalActive && selectedCourseForEnroll && (
-          <Formik
-            initialValues={{
-              user_identifier: "",
-            }}
-            onSubmit={async (values) => {
-              if (values.user_identifier) {
-                await handleEnrollUser(selectedCourseForEnroll.id, values.user_identifier);
+          <EnrollModalWithDrag
+            isActive={enrollModalActive}
+            courseName={selectedCourseForEnroll.name}
+            allUsers={allUsers}
+            enrolledStudents={(courseStudents[selectedCourseForEnroll.id] || []).map((rc) => rc.user).filter((u): u is User => u !== undefined)}
+            onEnroll={async (userIds) => {
+              try {
+                setError(null);
+                // Enroll all selected users
+                for (const userId of userIds) {
+                  await enrollUserToCourse(selectedCourseForEnroll.id, userId);
+                }
+                // Reload course students
+                await loadCourseStudents(selectedCourseForEnroll.id);
+                setEnrollModalActive(false);
+                setSelectedCourseForEnroll(null);
+              } catch (err) {
+                const errorMessage = err instanceof ApiError ? err.message : "Failed to enroll users";
+                setError(errorMessage);
+                console.error("Enroll users error:", err);
+                throw err;
               }
             }}
-          >
-            {({ submitForm }) => (
-              <CardBoxModal
-                title={`Enroll User to ${selectedCourseForEnroll.name}`}
-                buttonColor="success"
-                buttonLabel="Enroll"
-                isActive={enrollModalActive}
-                onConfirm={submitForm}
-                onCancel={() => {
-                  setEnrollModalActive(false);
-                  setSelectedCourseForEnroll(null);
-                  setError(null);
-                }}
-              >
-                {error && (
-                  <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-md dark:bg-red-900/20 dark:text-red-400">
-                    {error}
-                  </div>
-                )}
-                <FormField label="Account ID or Email" labelFor="user_identifier">
-                  {({ className }) => (
-                    <Field
-                      name="user_identifier"
-                      id="user_identifier"
-                      placeholder="Enter Account ID (e.g., 123) or Email (e.g., user@example.com)"
-                      className={className}
-                      required
-                    />
-                  )}
-                </FormField>
-                <p className="text-sm text-gray-500 dark:text-slate-400 mt-2">
-                  Enter the user's Account ID (numeric) or email address to enroll them in this course.
-                </p>
-              </CardBoxModal>
-            )}
-          </Formik>
+            onCancel={() => {
+              setEnrollModalActive(false);
+              setSelectedCourseForEnroll(null);
+              setError(null);
+            }}
+            error={error}
+          />
         )}
 
-        {/* Unenroll User Modal */}
+        {/* Unenroll User Modal with Drag and Drop */}
         {unenrollModalActive && selectedCourseForEnroll && (
-          <Formik
-            initialValues={{
-              user_identifier: "",
-            }}
-            onSubmit={async (values) => {
-              if (values.user_identifier) {
-                await handleUnenrollUserByIdentifier(selectedCourseForEnroll.id, values.user_identifier);
+          <UnenrollModalWithDrag
+            isActive={unenrollModalActive}
+            courseName={selectedCourseForEnroll.name}
+            enrolledStudents={(courseStudents[selectedCourseForEnroll.id] || []).map((rc) => rc.user)}
+            onUnenroll={async (userIds) => {
+              try {
+                setError(null);
+                // Unenroll all selected users
+                for (const userId of userIds) {
+                  await unenrollUserFromCourse(selectedCourseForEnroll.id, userId);
+                }
+                // Reload course students
+                await loadCourseStudents(selectedCourseForEnroll.id);
+                setUnenrollModalActive(false);
+                setSelectedCourseForEnroll(null);
+              } catch (err) {
+                const errorMessage = err instanceof ApiError ? err.message : "Failed to unenroll users";
+                setError(errorMessage);
+                console.error("Unenroll users error:", err);
+                throw err;
               }
             }}
-          >
-            {({ submitForm }) => (
-              <CardBoxModal
-                title={`Unenroll User from ${selectedCourseForEnroll.name}`}
-                buttonColor="danger"
-                buttonLabel="Unenroll"
-                isActive={unenrollModalActive}
-                onConfirm={submitForm}
-                onCancel={() => {
-                  setUnenrollModalActive(false);
-                  setSelectedCourseForEnroll(null);
-                  setError(null);
-                }}
-              >
-                {error && (
-                  <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-md dark:bg-red-900/20 dark:text-red-400">
-                    {error}
-                  </div>
-                )}
-                <FormField label="Account ID or Email" labelFor="user_identifier">
-                  {({ className }) => (
-                    <Field
-                      name="user_identifier"
-                      id="user_identifier"
-                      placeholder="Enter Account ID (e.g., 123) or Email (e.g., user@example.com)"
-                      className={className}
-                      required
-                    />
-                  )}
-                </FormField>
-                <p className="text-sm text-gray-500 dark:text-slate-400 mt-2">
-                  Enter the user's Account ID (numeric) or email address to unenroll them from this course.
-                </p>
-              </CardBoxModal>
-            )}
-          </Formik>
+            onCancel={() => {
+              setUnenrollModalActive(false);
+              setSelectedCourseForEnroll(null);
+              setError(null);
+            }}
+            error={error}
+          />
         )}
       </SectionMain>
     );

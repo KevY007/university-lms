@@ -15,6 +15,7 @@ type Props = {
   children: ReactNode;
   onConfirm: () => void;
   onCancel?: () => void;
+  size?: "normal" | "large";
 };
 
 const CardBoxModal = ({
@@ -25,15 +26,20 @@ const CardBoxModal = ({
   children,
   onConfirm,
   onCancel,
+  size = "normal",
 }: Props) => {
   if (!isActive) {
     return null;
   }
 
+  const sizeClasses = size === "large" 
+    ? "w-11/12 md:w-11/12 lg:w-10/12 xl:w-5/6 max-w-7xl" 
+    : "w-11/12 md:w-4/5 lg:w-3/4 xl:w-2/3";
+
   return (
     <OverlayLayer onClick={onCancel} className={onCancel ? "cursor-pointer" : ""}>
       <CardBox
-        className={`z-50 max-h-[calc(100dvh-80px)] w-11/12 animate-fade-in shadow-lg transition-transform md:w-4/5 lg:w-3/4 xl:w-2/3 flex flex-col`}
+        className={`z-50 max-h-[calc(100dvh-80px)] ${sizeClasses} animate-fade-in shadow-lg transition-transform flex flex-col`}
         isModal
       >
         <CardBoxComponentTitle title={title}>

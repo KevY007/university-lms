@@ -1,9 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import { Field, Formik } from "formik";
 import CardBoxModal from "../../../_components/CardBox/Modal";
 import FormField from "../../../_components/FormField";
-import { CreateAssignmentRequest, createAssignment, updateAssignment, Assignment } from "@/lib/api";
+import { createAssignmentWithFile, updateAssignmentWithFile, Assignment, API_BASE_URL } from "@/lib/api";
 import { ApiError } from "@/lib/api";
 
 interface CreateAssignmentModalProps {
@@ -22,6 +23,8 @@ export default function CreateAssignmentModal({
   onSuccess,
 }: CreateAssignmentModalProps) {
   const isEdit = !!assignment;
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [removeFile, setRemoveFile] = useState(false);
 
   const handleSubmit = async (values: {
     title: string;
@@ -31,23 +34,33 @@ export default function CreateAssignmentModal({
     total_marks: string;
   }) => {
     try {
-      const assignmentData: CreateAssignmentRequest = {
-        course_id: courseId,
-        title: values.title,
-        description: values.description || undefined,
-        deadline: values.deadline,
-        lock_after_deadline: values.lock_after_deadline,
-        total_marks: values.total_marks || "2.00",
-      };
-
       if (isEdit && assignment) {
-        await updateAssignment(assignment.id, assignmentData);
+        await updateAssignmentWithFile(
+          assignment.id,
+          values.title,
+          values.description || undefined,
+          values.deadline,
+          values.lock_after_deadline,
+          values.total_marks || "2.00",
+          selectedFile || undefined,
+          removeFile
+        );
       } else {
-        await createAssignment(assignmentData);
+        await createAssignmentWithFile(
+          courseId,
+          values.title,
+          values.description || "",
+          values.deadline,
+          values.lock_after_deadline,
+          values.total_marks || "2.00",
+          selectedFile || undefined
+        );
       }
 
       onSuccess();
       onClose();
+      setSelectedFile(null);
+      setRemoveFile(false);
     } catch (err) {
       console.error("Failed to save assignment:", err);
       alert(err instanceof ApiError ? err.message : "Failed to save assignment");
@@ -59,9 +72,21 @@ export default function CreateAssignmentModal({
     description: assignment?.description || "",
     deadline: assignment
       ? new Date(assignment.deadline).toISOString().slice(0, 16)
-      : new Date().toISOString().slice(0, 16), // Default: today
+      : new Date().toISOString().slice(0, 16),
     lock_after_deadline: assignment?.lock_after_deadline ?? true,
     total_marks: assignment?.total_marks || "2.00",
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      setSelectedFile(e.target.files[0]);
+      setRemoveFile(false);
+    }
+  };
+
+  const handleRemoveFile = () => {
+    setSelectedFile(null);
+    setRemoveFile(true);
   };
 
   return (
@@ -73,7 +98,11 @@ export default function CreateAssignmentModal({
           buttonLabel={isEdit ? "Update Assignment" : "Create Assignment"}
           isActive={isActive}
           onConfirm={submitForm}
-          onCancel={onClose}
+          onCancel={() => {
+            onClose();
+            setSelectedFile(null);
+            setRemoveFile(false);
+          }}
         >
           <div className="px-1">
           <FormField label="Title" labelFor="title">
@@ -97,6 +126,44 @@ export default function CreateAssignmentModal({
                 placeholder="Enter assignment description (optional)"
                 className={className}
               />
+            )}
+          </FormField>
+
+          <FormField label="Assignment File (Optional)" labelFor="assignment_file">
+            {({ className }) => (
+              <div className="space-y-2">
+                <input
+                  type="file"
+                  id="assignment_file"
+                  onChange={handleFileChange}
+                  className={className}
+                  accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg"
+                />
+                {selectedFile && (
+                  <p className="text-sm text-gray-600 dark:text-slate-400">
+                    Selected: {selectedFile.name}
+                  </p>
+                )}
+                {isEdit && assignment?.assignment_file && !selectedFile && !removeFile && (
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm text-gray-600 dark:text-slate-400">
+                      Current file: {assignment.assignment_file.name}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleRemoveFile}
+                      className="text-xs text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                )}
+                {removeFile && (
+                  <p className="text-sm text-orange-600 dark:text-orange-400">
+                    File will be removed on save
+                  </p>
+                )}
+              </div>
             )}
           </FormField>
 
@@ -150,4 +217,5 @@ export default function CreateAssignmentModal({
     </Formik>
   );
 }
+
 

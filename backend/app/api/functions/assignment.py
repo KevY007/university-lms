@@ -29,7 +29,8 @@ async def get_assignment_with_details(db: Session, assignment_id: int):
         db.query(AssignmentModel)
         .options(
             joinedload(AssignmentModel.course).joinedload(CourseModel.instructor),
-            joinedload(AssignmentModel.created_by)
+            joinedload(AssignmentModel.created_by),
+            joinedload(AssignmentModel.assignment_file).joinedload(CourseUploadModel.uploader)
         )
         .filter(AssignmentModel.id == assignment_id)
         .first()
@@ -61,6 +62,12 @@ def create_assignment(db: Session, assignment: AssignmentCreate, created_by_id: 
     if course is None:
         raise HTTPException(status_code=404, detail="Course not found")
     
+    # Verify assignment file exists if provided
+    if assignment.assignment_file_id is not None:
+        upload = db.query(CourseUploadModel).filter(CourseUploadModel.id == assignment.assignment_file_id).first()
+        if upload is None:
+            raise HTTPException(status_code=404, detail="Assignment file not found")
+    
     new_assignment = AssignmentModel(
         course_id=assignment.course_id,
         created_by_id=created_by_id,
@@ -69,6 +76,7 @@ def create_assignment(db: Session, assignment: AssignmentCreate, created_by_id: 
         deadline=assignment.deadline,
         lock_after_deadline=assignment.lock_after_deadline,
         total_marks=assignment.total_marks,
+        assignment_file_id=assignment.assignment_file_id,
     )
     db.add(new_assignment)
     db.commit()

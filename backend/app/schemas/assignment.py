@@ -11,6 +11,7 @@ class AssignmentBase(BaseModel):
     deadline: datetime
     lock_after_deadline: bool = True
     total_marks: Decimal = Decimal("2.00")
+    assignment_file_id: Optional[int] = None
 
 
 class AssignmentCreate(AssignmentBase):
@@ -23,6 +24,7 @@ class AssignmentUpdate(BaseModel):
     deadline: Optional[datetime] = None
     lock_after_deadline: Optional[bool] = None
     total_marks: Optional[Decimal] = None
+    assignment_file_id: Optional[int] = None
 
 
 class Assignment(AssignmentBase):
@@ -41,6 +43,7 @@ class AssignmentWithDetails(Assignment):
     created_by: Optional["User"] = None
     submission_count: Optional[int] = None
     graded_count: Optional[int] = None
+    assignment_file: Optional["CourseUpload"] = None
 
     class Config:
         from_attributes = True

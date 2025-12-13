@@ -17,11 +17,13 @@ class Assignment(ConcreteDataModel):
     deadline = Column(DateTime(timezone=True), nullable=False)
     lock_after_deadline = Column(Boolean, default=True, nullable=False)
     total_marks = Column(Numeric(10, 2), nullable=False, default=2.00)
+    assignment_file_id = Column(Integer, ForeignKey("course_uploads.id"), nullable=True)
     
     # Relationships
     course = relationship("Course", foreign_keys=[course_id])
     created_by = relationship("User", foreign_keys=[created_by_id])
     submissions = relationship("AssignmentSubmission", back_populates="assignment", cascade="all, delete-orphan")
+    assignment_file = relationship("CourseUpload", foreign_keys=[assignment_file_id])
 
     def __repr__(self):
         return f"Assignment(id={self.id}, course_id={self.course_id}, title={self.title})"

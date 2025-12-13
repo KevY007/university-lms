@@ -1,12 +1,13 @@
-from typing import Annotated
+from typing import Annotated, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, File, Form, UploadFile
 
 from sqlalchemy.orm import Session
 
 from app.api.functions import auth as auth_functions
 from app.api.functions import assignment as assignment_functions
 from app.api.functions import course as course_functions
+from app.api.functions import course_upload as upload_functions
 
 from app.core.dependencies import get_db
 from app.core.rolechecker import RoleChecker
@@ -21,20 +22,31 @@ from app.schemas.assignment import (
     AssignmentSubmissionWithDetails,
     AssignmentSubmissionGrade,
 )
+from app.schemas.course_upload import CourseUploadCreate
 from app.utils.constant.globals import UserRole
+from datetime import datetime
 
 router = APIRouter()
 
 
+# Note: The endpoints below use FormData to support optional file uploads
+# This replaces the old JSON-only endpoints for better flexibility
+
 @router.post("/", response_model=Assignment)
 async def create_assignment(
-    assignment: AssignmentCreate,
+    course_id: int = Form(...),
+    title: str = Form(...),
+    description: Optional[str] = Form(None),
+    deadline: str = Form(...),
+    lock_after_deadline: bool = Form(True),
+    total_marks: str = Form("2.00"),
+    file: Optional[UploadFile] = File(None),
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
-    """Create a new assignment (Faculty for own courses, Admin for all courses)"""
+    """Create a new assignment with optional file upload (Faculty for own courses, Admin for all courses)"""
     # Verify course exists
-    course = await course_functions.get_course_by_id(db, assignment.course_id)
+    course = await course_functions.get_course_by_id(db, course_id)
     
     # Faculty can only create assignments for their own courses
     if current_user.role == UserRole.FACULTY and course.instructor_id != current_user.id:
@@ -50,7 +62,46 @@ async def create_assignment(
             detail="Only faculty and admin can create assignments"
         )
     
-    return assignment_functions.create_assignment(db, assignment, current_user.id)
+    # Parse deadline
+    try:
+        # Handle both ISO format with timezone and datetime-local format without timezone
+        if 'Z' in deadline or '+' in deadline or deadline.count('-') > 2:
+            deadline_dt = datetime.fromisoformat(deadline.replace('Z', '+00:00'))
+        else:
+            # datetime-local format without timezone - assume UTC
+            deadline_dt = datetime.fromisoformat(deadline)
+            # Make it timezone-aware (UTC)
+            from datetime import timezone
+            deadline_dt = deadline_dt.replace(tzinfo=timezone.utc)
+    except (ValueError, AttributeError) as e:
+        raise HTTPException(status_code=400, detail=f"Invalid deadline format: {str(e)}")
+    
+    # Upload file if provided
+    assignment_file_id = None
+    if file and file.filename:
+        upload_data = CourseUploadCreate(
+            course_id=course_id,
+            access_role=UserRole.STUDENT,  # Assignment files are accessible to students
+            name=file.filename,
+            location="",  # Will be set after file is saved
+            is_course_material=False,  # This is an assignment file, not course material
+            material_date=None,
+        )
+        uploaded_file = await upload_functions.create_course_upload(db, upload_data, current_user.id, file)
+        assignment_file_id = uploaded_file.id
+    
+    # Create assignment
+    assignment_data = AssignmentCreate(
+        course_id=course_id,
+        title=title,
+        description=description,
+        deadline=deadline_dt,
+        lock_after_deadline=lock_after_deadline,
+        total_marks=total_marks,
+        assignment_file_id=assignment_file_id,
+    )
+    
+    return assignment_functions.create_assignment(db, assignment_data, current_user.id)
 
 
 @router.get("/course/{course_id}/", response_model=list[AssignmentWithDetails])
@@ -93,11 +144,17 @@ async def get_assignment_by_id(
 )
 async def update_assignment(
     assignment_id: int,
-    assignment: AssignmentUpdate,
+    title: Optional[str] = Form(None),
+    description: Optional[str] = Form(None),
+    deadline: Optional[str] = Form(None),
+    lock_after_deadline: Optional[bool] = Form(None),
+    total_marks: Optional[str] = Form(None),
+    file: Optional[UploadFile] = File(None),
+    remove_file: bool = Form(False),
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
-    """Update an assignment (Faculty for own courses, Admin for all courses)"""
+    """Update an assignment with optional file upload (Faculty for own courses, Admin for all courses)"""
     db_assignment = await assignment_functions.get_assignment_by_id(db, assignment_id)
     
     # Verify course exists
@@ -110,7 +167,61 @@ async def update_assignment(
             detail="You can only update assignments for your own courses"
         )
     
-    return await assignment_functions.update_assignment(db, assignment_id, assignment)
+    # Parse deadline if provided
+    deadline_dt = None
+    if deadline:
+        try:
+            # Handle both ISO format with timezone and datetime-local format without timezone
+            if 'Z' in deadline or '+' in deadline or deadline.count('-') > 2:
+                deadline_dt = datetime.fromisoformat(deadline.replace('Z', '+00:00'))
+            else:
+                # datetime-local format without timezone - assume UTC
+                deadline_dt = datetime.fromisoformat(deadline)
+                # Make it timezone-aware (UTC)
+                from datetime import timezone
+                deadline_dt = deadline_dt.replace(tzinfo=timezone.utc)
+        except (ValueError, AttributeError) as e:
+            raise HTTPException(status_code=400, detail=f"Invalid deadline format: {str(e)}")
+    
+    # Handle file upload
+    file_id_to_set = None
+    should_update_file = False
+    if file and file.filename:
+        # Upload new file
+        upload_data = CourseUploadCreate(
+            course_id=db_assignment.course_id,
+            access_role=UserRole.STUDENT,
+            name=file.filename,
+            location="",
+            is_course_material=False,
+            material_date=None,
+        )
+        uploaded_file = await upload_functions.create_course_upload(db, upload_data, current_user.id, file)
+        file_id_to_set = uploaded_file.id
+        should_update_file = True
+    elif remove_file:
+        # Remove existing file
+        file_id_to_set = None
+        should_update_file = True
+    
+    # Create update data - only include fields that were actually provided
+    update_dict = {}
+    if title is not None:
+        update_dict['title'] = title
+    if description is not None:
+        update_dict['description'] = description
+    if deadline_dt is not None:
+        update_dict['deadline'] = deadline_dt
+    if lock_after_deadline is not None:
+        update_dict['lock_after_deadline'] = lock_after_deadline
+    if total_marks is not None:
+        update_dict['total_marks'] = total_marks
+    if should_update_file:
+        update_dict['assignment_file_id'] = file_id_to_set
+    
+    update_data = AssignmentUpdate(**update_dict)
+    
+    return await assignment_functions.update_assignment(db, assignment_id, update_data)
 
 
 @router.delete(

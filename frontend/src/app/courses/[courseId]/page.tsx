@@ -47,6 +47,7 @@ export default function CourseViewPage() {
   const router = useRouter();
   const dispatch = useDispatch();
   const courseId = parseInt(params.courseId as string);
+  const [forceUpdateCounter, setForceUpdateCounter] = useState(0);
 
   const [course, setCourse] = useState<Course | null>(null);
   const [user, setUser] = useState<User | null>(null);
@@ -260,9 +261,16 @@ export default function CourseViewPage() {
         fetchAllQuizzesByCourse(courseId),
         fetchCourseMaterials(courseId, 1, 100).catch(() => []),
       ]);
+      console.log('Loaded data:', { 
+        assignments: assignmentsData.length, 
+        quizzes: quizzesData.length, 
+        materials: materialsData.length 
+      });
       setAssignments(assignmentsData);
       setQuizzes(quizzesData);
       setCourseMaterials(materialsData);
+      // Force recalculation of weeks
+      setForceUpdateCounter(prev => prev + 1);
     } catch (err) {
       console.error("Failed to load assignments/quizzes/materials:", err);
     }
@@ -270,6 +278,11 @@ export default function CourseViewPage() {
 
   // Generate weeks layout
   useEffect(() => {
+    console.log('Recalculating weeks with:', {
+      assignments: assignments.length,
+      quizzes: quizzes.length,
+      materials: courseMaterials.length
+    });
     const now = new Date();
 
     // Collect all dates from assignments, quizzes, and materials
@@ -282,16 +295,14 @@ export default function CourseViewPage() {
       }
     });
 
-    // If no content exists, show 3 weeks before and after now
+    // If no content exists, show 7 empty weeks centered around now
     if (allDates.length === 0) {
       const threeWeeksAgo = new Date(now);
       threeWeeksAgo.setDate(threeWeeksAgo.getDate() - 21);
-      const threeWeeksFromNow = new Date(now);
-      threeWeeksFromNow.setDate(threeWeeksFromNow.getDate() + 21);
       
       const weeksData: WeekData[] = [];
       let currentDate = new Date(threeWeeksAgo);
-      while (currentDate <= threeWeeksFromNow) {
+      for (let i = 0; i < 7; i++) {
         const weekStart = new Date(currentDate);
         weekStart.setDate(weekStart.getDate() - weekStart.getDay()); // Start of week (Sunday)
         const weekEnd = new Date(weekStart);
@@ -311,17 +322,17 @@ export default function CourseViewPage() {
       return;
     }
 
-    // Find the earliest and latest dates from all content
+    // Find the earliest and latest dates from all content (assignments, quizzes, materials)
     const earliestDate = new Date(Math.min(...allDates.map((d) => d.getTime())));
     const latestDate = new Date(Math.max(...allDates.map((d) => d.getTime())));
 
-    // Add 3 weeks before earliest and 3 weeks after latest to prevent empty pages
+    // Add 3 weeks before earliest and 3 weeks after latest
     const startDate = new Date(earliestDate);
     startDate.setDate(startDate.getDate() - 21); // 3 weeks before earliest
     const endDate = new Date(latestDate);
     endDate.setDate(endDate.getDate() + 21); // 3 weeks after latest
 
-    // Generate all weeks in the range
+    // Generate ALL weeks in the range (including empty ones for smooth timeline)
     const weeksData: WeekData[] = [];
     let currentDate = new Date(startDate);
     while (currentDate <= endDate) {
@@ -347,70 +358,21 @@ export default function CourseViewPage() {
         return materialDate >= weekStart && materialDate <= weekEnd;
       });
 
-      // ALWAYS include weeks that have content
-      // For empty weeks, only include if they're within 3 weeks of the earliest or latest content
-      // OR if they're between two content weeks (to bridge gaps)
-      const hasContent = weekAssignments.length > 0 || weekQuizzes.length > 0 || weekMaterials.length > 0;
-      
-      if (hasContent) {
-        // Always show weeks with content
-        weeksData.push({
-          startDate: weekStart,
-          endDate: weekEnd,
-          assignments: weekAssignments,
-          quizzes: weekQuizzes,
-          materials: weekMaterials,
-        });
-      } else {
-        // For empty weeks, check if they should be included
-        const isNearEarliest = weekStart.getTime() >= startDate.getTime() && weekStart.getTime() <= earliestDate.getTime();
-        const isNearLatest = weekStart.getTime() >= latestDate.getTime() && weekStart.getTime() <= endDate.getTime();
-        
-        // Check if this week is between two content weeks (bridge gap)
-        const prevWeekHasContent = weeksData.length > 0 && (
-          weeksData[weeksData.length - 1].assignments.length > 0 ||
-          weeksData[weeksData.length - 1].quizzes.length > 0 ||
-          weeksData[weeksData.length - 1].materials.length > 0
-        );
-        
-        // Check if next week will have content (look ahead)
-        const nextWeekStart = new Date(weekStart);
-        nextWeekStart.setDate(nextWeekStart.getDate() + 7);
-        const nextWeekEnd = new Date(nextWeekStart);
-        nextWeekEnd.setDate(nextWeekEnd.getDate() + 6);
-        const nextWeekHasContent = 
-          assignments.some(a => {
-            const deadline = new Date(a.deadline);
-            return deadline >= nextWeekStart && deadline <= nextWeekEnd;
-          }) ||
-          quizzes.some(q => {
-            const deadline = new Date(q.deadline);
-            return deadline >= nextWeekStart && deadline <= nextWeekEnd;
-          }) ||
-          courseMaterials.some(m => {
-            if (!m.material_date) return false;
-            const materialDate = new Date(m.material_date);
-            return materialDate >= nextWeekStart && materialDate <= nextWeekEnd;
-          });
-        
-        const isBridge = prevWeekHasContent && nextWeekHasContent;
-        
-        if (isNearEarliest || isNearLatest || isBridge) {
-          weeksData.push({
-            startDate: weekStart,
-            endDate: weekEnd,
-            assignments: [],
-            quizzes: [],
-            materials: [],
-          });
-        }
-      }
+      // Add ALL weeks (both with content and empty) to avoid abrupt date jumps
+      weeksData.push({
+        startDate: weekStart,
+        endDate: weekEnd,
+        assignments: weekAssignments,
+        quizzes: weekQuizzes,
+        materials: weekMaterials,
+      });
 
       currentDate.setDate(currentDate.getDate() + 7);
     }
 
     setWeeks(weeksData);
-  }, [assignments, quizzes, courseMaterials]);
+    console.log('Weeks calculated:', weeksData.length);
+  }, [assignments, quizzes, courseMaterials, forceUpdateCounter]);
 
   if (loading) {
     return (
@@ -631,9 +593,9 @@ export default function CourseViewPage() {
               No assignments or quizzes scheduled yet.
             </p>
           ) : (
-            weeks.map((week, index) => (
+            weeks.map((week) => (
               <div
-                key={index}
+                key={`week-${week.startDate.getTime()}`}
                 className="border-l-4 border-blue-500 pl-4 pb-4 dark:border-blue-400"
               >
                 <h3 className="font-semibold text-lg mb-3">
@@ -653,10 +615,11 @@ export default function CourseViewPage() {
                       className="p-3 border rounded-lg dark:border-slate-700 bg-white dark:bg-slate-800 hover:shadow-md transition-shadow"
                     >
                       <div className="flex items-start justify-between">
-                        <Link 
-                          href={`/courses/${courseId}/assignments/${assignment.id}`}
-                          className="flex-1 cursor-pointer"
-                        >
+                        <div className="flex-1">
+                          <Link 
+                            href={`/courses/${courseId}/assignments/${assignment.id}`}
+                            className="cursor-pointer"
+                          >
                           <div className="flex items-center space-x-2">
                             <span className="text-blue-600 dark:text-blue-400">📄</span>
                             <h4 className="font-semibold hover:text-blue-600 dark:hover:text-blue-400">{assignment.title}</h4>
@@ -677,6 +640,48 @@ export default function CourseViewPage() {
                               {assignment.description}
                             </p>
                           )}
+                          </Link>
+                          {assignment.assignment_file && (
+                            <div className="mt-2">
+                              <a
+                                href={`${API_BASE_URL}/course-uploads/${assignment.assignment_file.id}/download/`}
+                                download
+                                className="inline-flex items-center text-sm text-blue-600 dark:text-blue-400 hover:underline"
+                                onClick={async (e) => {
+                                  e.preventDefault();
+                                  try {
+                                    const token = localStorage.getItem("auth_token");
+                                    if (!token) {
+                                      alert("Authentication required");
+                                      return;
+                                    }
+                                    const response = await fetch(`${API_BASE_URL}/course-uploads/${assignment.assignment_file.id}/download/`, {
+                                      headers: { 
+                                        'accept': 'application/octet-stream',
+                                        'Authorization': `Bearer ${token}` 
+                                      },
+                                    });
+                                    if (!response.ok) throw new Error("Failed to download");
+                                    const blob = await response.blob();
+                                    const url = window.URL.createObjectURL(blob);
+                                    const a = document.createElement('a');
+                                    a.href = url;
+                                    a.download = assignment.assignment_file.name;
+                                    document.body.appendChild(a);
+                                    a.click();
+                                    window.URL.revokeObjectURL(url);
+                                    document.body.removeChild(a);
+                                  } catch (error) {
+                                    console.error("Download failed:", error);
+                                    alert("Failed to download file");
+                                  }
+                                }}
+                              >
+                                <span className="mr-1">📎</span>
+                                {assignment.assignment_file.name}
+                              </a>
+                            </div>
+                          )}
                           <div className="flex items-center space-x-4 mt-2 text-xs text-gray-500 dark:text-slate-400">
                             <span className="flex items-center">
                               <span className="mr-1">⏰</span>
@@ -684,7 +689,7 @@ export default function CourseViewPage() {
                             </span>
                             <span>Marks: {formatMarks(assignment.total_marks)}</span>
                           </div>
-                        </Link>
+                        </div>
                         <div className="ml-4">
                           {user.role === "Faculty" && (
                             <div className="flex space-x-2">
@@ -911,11 +916,7 @@ export default function CourseViewPage() {
               setIsCreateAssignmentModalActive(false);
               setEditingAssignment(null);
             }}
-            onSuccess={async () => {
-              await loadAssignmentsAndQuizzes();
-              // Reload statistics
-              window.location.reload(); // Simple reload for now
-            }}
+            onSuccess={loadAssignmentsAndQuizzes}
           />
 
           <CreateQuizModal
@@ -926,11 +927,7 @@ export default function CourseViewPage() {
               setIsCreateQuizModalActive(false);
               setEditingQuiz(null);
             }}
-            onSuccess={async () => {
-              await loadAssignmentsAndQuizzes();
-              // Reload statistics
-              window.location.reload(); // Simple reload for now
-            }}
+            onSuccess={loadAssignmentsAndQuizzes}
           />
 
         </>

@@ -947,6 +947,7 @@ export interface Assignment {
   deadline: string;
   lock_after_deadline: boolean;
   total_marks: string;
+  assignment_file_id: number | null;
   is_active: boolean;
   created_at: string;
   updated_at: string;
@@ -954,6 +955,7 @@ export interface Assignment {
   created_by?: User;
   submission_count?: number;
   graded_count?: number;
+  assignment_file?: CourseUpload;
 }
 
 export interface AssignmentSubmission {
@@ -982,6 +984,7 @@ export interface CreateAssignmentRequest {
   deadline: string;
   lock_after_deadline?: boolean;
   total_marks?: string;
+  assignment_file_id?: number;
 }
 
 export interface UpdateAssignmentRequest {
@@ -990,6 +993,7 @@ export interface UpdateAssignmentRequest {
   deadline?: string;
   lock_after_deadline?: boolean;
   total_marks?: string;
+  assignment_file_id?: number;
 }
 
 export interface CreateAssignmentSubmissionRequest {
@@ -1354,6 +1358,145 @@ export async function updateAssignment(assignmentId: number, assignmentData: Upd
       url,
     });
     throw new ApiError(`Failed to update assignment: ${errorMessage}`, undefined, undefined, undefined, url);
+  }
+}
+
+export async function createAssignmentWithFile(
+  courseId: number,
+  title: string,
+  description: string,
+  deadline: string,
+  lockAfterDeadline: boolean,
+  totalMarks: string,
+  file?: File
+): Promise<Assignment> {
+  const url = `${API_BASE_URL}/assignments/`;
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+    }
+
+    const formData = new FormData();
+    formData.append('course_id', courseId.toString());
+    formData.append('title', title);
+    if (description) {
+      formData.append('description', description);
+    }
+    formData.append('deadline', deadline);
+    formData.append('lock_after_deadline', lockAfterDeadline.toString());
+    formData.append('total_marks', totalMarks);
+    if (file) {
+      formData.append('file', file);
+    }
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'accept': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+      body: formData,
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        removeAuthToken();
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
+      }
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to create assignment', response.status, response.statusText, body, url);
+    }
+
+    const assignment: Assignment = await response.json();
+    return assignment;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Create assignment with file error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to create assignment with file: ${errorMessage}`, undefined, undefined, undefined, url);
+  }
+}
+
+export async function updateAssignmentWithFile(
+  assignmentId: number,
+  title?: string,
+  description?: string,
+  deadline?: string,
+  lockAfterDeadline?: boolean,
+  totalMarks?: string,
+  file?: File,
+  removeFile?: boolean
+): Promise<Assignment> {
+  const url = `${API_BASE_URL}/assignments/${assignmentId}/`;
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+    }
+
+    const formData = new FormData();
+    if (title !== undefined) {
+      formData.append('title', title);
+    }
+    if (description !== undefined) {
+      formData.append('description', description);
+    }
+    if (deadline !== undefined) {
+      formData.append('deadline', deadline);
+    }
+    if (lockAfterDeadline !== undefined) {
+      formData.append('lock_after_deadline', lockAfterDeadline.toString());
+    }
+    if (totalMarks !== undefined) {
+      formData.append('total_marks', totalMarks);
+    }
+    if (file) {
+      formData.append('file', file);
+    }
+    if (removeFile) {
+      formData.append('remove_file', 'true');
+    }
+
+    const response = await fetch(url, {
+      method: 'PATCH',
+      headers: {
+        'accept': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+      body: formData,
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        removeAuthToken();
+        const { message, body } = await getErrorDetails(response, url);
+        throw new ApiError(message || 'Unauthorized', response.status, response.statusText, body, url);
+      }
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to update assignment', response.status, response.statusText, body, url);
+    }
+
+    const assignment: Assignment = await response.json();
+    return assignment;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    console.error('Update assignment with file error:', {
+      message: errorMessage,
+      error,
+      url,
+    });
+    throw new ApiError(`Failed to update assignment with file: ${errorMessage}`, undefined, undefined, undefined, url);
   }
 }
 

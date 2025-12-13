@@ -312,7 +312,50 @@ export default function AssignmentDetailPage() {
             </p>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          {assignment.assignment_file && (
+            <div className="pt-2">
+              <h3 className="font-semibold text-lg mb-3">Assignment File</h3>
+              <a
+                href={`${API_BASE_URL}/course-uploads/${assignment.assignment_file.id}/download/`}
+                download
+                className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors cursor-pointer"
+                onClick={async (e) => {
+                  e.preventDefault();
+                  try {
+                    const token = localStorage.getItem("auth_token");
+                    if (!token) {
+                      alert("Authentication required");
+                      return;
+                    }
+                    const response = await fetch(`${API_BASE_URL}/course-uploads/${assignment.assignment_file.id}/download/`, {
+                      headers: { 
+                        'accept': 'application/octet-stream',
+                        'Authorization': `Bearer ${token}` 
+                      },
+                    });
+                    if (!response.ok) throw new Error("Failed to download");
+                    const blob = await response.blob();
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = assignment.assignment_file.name;
+                    document.body.appendChild(a);
+                    a.click();
+                    window.URL.revokeObjectURL(url);
+                    document.body.removeChild(a);
+                  } catch (error) {
+                    console.error("Download failed:", error);
+                    alert("Failed to download file");
+                  }
+                }}
+              >
+                <Icon path={mdiDownload} size={0.8} className="mr-2" />
+                {assignment.assignment_file.name}
+              </a>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-2">
             <div>
               <span className="text-sm text-gray-500 dark:text-slate-400">Deadline:</span>
               <p className="font-semibold">{formatDateTime(assignment.deadline)}</p>
