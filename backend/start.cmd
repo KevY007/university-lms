@@ -1,1 +1,1 @@
-uv run fastapi dev
+uv run uvicorn app.main:app --reload --reload-exclude="chroma_db/*" --reload-exclude="chroma/*" --reload-exclude="*.chroma"

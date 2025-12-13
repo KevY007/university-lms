@@ -176,3 +176,8 @@ cython_debug/
 # sqlite
 *.sqlite3
 *.db
+
+# ChromaDB vector database
+chroma_db/
+chroma/
+*.chroma

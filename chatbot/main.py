@@ -192,7 +192,7 @@ Quiz:"""
     )  # Adjust based on your LLM's output format (e.g., .content or .text)
 
 
-result = generate_quiz("Generate a 5 question quiz about HEC.")
+result = generate_quiz("Generate a 15 question quiz about HEC.")
 
 
 print("\n\n\nResult:", result)

@@ -143,12 +143,12 @@ export default function TakeQuizModal({
         </div>
       )}
 
-      <div className="mb-4">
-        <h3 className="font-semibold mb-2">{quiz.title}</h3>
+      <div className="mb-3">
+        <h3 className="text-base font-semibold mb-1">{quiz.title}</h3>
         {quiz.description && (
-          <p className="text-sm text-gray-600 dark:text-slate-400 mb-2">{quiz.description}</p>
+          <p className="text-xs text-gray-600 dark:text-slate-400 mb-1">{quiz.description}</p>
         )}
-        <div className="flex items-center space-x-4 text-xs text-gray-500 dark:text-slate-400">
+        <div className="flex items-center space-x-3 text-xs text-gray-500 dark:text-slate-400">
           <span>Deadline: {new Date(quiz.deadline).toLocaleString()}</span>
           <span>Total Marks: {quiz.total_marks}</span>
           {quiz.time_limit_minutes && (
@@ -156,10 +156,10 @@ export default function TakeQuizModal({
           )}
         </div>
         {timeRemaining !== null && (
-          <div className="mt-2 p-2 bg-blue-50 dark:bg-blue-900/20 rounded">
+          <div className="mt-1 p-1.5 bg-blue-50 dark:bg-blue-900/20 rounded">
             <div className="flex items-center space-x-2">
-              <span className="text-blue-600 dark:text-blue-400">⏰</span>
-              <span className="font-semibold text-blue-600 dark:text-blue-400">
+              <span className="text-sm text-blue-600 dark:text-blue-400">⏰</span>
+              <span className="text-sm font-semibold text-blue-600 dark:text-blue-400">
                 Time Remaining: {formatTime(timeRemaining)}
               </span>
             </div>
@@ -167,26 +167,26 @@ export default function TakeQuizModal({
         )}
       </div>
 
-      <div className="max-h-[calc(100vh-400px)] overflow-y-auto space-y-6">
+      <div className="max-h-[calc(100vh-250px)] overflow-y-auto space-y-4">
         {quizDetails?.questions?.map((question: QuizQuestion, index: number) => (
           <div
             key={question.id}
-            className="p-4 border rounded-lg dark:border-slate-700"
+            className="p-3 border rounded-lg dark:border-slate-700"
           >
-            <div className="flex items-start justify-between mb-3">
-              <h4 className="font-semibold">
+            <div className="flex items-start justify-between mb-2">
+              <h4 className="text-sm font-semibold">
                 Question {index + 1} {question.marks && `(${question.marks} marks)`}
               </h4>
               {answers[question.id] && (
                 <span className="text-xs text-green-600 dark:text-green-400">✓ Answered</span>
               )}
             </div>
-            <p className="mb-4 text-gray-700 dark:text-slate-300">{question.question_text}</p>
-            <div className="space-y-2">
+            <p className="mb-3 text-sm text-gray-700 dark:text-slate-300">{question.question_text}</p>
+            <div className="space-y-1.5">
               {question.options?.map((option: QuizOption) => (
                 <label
                   key={option.id}
-                  className={`flex items-center p-3 border rounded cursor-pointer transition-colors ${
+                  className={`flex items-center p-2 border rounded cursor-pointer transition-colors ${
                     answers[question.id] === option.id
                       ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20"
                       : "border-gray-300 dark:border-slate-600 hover:border-blue-300"
@@ -198,10 +198,10 @@ export default function TakeQuizModal({
                     value={option.id}
                     checked={answers[question.id] === option.id}
                     onChange={() => handleAnswerChange(question.id, option.id)}
-                    className="mr-3"
+                    className="mr-2"
                     disabled={isLocked || submitting}
                   />
-                  <span className="flex-1">{option.option_text}</span>
+                  <span className="flex-1 text-sm">{option.option_text}</span>
                 </label>
               ))}
             </div>

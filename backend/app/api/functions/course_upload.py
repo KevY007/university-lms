@@ -10,6 +10,7 @@ from app.models.course_upload import CourseUpload as CourseUploadModel
 from app.models.user import User as UserModel
 from app.schemas.course_upload import CourseUploadCreate, CourseUploadUpdate
 from app.utils.constant.globals import UserRole
+from app.core.settings import config
 
 
 async def get_course_upload_by_id(db: Session, upload_id: int):
@@ -39,14 +40,9 @@ async def get_course_upload_with_details(db: Session, upload_id: int):
 async def save_uploaded_file(file: UploadFile, course_id: int, upload_id: int) -> str:
     """Save uploaded file to disk and return the location"""
     # Get the backend directory (parent of app directory)
-    # __file__ is at backend/app/api/functions/course_upload.py
-    # .parent = backend/app/api/functions/
-    # .parent.parent = backend/app/api/
-    # .parent.parent.parent = backend/app/
-    # .parent.parent.parent.parent = backend/
     backend_dir = Path(__file__).parent.parent.parent.parent
-    # Create directory if it doesn't exist: backend/data/course_uploads/{course_id}
-    upload_dir = backend_dir / "data" / "course_uploads" / str(course_id)
+    # Create directory using config path: backend/data/course_uploads/{course_id}
+    upload_dir = backend_dir / config.get_course_upload_dir / str(course_id)
     upload_dir.mkdir(parents=True, exist_ok=True)
     
     # Get file extension

@@ -45,6 +45,7 @@ export default function QuizDetailPage() {
   const [gradeInputs, setGradeInputs] = useState<{ [submissionId: number]: { total_score: string; feedback: string } }>({});
   const [expandedSubmissions, setExpandedSubmissions] = useState<{ [submissionId: number]: boolean }>({});
   const [expandedAnswers, setExpandedAnswers] = useState<{ [submissionId: number]: boolean }>({});
+  const [showQuestions, setShowQuestions] = useState(false);
 
   useEffect(() => {
     const loadData = async () => {
@@ -55,9 +56,12 @@ export default function QuizDetailPage() {
         const userData = await fetchUser();
         setUser(userData);
 
+        // Fetch quiz with correct answers if user is faculty or admin
+        const includeCorrectAnswers = userData.role === "Faculty" || userData.role === "Admin";
+
         const [courseData, quizData] = await Promise.all([
           fetchCourseById(courseId),
-          fetchQuizById(quizId),
+          fetchQuizById(quizId, includeCorrectAnswers),
         ]);
         setCourse(courseData);
         setQuiz(quizData);
@@ -315,6 +319,74 @@ export default function QuizDetailPage() {
         </div>
       </CardBox>
 
+      {(user.role === "Faculty" || user.role === "Admin") && (
+        <CardBox className="mb-4">
+          <div className="space-y-4">
+            <button
+              onClick={() => setShowQuestions(!showQuestions)}
+              className="flex items-center justify-between w-full text-left hover:opacity-70 transition-opacity"
+            >
+              <div className="flex items-center space-x-2">
+                <Icon
+                  path={showQuestions ? mdiChevronDown : mdiChevronUp}
+                  size={1}
+                  className="text-gray-500"
+                />
+                <h3 className="font-semibold text-lg">Quiz Questions & Answers</h3>
+              </div>
+              <span className="text-sm text-gray-500 dark:text-slate-400">
+                {showQuestions ? "Hide" : "Show"} ({quiz.questions?.length || 0} questions)
+              </span>
+            </button>
+            
+            {showQuestions && (
+              <div className="space-y-4 mt-4">
+                {quiz.questions && quiz.questions.length > 0 ? (
+                  quiz.questions.map((question, index) => {
+                    const correctOption = question.options?.find((o) => o.is_correct);
+                    return (
+                      <div
+                        key={question.id}
+                        className="p-4 border rounded-lg dark:border-slate-700 bg-gray-50 dark:bg-slate-900"
+                      >
+                        <p className="font-semibold mb-3">
+                          Question {index + 1}: {question.question_text}
+                        </p>
+                        <p className="text-sm text-gray-500 dark:text-slate-400 mb-2">
+                          Marks: {formatMarks(question.marks)}
+                        </p>
+                        <div className="space-y-2 ml-4">
+                          {question.options?.map((option) => {
+                            const isCorrect = option.is_correct;
+                            return (
+                              <div
+                                key={option.id}
+                                className={`p-2 rounded ${
+                                  isCorrect
+                                    ? "bg-green-50 dark:bg-green-900/20 border-2 border-green-500 dark:border-green-600"
+                                    : "border border-gray-200 dark:border-slate-700"
+                                }`}
+                              >
+                                <span className={isCorrect ? "text-green-600 dark:text-green-400 font-semibold" : ""}>
+                                  {option.option_text}
+                                  {isCorrect && " ✓"}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })
+                ) : (
+                  <p className="text-gray-500 dark:text-slate-400">No questions available.</p>
+                )}
+              </div>
+            )}
+          </div>
+        </CardBox>
+      )}
+
       {user.role === "Student" && (
         <CardBox>
           <h3 className="font-semibold text-lg mb-4">My Submission</h3>
@@ -364,15 +436,43 @@ export default function QuizDetailPage() {
                   <h4 className="font-semibold">Your Answers:</h4>
                   {studentSubmission.answers.map((answer, index) => {
                     const question = quiz.questions?.find((q) => q.id === answer.question_id);
+                    const selectedOption = question?.options?.find((o) => o.id === answer.selected_option_id);
+                    const isCorrect = answer.is_correct === true;
+                    const correctOption = question?.options?.find((o) => o.is_correct === true);
+                    
                     return (
-                      <div key={answer.id || `student-answer-${answer.question_id}-${index}`} className="p-4 border rounded-lg dark:border-slate-700">
-                        <p className="font-semibold mb-2">
-                          Question {index + 1}: {question?.question_text}
-                        </p>
-                        <div className="space-y-1">
-                          {answer.selected_option_id && (
-                            <div className="text-sm">
-                              Selected: {question?.options?.find((o) => o.id === answer.selected_option_id)?.option_text || "Unknown option"}
+                      <div 
+                        key={answer.id || `student-answer-${answer.question_id}-${index}`} 
+                        className={`p-4 border rounded-lg ${
+                          isCorrect
+                            ? "bg-green-50 border-green-200 dark:bg-green-900/20 dark:border-green-800"
+                            : "bg-red-50 border-red-200 dark:bg-red-900/20 dark:border-red-800"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-2">
+                          <p className="font-semibold">
+                            Question {index + 1}: {question?.question_text}
+                          </p>
+                          <span className={`px-2 py-1 text-xs rounded ${
+                            isCorrect
+                              ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
+                              : "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
+                          }`}>
+                            {isCorrect ? "✓ Correct" : "✗ Incorrect"}
+                          </span>
+                        </div>
+                        <div className="space-y-2">
+                          <div className="text-sm">
+                            <span className="font-medium">Your Answer:</span> {selectedOption?.option_text || "Unknown option"}
+                          </div>
+                          {!isCorrect && correctOption && (
+                            <div className="text-sm text-green-700 dark:text-green-300">
+                              <span className="font-medium">Correct Answer:</span> {correctOption.option_text}
+                            </div>
+                          )}
+                          {answer.marks_earned !== null && answer.marks_earned !== undefined && (
+                            <div className="text-sm text-gray-600 dark:text-slate-400">
+                              Marks: {answer.marks_earned} / {question?.marks || 0}
                             </div>
                           )}
                         </div>

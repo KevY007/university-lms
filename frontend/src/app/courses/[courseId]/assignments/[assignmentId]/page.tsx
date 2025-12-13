@@ -314,7 +314,7 @@ export default function AssignmentDetailPage() {
 
           {assignment.assignment_file && (
             <div className="pt-2">
-              <h3 className="font-semibold text-lg mb-3">Assignment File</h3>
+              <h3 className="font-semibold text-lg mb-3">Attached File</h3>
               <a
                 href={`${API_BASE_URL}/course-uploads/${assignment.assignment_file.id}/download/`}
                 download

@@ -1,6 +1,6 @@
 "use client";
 
-import { mdiBookOpen, mdiFileDocument, mdiHelpCircle, mdiAccountGroup, mdiChartBar, mdiPlus, mdiPencil, mdiDelete, mdiUpload, mdiCheckCircle, mdiClockOutline } from "@mdi/js";
+import { mdiBookOpen, mdiFileDocument, mdiHelpCircle, mdiAccountGroup, mdiChartBar, mdiPlus, mdiPencil, mdiDelete, mdiUpload, mdiCheckCircle, mdiClockOutline, mdiRobotHappy } from "@mdi/js";
 import SectionMain from "../../_components/Section/Main";
 import SectionTitleLineWithButton from "../../_components/Section/TitleLineWithButton";
 import CardBox from "../../_components/CardBox";
@@ -33,6 +33,7 @@ import { ApiError, API_BASE_URL } from "@/lib/api";
 import CreateAssignmentModal from "./_components/CreateAssignmentModal";
 import CreateQuizModal from "./_components/CreateQuizModal";
 import UploadMaterialModal from "./_components/UploadMaterialModal";
+import AIAssistantModal from "./_components/AIAssistantModal";
 
 interface WeekData {
   startDate: Date;
@@ -78,6 +79,7 @@ export default function CourseViewPage() {
     quizzes: { [quizId: number]: QuizSubmission | null };
   }>({ assignments: {}, quizzes: {} });
   const [isUploadMaterialModalActive, setIsUploadMaterialModalActive] = useState(false);
+  const [isAIAssistantModalActive, setIsAIAssistantModalActive] = useState(false);
 
   useEffect(() => {
     const loadData = async () => {
@@ -266,11 +268,16 @@ export default function CourseViewPage() {
         quizzes: quizzesData.length, 
         materials: materialsData.length 
       });
+      
+      // Use a callback to ensure state updates are batched and processed
       setAssignments(assignmentsData);
       setQuizzes(quizzesData);
       setCourseMaterials(materialsData);
-      // Force recalculation of weeks
-      setForceUpdateCounter(prev => prev + 1);
+      
+      // Small delay to ensure state updates are processed
+      setTimeout(() => {
+        setForceUpdateCounter(prev => prev + 1);
+      }, 0);
     } catch (err) {
       console.error("Failed to load assignments/quizzes/materials:", err);
     }
@@ -283,6 +290,11 @@ export default function CourseViewPage() {
       quizzes: quizzes.length,
       materials: courseMaterials.length
     });
+    
+    console.log('Assignment deadlines:', assignments.map(a => ({ title: a.title, deadline: a.deadline })));
+    console.log('Quiz deadlines:', quizzes.map(q => ({ title: q.title, deadline: q.deadline })));
+    console.log('Material dates:', courseMaterials.map(m => ({ name: m.name, date: m.material_date })));
+    
     const now = new Date();
 
     // Collect all dates from assignments, quizzes, and materials
@@ -294,6 +306,8 @@ export default function CourseViewPage() {
         allDates.push(new Date(m.material_date));
       }
     });
+    
+    console.log('All dates collected:', allDates.map(d => d.toISOString()));
 
     // If no content exists, show 7 empty weeks centered around now
     if (allDates.length === 0) {
@@ -319,18 +333,23 @@ export default function CourseViewPage() {
         currentDate.setDate(currentDate.getDate() + 7);
       }
       setWeeks(weeksData);
+      console.log('No content, created', weeksData.length, 'empty weeks');
       return;
     }
 
     // Find the earliest and latest dates from all content (assignments, quizzes, materials)
     const earliestDate = new Date(Math.min(...allDates.map((d) => d.getTime())));
     const latestDate = new Date(Math.max(...allDates.map((d) => d.getTime())));
+    
+    console.log('Date range:', { earliest: earliestDate.toISOString(), latest: latestDate.toISOString() });
 
     // Add 3 weeks before earliest and 3 weeks after latest
     const startDate = new Date(earliestDate);
     startDate.setDate(startDate.getDate() - 21); // 3 weeks before earliest
     const endDate = new Date(latestDate);
     endDate.setDate(endDate.getDate() + 21); // 3 weeks after latest
+    
+    console.log('Week generation range:', { start: startDate.toISOString(), end: endDate.toISOString() });
 
     // Generate ALL weeks in the range (including empty ones for smooth timeline)
     const weeksData: WeekData[] = [];
@@ -338,8 +357,11 @@ export default function CourseViewPage() {
     while (currentDate <= endDate) {
       const weekStart = new Date(currentDate);
       weekStart.setDate(weekStart.getDate() - weekStart.getDay()); // Start of week (Sunday)
+      weekStart.setHours(0, 0, 0, 0); // Start of day
+      
       const weekEnd = new Date(weekStart);
       weekEnd.setDate(weekEnd.getDate() + 6); // End of week (Saturday)
+      weekEnd.setHours(23, 59, 59, 999); // End of day
 
       // Find assignments, quizzes, and materials in this week
       const weekAssignments = assignments.filter((a) => {
@@ -366,6 +388,14 @@ export default function CourseViewPage() {
         quizzes: weekQuizzes,
         materials: weekMaterials,
       });
+      
+      if (weekAssignments.length > 0 || weekQuizzes.length > 0 || weekMaterials.length > 0) {
+        console.log('Week', weekStart.toLocaleDateString(), '-', weekEnd.toLocaleDateString(), ':', {
+          assignments: weekAssignments.length,
+          quizzes: weekQuizzes.length,
+          materials: weekMaterials.length
+        });
+      }
 
       currentDate.setDate(currentDate.getDate() + 7);
     }
@@ -552,6 +582,15 @@ export default function CourseViewPage() {
           <h2 className="text-xl font-semibold">Course Timeline</h2>
             {(user.role === "Faculty" || user.role === "Admin") && (
               <div className="flex space-x-2">
+                {user.role === "Faculty" && (
+                  <Button
+                    icon={mdiRobotHappy}
+                    label="AI Assistant"
+                    color="light"
+                    small
+                    onClick={() => setIsAIAssistantModalActive(true)}
+                  />
+                )}
                 <Button
                   icon={mdiUpload}
                   label="Upload Material"
@@ -927,6 +966,14 @@ export default function CourseViewPage() {
               setIsCreateQuizModalActive(false);
               setEditingQuiz(null);
             }}
+            onSuccess={loadAssignmentsAndQuizzes}
+          />
+
+          <AIAssistantModal
+            isActive={isAIAssistantModalActive}
+            courseId={courseId}
+            pdfMaterials={courseMaterials.filter(m => m.name.toLowerCase().endsWith('.pdf'))}
+            onClose={() => setIsAIAssistantModalActive(false)}
             onSuccess={loadAssignmentsAndQuizzes}
           />
 

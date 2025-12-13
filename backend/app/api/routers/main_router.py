@@ -2,7 +2,7 @@ from typing import Any, Dict
 
 from fastapi import APIRouter
 
-from app.api.routers import auth, user, course, course_upload, assignment, quiz
+from app.api.routers import auth, user, course, course_upload, assignment, quiz, ai_assistant
 
 NOT_FOUND_RESPONSE: Dict[int | str, Dict[str, Any]] = {
     404: {"description": "Not found"}
@@ -54,5 +54,13 @@ router.include_router(
     quiz.router,
     prefix="/quizzes",
     tags=["quizzes"],
+    responses=NOT_FOUND_RESPONSE,
+)
+
+
+router.include_router(
+    ai_assistant.router,
+    prefix="/ai-assistant",
+    tags=["AI Assistant"],
     responses=NOT_FOUND_RESPONSE,
 )
