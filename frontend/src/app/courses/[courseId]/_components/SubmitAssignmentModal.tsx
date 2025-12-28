@@ -48,7 +48,7 @@ export default function SubmitAssignmentModal({
       const upload = await uploadCourseFile(courseId, selectedFile, "Student");
 
       // Then submit the assignment with the upload ID
-      await submitAssignment({
+      const submission = await submitAssignment({
         assignment_id: assignment.id,
         upload_id: upload.id,
       });
@@ -57,7 +57,6 @@ export default function SubmitAssignmentModal({
       onClose();
       setSelectedFile(null);
     } catch (err) {
-      console.error("Failed to submit assignment:", err);
       setError(err instanceof ApiError ? err.message : "Failed to submit assignment");
     } finally {
       setUploading(false);
@@ -162,10 +161,6 @@ export default function SubmitAssignmentModal({
           </div>
         )}
       </FormField>
-
-      <div className="text-xs text-gray-500 dark:text-slate-400 mt-2">
-        <p>Note: You can resubmit by uploading a new file. This will replace your previous submission and update your submission time.</p>
-      </div>
     </CardBoxModal>
   );
 }

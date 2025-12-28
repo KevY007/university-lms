@@ -49,7 +49,7 @@ export default function UsersLayout({ children }: Props) {
           : userData.email;
         dispatch(setReduxUser({ name: displayName, email: userData.email }));
       } catch (error) {
-        console.error("Failed to fetch user:", error);
+        // Silently redirect to login - this is expected when not authenticated
         router.push("/login");
       }
     };

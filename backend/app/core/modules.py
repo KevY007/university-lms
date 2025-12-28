@@ -60,6 +60,7 @@ def make_middleware() -> List[Middleware]:
             allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
             allow_headers=["*"],
             expose_headers=["*"],
+            max_age=3600,  # Cache preflight requests for 1 hour
         ),
         # Middleware(SQLAlchemyMiddleware),
     ]

@@ -94,6 +94,7 @@ class AssignmentGenerator:
         num_questions: int = 5,
         course_name: str = "the course",
         difficulty: str = "Medium",
+        question_type: str = "Theoretical Based",
         emphasize: str = None,
         topic: str = "the document"
     ) -> Dict[str, Any]:
@@ -104,13 +105,14 @@ class AssignmentGenerator:
             num_questions: Number of questions to generate (default: 5)
             course_name: Name of the course for context
             difficulty: Difficulty level - "Easy", "Medium", or "Hard" (default: "Medium")
+            question_type: Question type - "Scenario Based" or "Theoretical Based" (default: "Theoretical Based")
             emphasize: Optional emphasis/focus areas
             topic: Topic description for better context (default: "the document")
         
         Returns:
             Dictionary containing questions list
         """
-        print(f"[AI Assignment Generator] Starting assignment generation: {num_questions} questions, difficulty: {difficulty}, course: {course_name}")
+        print(f"[AI Assignment Generator] Starting assignment generation: {num_questions} questions, difficulty: {difficulty}, type: {question_type}, course: {course_name}")
         if not self.retriever:
             print("[AI Assignment Generator] ERROR: No PDF loaded")
             raise ValueError("No PDF loaded. Call load_pdf() first.")
@@ -129,6 +131,13 @@ class AssignmentGenerator:
         }
         difficulty_desc = difficulty_instructions.get(difficulty, difficulty_instructions["Medium"])
         
+        # Adjust question type instructions
+        question_type_instructions = {
+            "Theoretical Based": "Focus on theoretical concepts, definitions, principles, and explanations of concepts from the material.",
+            "Scenario Based": "Create realistic scenarios or case studies that require applying the concepts to practical situations. Provide context and ask students to analyze, solve problems, or make decisions based on the scenarios."
+        }
+        question_type_desc = question_type_instructions.get(question_type, question_type_instructions["Theoretical Based"])
+        
         # Build emphasis section
         emphasis_instruction = ""
         if emphasize and emphasize.strip():
@@ -139,12 +148,16 @@ class AssignmentGenerator:
         assignment_prompt = f"""Course name this is being generated for is {course_name} so you can know the context behind it and that it's a course. Using only the following context from the document, generate {num_questions} assignment questions about {topic}.
 
 Difficulty Level: {difficulty}
-The questions should be {difficulty_desc}.{emphasis_instruction}
+The questions should be {difficulty_desc}.
+
+Question Type: {question_type}
+{question_type_desc}{emphasis_instruction}
 
 Each question should:
 - Be numbered (1., 2., 3., etc.)
 - Be clear, detailed, and specific
 - Test understanding at {difficulty} difficulty level
+- Follow the {question_type} approach
 - Require thoughtful written responses (not multiple choice)
 - Include sufficient detail so students understand what is being asked
 - Be followed by a detailed solution/answer

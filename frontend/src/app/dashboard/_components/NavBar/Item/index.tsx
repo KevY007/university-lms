@@ -12,6 +12,7 @@ import NavBarMenuList from "../MenuList";
 import { useAppDispatch, useAppSelector } from "../../../../_stores/hooks";
 import { MenuNavBarItem } from "../../../../_interfaces";
 import { setDarkMode } from "../../../../_stores/darkModeSlice";
+import { clearUser } from "../../../../_stores/mainSlice";
 import { logout } from "@/lib/api";
 
 type Props = {
@@ -49,6 +50,7 @@ export default function NavBarItem({ item, ...props }: Props) {
 
     if (item.isLogout) {
       logout();
+      dispatch(clearUser()); // Clear user from Redux and localStorage
       router.push("/login");
       props.onRouteChange();
     }

@@ -18,6 +18,7 @@ class Assignment(ConcreteDataModel):
     lock_after_deadline = Column(Boolean, default=True, nullable=False)
     total_marks = Column(Numeric(10, 2), nullable=False, default=2.00)
     assignment_file_id = Column(Integer, ForeignKey("course_uploads.id"), nullable=True)
+    requires_handwriting = Column(Boolean, default=False, nullable=False)
     
     # Relationships
     course = relationship("Course", foreign_keys=[course_id])
@@ -40,6 +41,14 @@ class AssignmentSubmission(ConcreteDataModel):
     graded_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     graded_at = Column(DateTime(timezone=True), nullable=True)
     feedback = Column(Text, nullable=True)
+    
+    # Handwriting forensics fields
+    ocr_text = Column(Text, nullable=True)
+    ocr_confidence = Column(Numeric(5, 4), nullable=True)
+    ocr_status = Column(String(50), nullable=False, default='pending')
+    preprocessing_metadata = Column(Text, nullable=True)
+    forensic_analysis_completed = Column(Boolean, nullable=False, default=False)
+    forensic_analysis_at = Column(DateTime(timezone=True), nullable=True)
     
     # Relationships
     assignment = relationship("Assignment", foreign_keys=[assignment_id], back_populates="submissions")

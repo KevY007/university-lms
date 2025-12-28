@@ -95,7 +95,7 @@ export default function TakeQuizModal({
       const timeTaken = Math.round((new Date().getTime() - startTime.getTime()) / 1000 / 60);
 
       await submitQuiz({
-        quiz_id: quiz.id,
+        quiz_id: quizDetails.id, // FIX: Use quizDetails.id instead of quiz.id
         answers: Object.entries(answers).map(([questionId, optionId]) => ({
           question_id: parseInt(questionId),
           selected_option_id: optionId,

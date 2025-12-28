@@ -4,6 +4,7 @@ from .registered_course import RegisteredCourse
 from .course_upload import CourseUpload
 from .assignment import Assignment, AssignmentSubmission
 from .quiz import Quiz, QuizQuestion, QuizOption, QuizSubmission, QuizSubmissionAnswer
+from .handwriting_forensics import HandwritingBaselineSample, PlagiarismCheck, WriterVerificationResult
 
 __all__ = [
     "User", 
@@ -17,4 +18,7 @@ __all__ = [
     "QuizOption",
     "QuizSubmission",
     "QuizSubmissionAnswer",
+    "HandwritingBaselineSample",
+    "PlagiarismCheck",
+    "WriterVerificationResult",
 ]

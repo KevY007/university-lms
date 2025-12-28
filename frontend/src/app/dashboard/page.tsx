@@ -281,9 +281,19 @@ export default function DashboardPage() {
               ) : (
                 <div className="space-y-3">
                   {myCourses
+                    .sort((a, b) => {
+                      // Sort by pending submissions (highest first)
+                      const aPending = coursePendingCounts[a.course_id || 0]?.submissions || 0;
+                      const bPending = coursePendingCounts[b.course_id || 0]?.submissions || 0;
+                      return bPending - aPending;
+                    })
                     .slice(0, 5)
                     .map((registeredCourse) => (
-                      <div key={registeredCourse.id} className="p-4 border rounded-lg dark:border-slate-700">
+                      <div
+                        key={registeredCourse.id}
+                        onClick={() => registeredCourse.course_id && router.push(`/courses/${registeredCourse.course_id}`)}
+                        className="p-4 border rounded-lg dark:border-slate-700 cursor-pointer hover:shadow-lg hover:border-blue-500 dark:hover:border-blue-400 transition-all"
+                      >
                         <div className="flex justify-between items-start">
                           <div>
                             <h3 className="font-semibold text-lg">
@@ -415,8 +425,19 @@ export default function DashboardPage() {
                 <div className="text-center py-4 text-gray-500">No courses assigned</div>
               ) : (
                 <div className="space-y-3">
-                  {courses.map((course) => (
-                    <div key={course.id} className="p-4 border rounded-lg dark:border-slate-700">
+                  {courses
+                    .sort((a, b) => {
+                      // Sort by pending grading (highest first)
+                      const aPending = coursePendingCounts[a.id]?.grading || 0;
+                      const bPending = coursePendingCounts[b.id]?.grading || 0;
+                      return bPending - aPending;
+                    })
+                    .map((course) => (
+                    <div
+                      key={course.id}
+                      onClick={() => router.push(`/courses/${course.id}`)}
+                      className="p-4 border rounded-lg dark:border-slate-700 cursor-pointer hover:shadow-lg hover:border-blue-500 dark:hover:border-blue-400 transition-all"
+                    >
                       <div className="flex justify-between items-start">
                         <div className="flex-1">
                           <h3 className="font-semibold text-lg">
@@ -438,8 +459,8 @@ export default function DashboardPage() {
                         </div>
                         <div className="text-right">
                           <span className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                            course.is_active 
-                              ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200" 
+                            course.is_active
+                              ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
                               : "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
                           }`}>
                             {course.is_active ? "Active" : "Inactive"}

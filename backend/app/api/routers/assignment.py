@@ -1,6 +1,6 @@
 from typing import Annotated, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, File, Form, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, File, Form, UploadFile, BackgroundTasks
 
 from sqlalchemy.orm import Session
 
@@ -8,6 +8,7 @@ from app.api.functions import auth as auth_functions
 from app.api.functions import assignment as assignment_functions
 from app.api.functions import course as course_functions
 from app.api.functions import course_upload as upload_functions
+from app.api.functions import forensic_analyzer
 
 from app.core.dependencies import get_db
 from app.core.rolechecker import RoleChecker
@@ -253,6 +254,7 @@ async def delete_assignment(
 @router.post("/submissions/", response_model=AssignmentSubmission)
 async def create_assignment_submission(
     submission: AssignmentSubmissionCreate,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
@@ -262,8 +264,54 @@ async def create_assignment_submission(
             status_code=403,
             detail="Only students can submit assignments"
         )
-    
-    return await assignment_functions.create_assignment_submission(db, submission, current_user.id)
+
+    # Create submission first (returns quickly)
+    new_submission = await assignment_functions.create_assignment_submission(db, submission, current_user.id)
+
+    # Get assignment to check if forensics required
+    assignment = await assignment_functions.get_assignment_by_id(db, submission.assignment_id)
+
+    # Queue forensic analysis as background task if required
+    if assignment.requires_handwriting:
+        # Create a new database session for the background task
+        from app.core.database import SessionLocal
+        from app.utils.task_manager import task_manager
+        import asyncio
+        import logging
+        logger = logging.getLogger(__name__)
+
+        def run_forensics_background():
+            """Run forensic analysis in background with separate DB session"""
+            bg_db = SessionLocal()
+            try:
+                # Create new event loop for this thread
+                loop = asyncio.new_event_loop()
+                asyncio.set_event_loop(loop)
+
+                # Create and register the task
+                task = loop.create_task(forensic_analyzer.run_forensic_analysis(new_submission.id, bg_db))
+                task_manager.register_task(new_submission.id, task)
+
+                logger.info(f"[SUBMIT] 🚀 Forensic analysis task registered and started for submission {new_submission.id}")
+
+                # Run the task
+                loop.run_until_complete(task)
+
+            except asyncio.CancelledError:
+                logger.info(f"[FORENSICS] ⛔ Forensic analysis cancelled for submission {new_submission.id}")
+            except Exception as e:
+                logger.error(f"[FORENSICS] ❌ Background forensic analysis failed: {e}")
+            finally:
+                try:
+                    loop.close()
+                except:
+                    pass
+                bg_db.close()
+
+        # Add to FastAPI background tasks (non-blocking)
+        background_tasks.add_task(run_forensics_background)
+
+    return new_submission
 
 
 @router.get("/submissions/assignment/{assignment_id}/", response_model=list[AssignmentSubmissionWithDetails])
@@ -416,4 +464,33 @@ async def get_student_submission_for_assignment(
         status_code=404,
         detail="No submission found for this assignment"
     )
+
+
+@router.delete("/submissions/{submission_id}/")
+async def delete_assignment_submission(
+    submission_id: int,
+    db: Session = Depends(get_db),
+    current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
+):
+    """Delete an assignment submission (Students can delete their own, Faculty/Admin can delete any for their courses)"""
+    submission = await assignment_functions.get_assignment_submission_by_id(db, submission_id)
+    assignment = await assignment_functions.get_assignment_by_id(db, submission.assignment_id)
+    course = await course_functions.get_course_by_id(db, assignment.course_id)
+    
+    # Students can only delete their own submissions
+    if current_user.role == UserRole.STUDENT and submission.student_id != current_user.id:
+        raise HTTPException(
+            status_code=403,
+            detail="You can only delete your own submissions"
+        )
+    
+    # Faculty can only delete submissions for their own courses
+    if current_user.role == UserRole.FACULTY and course.instructor_id != current_user.id:
+        raise HTTPException(
+            status_code=403,
+            detail="You can only delete submissions for your own courses"
+        )
+    
+    return await assignment_functions.delete_assignment_submission(db, submission_id)
+
 

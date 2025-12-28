@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Optional
 from decimal import Decimal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_serializer
 
 
 class AssignmentBase(BaseModel):
@@ -12,6 +12,7 @@ class AssignmentBase(BaseModel):
     lock_after_deadline: bool = True
     total_marks: Decimal = Decimal("2.00")
     assignment_file_id: Optional[int] = None
+    requires_handwriting: bool = False
 
 
 class AssignmentCreate(AssignmentBase):
@@ -25,6 +26,7 @@ class AssignmentUpdate(BaseModel):
     lock_after_deadline: Optional[bool] = None
     total_marks: Optional[Decimal] = None
     assignment_file_id: Optional[int] = None
+    requires_handwriting: Optional[bool] = None
 
 
 class Assignment(AssignmentBase):
@@ -74,8 +76,24 @@ class AssignmentSubmission(AssignmentSubmissionBase):
     created_at: datetime
     updated_at: datetime
 
+    # Handwriting forensics fields
+    ocr_text: Optional[str] = None
+    ocr_confidence: Optional[Decimal] = None
+    ocr_status: str = 'pending'
+    preprocessing_metadata: Optional[str] = None
+    forensic_analysis_completed: bool = False
+    forensic_analysis_at: Optional[datetime] = None
+
     class Config:
         from_attributes = True
+
+    @field_serializer('ocr_confidence')
+    def serialize_ocr_confidence(self, value: Optional[Decimal]) -> Optional[float]:
+        """Convert OCR confidence from decimal (0-1) to percentage (0-100) for frontend"""
+        if value is None:
+            return None
+        # Database stores as decimal (0-1), convert to percentage for display
+        return float(value * 100)
 
 
 class AssignmentSubmissionWithDetails(AssignmentSubmission):
@@ -83,6 +101,9 @@ class AssignmentSubmissionWithDetails(AssignmentSubmission):
     student: Optional["User"] = None
     graded_by: Optional["User"] = None
     upload: Optional["CourseUpload"] = None
+    
+    # Writer verification summary (computed field)
+    writer_verification_status: Optional[str] = None  # "verified", "flagged", "review_needed", or None
 
     class Config:
         from_attributes = True

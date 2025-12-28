@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from decimal import Decimal
+import logging
 
 from fastapi import HTTPException
 from sqlalchemy import func
@@ -13,6 +14,9 @@ from app.schemas.assignment import (
     AssignmentCreate, AssignmentUpdate, AssignmentSubmissionCreate, AssignmentSubmissionGrade
 )
 from app.utils.constant.globals import UserRole
+from app.api.functions import forensic_analyzer
+
+logger = logging.getLogger(__name__)
 
 
 async def get_assignment_by_id(db: Session, assignment_id: int):
@@ -77,6 +81,7 @@ def create_assignment(db: Session, assignment: AssignmentCreate, created_by_id: 
         lock_after_deadline=assignment.lock_after_deadline,
         total_marks=assignment.total_marks,
         assignment_file_id=assignment.assignment_file_id,
+        requires_handwriting=assignment.requires_handwriting,
     )
     db.add(new_assignment)
     db.commit()
@@ -163,7 +168,9 @@ async def get_assignment_submission_by_id(db: Session, submission_id: int):
 
 
 async def get_assignment_submission_with_details(db: Session, submission_id: int):
-    """Get an assignment submission with all details"""
+    """Get an assignment submission with all details including writer verification status"""
+    from app.models.handwriting_forensics import WriterVerificationResult
+    
     db_submission = (
         db.query(AssignmentSubmissionModel)
         .options(
@@ -177,6 +184,29 @@ async def get_assignment_submission_with_details(db: Session, submission_id: int
     )
     if db_submission is None:
         raise HTTPException(status_code=404, detail="Assignment submission not found")
+    
+    # Get writer verification status if forensic analysis completed
+    writer_status = None
+    if db_submission.forensic_analysis_completed:
+        verification = db.query(WriterVerificationResult).filter(
+            WriterVerificationResult.submission_id == submission_id
+        ).first()
+        
+        if verification:
+            # Map confidence level to status for display
+            if verification.flagged:
+                writer_status = "flagged"
+            elif verification.confidence_level == "verified":
+                writer_status = "verified"
+            elif verification.confidence_level in ["review_needed", "uncertain"]:
+                writer_status = "review_needed"
+            else:
+                writer_status = verification.confidence_level
+    
+    # Set the computed field on the ORM object
+    # This will be picked up by Pydantic serialization
+    db_submission.writer_verification_status = writer_status
+    
     return db_submission
 
 
@@ -223,6 +253,16 @@ async def create_assignment_submission(
         db.add(existing_submission)
         db.commit()
         db.refresh(existing_submission)
+        
+        # Trigger forensic analysis if required
+        if assignment.requires_handwriting:
+            logger.info(f"Triggering forensic analysis for resubmission {existing_submission.id}")
+            try:
+                await forensic_analyzer.run_forensic_analysis(existing_submission.id, db)
+            except Exception as e:
+                logger.error(f"Forensic analysis failed: {str(e)}")
+                # Don't fail the submission if forensic analysis fails
+        
         return existing_submission
     
     # Create new submission
@@ -235,6 +275,15 @@ async def create_assignment_submission(
     db.add(new_submission)
     db.commit()
     db.refresh(new_submission)
+
+    # Trigger forensic analysis if assignment requires handwriting
+    # NOTE: Forensic analysis runs asynchronously via background task
+    # The submission is returned immediately, analysis continues in background
+    if assignment.requires_handwriting:
+        logger.info(f"Queuing forensic analysis for submission {new_submission.id} (will run in background)")
+        # Analysis will be triggered by the endpoint using background_tasks
+        # This allows the submission to complete quickly without waiting for OCR/forensics
+
     return new_submission
 
 
@@ -330,4 +379,23 @@ async def get_student_submission_for_assignment(
         .first()
     )
     return submission
+
+
+async def delete_assignment_submission(db: Session, submission_id: int):
+    """Delete an assignment submission and cancel any running forensic analysis"""
+    from app.utils.task_manager import task_manager
+
+    db_submission = await get_assignment_submission_by_id(db, submission_id)
+
+    # Cancel any running forensic analysis for this submission
+    if task_manager.is_cancelled(submission_id) or submission_id in task_manager.running_tasks:
+        task_manager.cancel_task(submission_id)
+        logger.info(f"[DELETE] ⛔ Cancelled forensic analysis for submission {submission_id}")
+
+    # Delete submission (forensics tables have CASCADE delete, so they'll be auto-deleted)
+    db.delete(db_submission)
+    db.commit()
+
+    logger.info(f"[DELETE] ✓ Deleted submission {submission_id} and related forensic data")
+    return {"message": "Submission deleted successfully"}
 

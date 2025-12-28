@@ -10,7 +10,8 @@
     "format": "prettier 'app/**/*.{tsx,ts,js}' --write"
   },
   "dependencies": {
-    "@mdi/js": "^7.0.96",
+    "@mdi/js": "^7.4.47",
+    "@mdi/react": "^1.6.1",
     "@reduxjs/toolkit": "^2.5.1",
     "chart.js": "^4.4.0",
     "formik": "^2.4.2",

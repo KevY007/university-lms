@@ -12,6 +12,8 @@ import { Field, Form, Formik } from "formik";
 import { useRouter } from "next/navigation";
 import { isAuthenticated, fetchUser, User } from "@/lib/api";
 import { getMenuAside, getMenuNavBar } from "./_lib/menuConfig";
+import { useAppDispatch } from "../_stores/hooks";
+import { setUser as setReduxUser } from "../_stores/mainSlice";
 
 type Props = {
   children: ReactNode;
@@ -23,6 +25,7 @@ export default function LayoutAuthenticated({ children }: Props) {
   const [isAuthorized, setIsAuthorized] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const router = useRouter();
+  const dispatch = useAppDispatch();
 
   useEffect(() => {
     // Check authentication in useEffect to avoid router.push during render
@@ -39,14 +42,20 @@ export default function LayoutAuthenticated({ children }: Props) {
         const userData = await fetchUser();
         setUser(userData);
         setIsAuthorized(true);
+
+        // Update Redux store with user data
+        const displayName = userData.first_name || userData.last_name
+          ? `${userData.first_name || ''} ${userData.last_name || ''}`.trim()
+          : userData.email;
+        dispatch(setReduxUser({ name: displayName, email: userData.email }));
       } catch (error) {
-        console.error("Failed to fetch user:", error);
+        // Silently redirect to login - this is expected when not authenticated
         router.push("/login");
       }
     };
 
     checkAuth();
-  }, [router]);
+  }, [router, dispatch]);
 
   // Don't render anything until authenticated
   if (!isAuthorized || !user) {

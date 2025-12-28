@@ -95,6 +95,7 @@ class QuizGenerator:
         max_marks: int = None,
         course_name: str = "the course",
         difficulty: str = "Medium",
+        question_type: str = "Theoretical Based",
         emphasize: str = None,
         topic: str = "the document"
     ) -> Dict[str, Any]:
@@ -106,6 +107,7 @@ class QuizGenerator:
             max_marks: Maximum marks for the quiz (optional)
             course_name: Name of the course for context
             difficulty: Difficulty level - "Easy", "Medium", or "Hard" (default: "Medium")
+            question_type: Question type - "Scenario Based" or "Theoretical Based" (default: "Theoretical Based")
             emphasize: Optional emphasis/focus areas
             topic: Topic description for better context (default: "the document")
         
@@ -115,7 +117,7 @@ class QuizGenerator:
                 - total_questions: Total number of questions
                 - marks_per_question: Marks allocated per question (if max_marks provided)
         """
-        print(f"[AI Quiz Generator] Starting quiz generation: {num_questions} questions, difficulty: {difficulty}, course: {course_name}")
+        print(f"[AI Quiz Generator] Starting quiz generation: {num_questions} questions, difficulty: {difficulty}, type: {question_type}, course: {course_name}")
         if not self.retriever:
             print("[AI Quiz Generator] ERROR: No PDF loaded")
             raise ValueError("No PDF loaded. Call load_pdf() first.")
@@ -140,6 +142,13 @@ class QuizGenerator:
         }
         difficulty_desc = difficulty_instructions.get(difficulty, difficulty_instructions["Medium"])
         
+        # Adjust question type instructions
+        question_type_instructions = {
+            "Theoretical Based": "Focus on theoretical concepts, definitions, principles, and factual knowledge from the material.",
+            "Scenario Based": "Create realistic scenarios or case studies that require applying the concepts to practical situations. Include context, examples, or hypothetical situations that students must analyze."
+        }
+        question_type_desc = question_type_instructions.get(question_type, question_type_instructions["Theoretical Based"])
+        
         # Build emphasis section
         emphasis_instruction = ""
         if emphasize and emphasize.strip():
@@ -150,7 +159,10 @@ class QuizGenerator:
         quiz_prompt = f"""Course name this is being generated for is {course_name} so you can know the context behind it and that it's a course. Using only the following context from the document, generate {num_questions} multiple-choice questions about {topic}.
 
 Difficulty Level: {difficulty}
-The questions should be {difficulty_desc}.{emphasis_instruction}
+The questions should be {difficulty_desc}.
+
+Question Type: {question_type}
+{question_type_desc}{emphasis_instruction}
 
 Each question should:
 - Have exactly 4 options labeled A, B, C, and D
@@ -158,6 +170,7 @@ Each question should:
 - Be numbered (1., 2., 3., etc.)
 - Be clear and unambiguous
 - Test understanding of the material at {difficulty} difficulty level
+- Follow the {question_type} approach
 
 Format each question exactly like this:
 1. Question text here?
@@ -268,6 +281,7 @@ def generate_quiz_from_pdf(
     max_marks: int = None,
     course_name: str = "the course",
     difficulty: str = "Medium",
+    question_type: str = "Theoretical Based",
     emphasize: str = None,
     topic: str = "the document"
 ) -> Dict[str, Any]:
@@ -280,6 +294,7 @@ def generate_quiz_from_pdf(
         max_marks: Maximum marks for the quiz
         course_name: Name of the course
         difficulty: Difficulty level - "Easy", "Medium", or "Hard"
+        question_type: Question type - "Scenario Based" or "Theoretical Based"
         emphasize: Optional emphasis/focus areas
         topic: Topic description
     
@@ -289,7 +304,7 @@ def generate_quiz_from_pdf(
     generator = QuizGenerator()
     try:
         generator.load_pdf(pdf_path)
-        result = generator.generate_quiz(num_questions, max_marks, course_name, difficulty, emphasize, topic)
+        result = generator.generate_quiz(num_questions, max_marks, course_name, difficulty, question_type, emphasize, topic)
         return result
     finally:
         generator.cleanup()

@@ -30,6 +30,7 @@ export default function AIAssistantModal({
   const [quizName, setQuizName] = useState("");
   const [quizDescription, setQuizDescription] = useState("");
   const [difficulty, setDifficulty] = useState<"Easy" | "Medium" | "Hard">("Medium");
+  const [questionType, setQuestionType] = useState<"Scenario Based" | "Theoretical Based">("Theoretical Based");
   const [emphasize, setEmphasize] = useState("");
   const [deadline, setDeadline] = useState("");
   const [lockAfterDeadline, setLockAfterDeadline] = useState(true);
@@ -46,8 +47,10 @@ export default function AIAssistantModal({
   const [assignmentNumQuestions, setAssignmentNumQuestions] = useState(5);
   const [assignmentMaxMarks, setAssignmentMaxMarks] = useState<number | string>("");
   const [assignmentDifficulty, setAssignmentDifficulty] = useState<"Easy" | "Medium" | "Hard">("Medium");
+  const [assignmentQuestionType, setAssignmentQuestionType] = useState<"Scenario Based" | "Theoretical Based">("Theoretical Based");
   const [assignmentEmphasize, setAssignmentEmphasize] = useState("");
   const [assignmentDeadline, setAssignmentDeadline] = useState("");
+  const [assignmentRequiresHandwriting, setAssignmentRequiresHandwriting] = useState(false);
   const [isGeneratingAssignment, setIsGeneratingAssignment] = useState(false);
   const [assignmentGenerationStatus, setAssignmentGenerationStatus] = useState<string>("");
   const [generatedAssignment, setGeneratedAssignment] = useState<any>(null);
@@ -62,6 +65,7 @@ export default function AIAssistantModal({
       setQuizName("");
       setQuizDescription("");
       setDifficulty("Medium");
+      setQuestionType("Theoretical Based");
       setEmphasize("");
       setDeadline("");
       setLockAfterDeadline(true);
@@ -75,8 +79,10 @@ export default function AIAssistantModal({
       setAssignmentNumQuestions(5);
       setAssignmentMaxMarks("");
       setAssignmentDifficulty("Medium");
+      setAssignmentQuestionType("Theoretical Based");
       setAssignmentEmphasize("");
       setAssignmentDeadline("");
+      setAssignmentRequiresHandwriting(false);
       setGeneratedAssignment(null);
       setAssignmentError(null);
       setAssignmentGenerationStatus("");
@@ -132,6 +138,7 @@ export default function AIAssistantModal({
         quiz_name: quizName || "Quiz",
         quiz_description: quizDescription || null,
         difficulty: difficulty,
+        question_type: questionType,
         emphasize: emphasize || null,
         deadline: new Date(deadline).toISOString(),
         lock_after_deadline: lockAfterDeadline,
@@ -230,6 +237,7 @@ export default function AIAssistantModal({
         emphasize: assignmentEmphasize || null,
         deadline: new Date(assignmentDeadline).toISOString(),
         topic: "the course material",
+        requires_handwriting: assignmentRequiresHandwriting,
       };
 
       setAssignmentGenerationStatus("📖 Loading and processing PDF...");
@@ -437,6 +445,41 @@ export default function AIAssistantModal({
                         disabled={isGenerating}
                       />
                       <span className="text-sm text-gray-600 dark:text-slate-400">Hard</span>
+                    </div>
+                  </div>
+
+                  {/* Question Type */}
+                  <div>
+                    <label className="block text-sm font-medium mb-2">
+                      Question Type
+                    </label>
+                    <div className="flex gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setQuestionType("Theoretical Based")}
+                        className={`flex-1 px-4 py-3 rounded-lg border-2 transition-all ${
+                          questionType === "Theoretical Based"
+                            ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300"
+                            : "border-gray-300 dark:border-slate-600 hover:border-blue-300"
+                        }`}
+                        disabled={isGenerating}
+                      >
+                        <div className="text-2xl mb-1">📚</div>
+                        <div className="text-sm font-medium">Theoretical Based</div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setQuestionType("Scenario Based")}
+                        className={`flex-1 px-4 py-3 rounded-lg border-2 transition-all ${
+                          questionType === "Scenario Based"
+                            ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300"
+                            : "border-gray-300 dark:border-slate-600 hover:border-blue-300"
+                        }`}
+                        disabled={isGenerating}
+                      >
+                        <div className="text-2xl mb-1">🎯</div>
+                        <div className="text-sm font-medium">Scenario Based</div>
+                      </button>
                     </div>
                   </div>
 
@@ -708,6 +751,41 @@ export default function AIAssistantModal({
                     </div>
                   </div>
 
+                  {/* Question Type */}
+                  <div>
+                    <label className="block text-sm font-medium mb-2">
+                      Question Type
+                    </label>
+                    <div className="flex gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setAssignmentQuestionType("Theoretical Based")}
+                        className={`flex-1 px-4 py-3 rounded-lg border-2 transition-all ${
+                          assignmentQuestionType === "Theoretical Based"
+                            ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300"
+                            : "border-gray-300 dark:border-slate-600 hover:border-blue-300"
+                        }`}
+                        disabled={isGeneratingAssignment}
+                      >
+                        <div className="text-2xl mb-1">📚</div>
+                        <div className="text-sm font-medium">Theoretical Based</div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAssignmentQuestionType("Scenario Based")}
+                        className={`flex-1 px-4 py-3 rounded-lg border-2 transition-all ${
+                          assignmentQuestionType === "Scenario Based"
+                            ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300"
+                            : "border-gray-300 dark:border-slate-600 hover:border-blue-300"
+                        }`}
+                        disabled={isGeneratingAssignment}
+                      >
+                        <div className="text-2xl mb-1">🎯</div>
+                        <div className="text-sm font-medium">Scenario Based</div>
+                      </button>
+                    </div>
+                  </div>
+
                   {/* Emphasize */}
                   <div>
                     <label className="block text-sm font-medium mb-2">
@@ -773,6 +851,22 @@ export default function AIAssistantModal({
                       disabled={isGeneratingAssignment}
                       required
                     />
+                  </div>
+
+                  {/* Requires Handwriting Analysis */}
+                  <div>
+                    <label className="block text-sm font-medium mb-2">
+                      Requires Handwriting Analysis
+                    </label>
+                    <select
+                      value={assignmentRequiresHandwriting ? "true" : "false"}
+                      onChange={(e) => setAssignmentRequiresHandwriting(e.target.value === "true")}
+                      className="w-full px-3 py-2 border rounded-md dark:bg-slate-700 dark:border-slate-600"
+                      disabled={isGeneratingAssignment}
+                    >
+                      <option value="false">No - Regular assignment</option>
+                      <option value="true">Yes - Enable forensic analysis</option>
+                    </select>
                   </div>
 
                   {/* Generate Button */}

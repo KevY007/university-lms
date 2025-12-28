@@ -32,6 +32,7 @@ export default function CreateAssignmentModal({
     deadline: string;
     lock_after_deadline: boolean;
     total_marks: string;
+    requires_handwriting: boolean;
   }) => {
     try {
       if (isEdit && assignment) {
@@ -42,6 +43,7 @@ export default function CreateAssignmentModal({
           values.deadline,
           values.lock_after_deadline,
           values.total_marks || "2.00",
+          values.requires_handwriting,
           selectedFile || undefined,
           removeFile
         );
@@ -53,6 +55,7 @@ export default function CreateAssignmentModal({
           values.deadline,
           values.lock_after_deadline,
           values.total_marks || "2.00",
+          values.requires_handwriting,
           selectedFile || undefined
         );
       }
@@ -75,6 +78,7 @@ export default function CreateAssignmentModal({
       : new Date().toISOString().slice(0, 16),
     lock_after_deadline: assignment?.lock_after_deadline ?? true,
     total_marks: assignment?.total_marks || "2.00",
+    requires_handwriting: assignment?.requires_handwriting ?? false,
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -206,6 +210,24 @@ export default function CreateAssignmentModal({
                   >
                     <option value="true">Yes - Lock submissions after deadline</option>
                     <option value="false">No - Allow late submissions</option>
+                  </select>
+                )}
+              </Field>
+            )}
+          </FormField>
+
+          <FormField label="Requires Handwriting Analysis" labelFor="requires_handwriting">
+            {({ className }) => (
+              <Field name="requires_handwriting" id="requires_handwriting">
+                {({ field }: any) => (
+                  <select
+                    {...field}
+                    className={className}
+                    value={values.requires_handwriting ? "true" : "false"}
+                    onChange={(e) => setFieldValue("requires_handwriting", e.target.value === "true")}
+                  >
+                    <option value="false">No - Regular assignment</option>
+                    <option value="true">Yes - Enable forensic analysis</option>
                   </select>
                 )}
               </Field>
