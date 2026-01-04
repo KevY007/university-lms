@@ -72,8 +72,7 @@ dependencies = [
     "langchain-groq>=1.0.0",
     "langchain-core>=1.0.0",
     "python-docx>=1.2.0",
-    "opencv-python>=4.8.0",
-    "numpy>=1.24.0",
+    "opencv-python==4.9.0.80",
     "pillow>=10.0.0",
     "pymupdf>=1.24.0",
     "transformers>=4.57.0",
@@ -81,6 +80,8 @@ dependencies = [
     "torchvision>=0.20.0",
     "scikit-learn>=1.6.0",
     "pytesseract>=0.3.10",
+    "numpy>=2.3.5",
+    "opencv-python-headless>=4.11.0.86",
 ]
 #"uvloop==0.19.0",
 
