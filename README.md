@@ -1,6 +1,6 @@
 # uniwise-base
 
-## BACKEND 
+## BACKEND
 
 ### SETUP
 
@@ -21,11 +21,18 @@ After changes in models
 
 ### Common issues
 
-If port 3000 is busy: 
+If port 3000 is busy:
 
 - Next.js will auto-try another port (e.g., 3001)
 - Or kill the process:
 
 ```sh
 npx kill-port 3000
+```
+
+In linux:
+
+```sh
+sudo apt update
+sudo apt-get install libgl1
 ```
