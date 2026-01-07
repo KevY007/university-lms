@@ -41,7 +41,8 @@ async def create_assignment(
     deadline: str = Form(...),
     lock_after_deadline: bool = Form(True),
     total_marks: str = Form("2.00"),
-    file: Optional[UploadFile] = File(None),
+    requires_handwriting: bool = Form(False),
+    file: Optional[UploadFile] = File(default=None),
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
@@ -79,7 +80,7 @@ async def create_assignment(
     
     # Upload file if provided
     assignment_file_id = None
-    if file and file.filename:
+    if file is not None and hasattr(file, 'filename') and file.filename:
         upload_data = CourseUploadCreate(
             course_id=course_id,
             access_role=UserRole.STUDENT,  # Assignment files are accessible to students
@@ -99,9 +100,10 @@ async def create_assignment(
         deadline=deadline_dt,
         lock_after_deadline=lock_after_deadline,
         total_marks=total_marks,
+        requires_handwriting=requires_handwriting,
         assignment_file_id=assignment_file_id,
     )
-    
+
     return assignment_functions.create_assignment(db, assignment_data, current_user.id)
 
 
@@ -150,7 +152,8 @@ async def update_assignment(
     deadline: Optional[str] = Form(None),
     lock_after_deadline: Optional[bool] = Form(None),
     total_marks: Optional[str] = Form(None),
-    file: Optional[UploadFile] = File(None),
+    requires_handwriting: Optional[bool] = Form(None),
+    file: Optional[UploadFile] = File(default=None),
     remove_file: bool = Form(False),
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
@@ -187,7 +190,7 @@ async def update_assignment(
     # Handle file upload
     file_id_to_set = None
     should_update_file = False
-    if file and file.filename:
+    if file is not None and hasattr(file, 'filename') and file.filename:
         # Upload new file
         upload_data = CourseUploadCreate(
             course_id=db_assignment.course_id,
@@ -217,6 +220,8 @@ async def update_assignment(
         update_dict['lock_after_deadline'] = lock_after_deadline
     if total_marks is not None:
         update_dict['total_marks'] = total_marks
+    if requires_handwriting is not None:
+        update_dict['requires_handwriting'] = requires_handwriting
     if should_update_file:
         update_dict['assignment_file_id'] = file_id_to_set
     
