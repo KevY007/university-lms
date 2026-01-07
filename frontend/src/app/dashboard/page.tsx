@@ -287,6 +287,7 @@ export default function DashboardPage() {
                       const bPending = coursePendingCounts[b.course_id || 0]?.submissions || 0;
                       return bPending - aPending;
                     })
+                    .filter(registeredCourse => registeredCourse.course?.is_active) // remove inactive courses
                     .slice(0, 5)
                     .map((registeredCourse) => (
                       <div
@@ -305,7 +306,7 @@ export default function DashboardPage() {
                               )}
                             </h3>
                             <p className="text-sm text-gray-500 dark:text-slate-400">
-                              Status: Active
+                              Status: {registeredCourse.course?.is_active === true ? "Active" : "Inactive"}
                             </p>
                             <p className="text-sm text-gray-500 dark:text-slate-400">
                               Enrolled: {new Date(registeredCourse.created_at).toLocaleDateString()}

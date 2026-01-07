@@ -294,6 +294,7 @@ export interface RegisteredCourse {
   course_id: number;
   created_at: string;
   updated_at: string;
+  is_active: boolean;
   user?: User;
   course?: Course;
 }
@@ -991,6 +992,7 @@ export interface AssignmentSubmission {
   preprocessing_metadata?: string | null;
   forensic_analysis_completed?: boolean;
   forensic_analysis_at?: string | null;
+  writer_verification_status?: string | null;
 }
 
 export interface CreateAssignmentRequest {
@@ -1384,6 +1386,7 @@ export async function createAssignmentWithFile(
   deadline: string,
   lockAfterDeadline: boolean,
   totalMarks: string,
+  requiresHandwriting: boolean,
   file?: File
 ): Promise<Assignment> {
   const url = `${API_BASE_URL}/assignments/`;
@@ -1402,6 +1405,7 @@ export async function createAssignmentWithFile(
     formData.append('deadline', deadline);
     formData.append('lock_after_deadline', lockAfterDeadline.toString());
     formData.append('total_marks', totalMarks);
+    formData.append('requires_handwriting', requiresHandwriting.toString());
     if (file) {
       formData.append('file', file);
     }
@@ -1448,6 +1452,7 @@ export async function updateAssignmentWithFile(
   deadline?: string,
   lockAfterDeadline?: boolean,
   totalMarks?: string,
+  requiresHandwriting?: boolean,
   file?: File,
   removeFile?: boolean
 ): Promise<Assignment> {
@@ -1473,6 +1478,9 @@ export async function updateAssignmentWithFile(
     }
     if (totalMarks !== undefined) {
       formData.append('total_marks', totalMarks);
+    }
+    if (requiresHandwriting !== undefined) {
+      formData.append('requires_handwriting', requiresHandwriting.toString());
     }
     if (file) {
       formData.append('file', file);

@@ -123,12 +123,12 @@ export function getMenuNavBar(role: User['role']): MenuNavBarItem[] {
       isDesktopNoLabel: true,
       isToggleLightDark: true,
     },
-    {
-      icon: mdiLogout,
-      label: "Log out",
-      isDesktopNoLabel: true,
-      isLogout: true,
-    },
+    // {
+    //   icon: mdiLogout,
+    //   label: "Log out",
+    //   isDesktopNoLabel: true,
+    //   isLogout: true,
+    // },
   ];
 
   // Role-specific navbar items can be added here if needed

@@ -440,7 +440,7 @@ export default function AssignmentDetailPage() {
             <div className="pt-2">
               <h3 className="font-semibold text-lg mb-3">Attached File</h3>
               <a
-                href={`${API_BASE_URL}/course-uploads/${assignment.assignment_file.id}/download/`}
+                href={`${API_BASE_URL}/course-uploads/${assignment.assignment_file?.id}/download/`}
                 download
                 className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors cursor-pointer"
                 onClick={async (e) => {
@@ -451,10 +451,10 @@ export default function AssignmentDetailPage() {
                       alert("Authentication required");
                       return;
                     }
-                    const response = await fetch(`${API_BASE_URL}/course-uploads/${assignment.assignment_file.id}/download/`, {
-                      headers: { 
+                    const response = await fetch(`${API_BASE_URL}/course-uploads/${assignment.assignment_file?.id}/download/`, {
+                      headers: {
                         'accept': 'application/octet-stream',
-                        'Authorization': `Bearer ${token}` 
+                        'Authorization': `Bearer ${token}`
                       },
                     });
                     if (!response.ok) throw new Error("Failed to download");
@@ -462,7 +462,8 @@ export default function AssignmentDetailPage() {
                     const url = window.URL.createObjectURL(blob);
                     const a = document.createElement('a');
                     a.href = url;
-                    a.download = assignment.assignment_file.name;
+                    // @ts-ignore
+                    a.download = assignment.assignment_file?.name;
                     document.body.appendChild(a);
                     a.click();
                     window.URL.revokeObjectURL(url);
@@ -474,7 +475,7 @@ export default function AssignmentDetailPage() {
                 }}
               >
                 <Icon path={mdiDownload} size={0.8} className="mr-2" />
-                {assignment.assignment_file.name}
+                {assignment.assignment_file?.name}
               </a>
             </div>
           )}
@@ -604,7 +605,7 @@ export default function AssignmentDetailPage() {
                         {studentSubmission.ocr_status || 'pending'}
                       </span>
                     </div>
-                    {studentSubmission.ocr_confidence && (
+                    {studentSubmission.ocr_confidence != null && (
                       <div className="flex items-center justify-between">
                         <span className="text-gray-600 dark:text-slate-400">Recognition Confidence:</span>
                         <span className="font-semibold">
@@ -847,7 +848,7 @@ export default function AssignmentDetailPage() {
                                 {submission.ocr_status || 'pending'}
                               </span>
                             </div>
-                            {submission.ocr_confidence && (
+                            {submission.ocr_confidence != null && (
                               <div className="flex items-center justify-between">
                                 <span className="text-gray-600 dark:text-slate-400">OCR Confidence:</span>
                                 <span className="font-semibold">
