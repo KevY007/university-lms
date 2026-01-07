@@ -10,6 +10,7 @@ import {
   mdiThemeLightDark,
   mdiGithub,
   mdiVuejs,
+  // @ts-ignore
 } from "@mdi/js";
 import { MenuNavBarItem } from "../../_interfaces";
 
@@ -43,14 +44,14 @@ const menuNavBar: MenuNavBarItem[] = [
         label: "My Profile",
         href: "/dashboard/profile",
       },
-      {
-        icon: mdiCogOutline,
-        label: "Settings",
-      },
-      {
-        icon: mdiEmail,
-        label: "Messages",
-      },
+      // {
+      //   icon: mdiCogOutline,
+      //   label: "Settings",
+      // },
+      // {
+      //   icon: mdiEmail,
+      //   label: "Messages",
+      // },
       {
         isDivider: true,
       },

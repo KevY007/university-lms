@@ -99,14 +99,14 @@ export function getMenuNavBar(role: User['role']): MenuNavBarItem[] {
           label: "My Profile",
           href: "/profile",
         },
-        {
-          icon: mdiCogOutline,
-          label: "Settings",
-        },
-        {
-          icon: mdiEmail,
-          label: "Messages",
-        },
+        // {
+        //   icon: mdiCogOutline,
+        //   label: "Settings",
+        // },
+        // {
+        //   icon: mdiEmail,
+        //   label: "Messages",
+        // },
         {
           isDivider: true,
         },
