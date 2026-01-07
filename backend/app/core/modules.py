@@ -33,6 +33,7 @@ ALLOWED_ORIGINS_ENV = os.getenv("ALLOWED_ORIGINS", "")
 if ALLOWED_ORIGINS_ENV:
     # Parse comma-separated origins from environment
     origins = [origin.strip() for origin in ALLOWED_ORIGINS_ENV.split(",") if origin.strip()]
+    print(f"Using allowed origins from environment: {origins}")
 else:
     # Default origins for development
     origins = [
