@@ -586,7 +586,7 @@ export default function CourseViewPage() {
                   <Button
                     icon={mdiRobotHappy}
                     label="AI Assistant"
-                    color="light"
+                    color="info"
                     small
                     onClick={() => setIsAIAssistantModalActive(true)}
                   />
@@ -689,15 +689,19 @@ export default function CourseViewPage() {
                                 onClick={async (e) => {
                                   e.preventDefault();
                                   try {
+                                    if (!assignment.assignment_file) {
+                                      alert("No file available for download");
+                                      return;
+                                    }
                                     const token = localStorage.getItem("auth_token");
                                     if (!token) {
                                       alert("Authentication required");
                                       return;
                                     }
                                     const response = await fetch(`${API_BASE_URL}/course-uploads/${assignment.assignment_file.id}/download/`, {
-                                      headers: { 
+                                      headers: {
                                         'accept': 'application/octet-stream',
-                                        'Authorization': `Bearer ${token}` 
+                                        'Authorization': `Bearer ${token}`
                                       },
                                     });
                                     if (!response.ok) throw new Error("Failed to download");

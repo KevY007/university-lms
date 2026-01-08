@@ -75,7 +75,7 @@ export default function UploadMaterialModal({
       {({ submitForm, values, setFieldValue }) => (
         <CardBoxModal
           title="Upload Course Material"
-          buttonColor="purple"
+          buttonColor="info"
           buttonLabel={uploading ? "Uploading..." : "Upload Material"}
           isActive={isActive}
           onConfirm={submitForm}

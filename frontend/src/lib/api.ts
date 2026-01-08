@@ -2329,6 +2329,11 @@ export interface HandwritingBaselineSample {
   rejection_reason: string | null;
   created_at: string;
   updated_at: string;
+  quality_details?: {
+    dpi: number;
+    dimensions?: number[];
+    blur_score?: number;
+  };
 }
 
 export interface BaselineEnrollmentStatus {
@@ -2368,12 +2373,14 @@ export interface PlagiarismMatch {
   similarity: number;
   similarity_percent: number;
   matched_text_sample: string;
+  matched_snippets?: string[];
 }
 
 export interface OCRAnalysis {
   text_extracted: string;
   confidence: number;
   word_count: number;
+  char_count: number;
   status: string;
 }
 
@@ -2390,6 +2397,7 @@ export interface AuthenticityAnalysis {
   confidence: string;
   similarity_score: number;
   flagged: boolean;
+  baseline_samples_compared?: number;
 }
 
 export interface QualityMetrics {
@@ -2443,6 +2451,7 @@ export interface FlaggedSubmission {
     authenticity: boolean;
   };
   submission_time: string;
+  submitted_at: string;
 }
 
 export interface FlaggedSubmissionsResponse {

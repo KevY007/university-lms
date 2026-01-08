@@ -732,7 +732,7 @@ export default function CoursesPage() {
           <UnenrollModalWithDrag
             isActive={unenrollModalActive}
             courseName={selectedCourseForEnroll.name}
-            enrolledStudents={(courseStudents[selectedCourseForEnroll.id] || []).map((rc) => rc.user)}
+            enrolledStudents={(courseStudents[selectedCourseForEnroll.id] || []).map((rc) => rc.user).filter((user): user is User => user !== undefined)}
             onUnenroll={async (userIds) => {
               try {
                 setError(null);

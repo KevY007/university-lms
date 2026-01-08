@@ -25,7 +25,7 @@ export default function AIAssistantModal({
 }: AIAssistantModalProps) {
   const [activeTab, setActiveTab] = useState<"quiz" | "assignment">("quiz");
   const [selectedPdf, setSelectedPdf] = useState<number | null>(null);
-  const [numQuestions, setNumQuestions] = useState(5);
+  const [numQuestions, setNumQuestions] = useState<number | "">(5);
   const [maxMarks, setMaxMarks] = useState<number | string>("");
   const [quizName, setQuizName] = useState("");
   const [quizDescription, setQuizDescription] = useState("");
@@ -44,7 +44,7 @@ export default function AIAssistantModal({
   const [assignmentPdf, setAssignmentPdf] = useState<number | null>(null);
   const [assignmentName, setAssignmentName] = useState("");
   const [assignmentDescription, setAssignmentDescription] = useState("");
-  const [assignmentNumQuestions, setAssignmentNumQuestions] = useState(5);
+  const [assignmentNumQuestions, setAssignmentNumQuestions] = useState<number | "">(5);
   const [assignmentMaxMarks, setAssignmentMaxMarks] = useState<number | string>("");
   const [assignmentDifficulty, setAssignmentDifficulty] = useState<"Easy" | "Medium" | "Hard">("Medium");
   const [assignmentQuestionType, setAssignmentQuestionType] = useState<"Scenario Based" | "Theoretical Based">("Theoretical Based");

@@ -16,6 +16,7 @@ type Props = {
   onConfirm: () => void;
   onCancel?: () => void;
   size?: "normal" | "large";
+  isDisabled?: boolean;
 };
 
 const CardBoxModal = ({
@@ -27,6 +28,7 @@ const CardBoxModal = ({
   onConfirm,
   onCancel,
   size = "normal",
+  isDisabled = false,
 }: Props) => {
   if (!isActive) {
     return null;
@@ -52,7 +54,7 @@ const CardBoxModal = ({
         
         <div className="border-t dark:border-slate-700 p-4">
           <Buttons>
-            <Button label={buttonLabel} color={buttonColor} onClick={onConfirm} isGrouped />
+            <Button label={buttonLabel} color={buttonColor} onClick={onConfirm} disabled={isDisabled} isGrouped />
             {!!onCancel && (
               <Button label="Cancel" color={buttonColor} outline onClick={onCancel} isGrouped />
             )}
