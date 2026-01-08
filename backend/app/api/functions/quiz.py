@@ -241,9 +241,14 @@ async def create_quiz_submission(
     """Create a new quiz submission and auto-grade it"""
     # Verify quiz exists
     quiz = await get_quiz_by_id(db, submission.quiz_id)
-    
+
     # Check if quiz is locked
-    if quiz.lock_after_deadline and datetime.now(timezone.utc) > quiz.deadline:
+    # Make deadline timezone-aware if it's naive (for SQLite compatibility)
+    deadline = quiz.deadline
+    if deadline.tzinfo is None:
+        deadline = deadline.replace(tzinfo=timezone.utc)
+
+    if quiz.lock_after_deadline and datetime.now(timezone.utc) > deadline:
         raise HTTPException(
             status_code=400,
             detail="Quiz deadline has passed and submissions are locked"

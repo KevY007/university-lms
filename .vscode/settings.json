@@ -1,0 +1,18 @@
+{
+    "python.defaultInterpreterPath": "${workspaceFolder}/backend/.venv/bin/python",
+    "python.testing.pytestArgs": [
+        "backend"
+    ],
+    "python.testing.unittestEnabled": false,
+    "python.testing.pytestEnabled": true,
+    "python.testing.cwd": "${workspaceFolder}",
+    "python.envFile": "${workspaceFolder}/backend/.env",
+    "python.analysis.extraPaths": [
+        "${workspaceFolder}/backend"
+    ],
+    "coverage-gutters.coverageFileNames": [
+        "backend/coverage.xml",
+        "backend/.coverage"
+    ],
+    "python.testing.pytestPath": "${workspaceFolder}/backend/.venv/bin/pytest"
+}

@@ -53,3 +53,11 @@ async def login_for_access_token(
 async def refresh_access_token(refresh_token: str, db: Session = Depends(get_db)):
     token = await auth_functions.refresh_access_token(db, refresh_token)
     return token
+
+
+@router.get("/me")
+async def get_current_user(
+    current_user = Depends(auth_functions.get_current_user)
+):
+    """Get current user profile."""
+    return current_user
