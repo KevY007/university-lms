@@ -1,8 +1,21 @@
 import type { Metadata } from "next";
+import { Playfair_Display, Inter } from "next/font/google";
 import "./css/main.css";
 import StoreProvider from "./_stores/StoreProvider";
 import DarkModeInitializer from "./_components/DarkModeInitializer";
 import Script from "next/script";
+
+const playfair = Playfair_Display({
+  subsets: ["latin"],
+  variable: "--font-playfair",
+  display: "swap",
+});
+
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  display: "swap",
+});
 
 const title = `UniWise`;
 
@@ -47,7 +60,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="style-basic" suppressHydrationWarning>
+    <html lang="en" className={`style-basic ${playfair.variable} ${inter.variable}`} suppressHydrationWarning>
       <head>
         <Script
           id="dark-mode-init"
@@ -67,7 +80,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className="bg-gray-50 antialiased dark:bg-slate-800 dark:text-slate-100" suppressHydrationWarning>
+      <body className="bg-gray-50 antialiased dark:bg-slate-800 dark:text-slate-100 font-sans" suppressHydrationWarning>
         <StoreProvider>
           <DarkModeInitializer />
           {children}

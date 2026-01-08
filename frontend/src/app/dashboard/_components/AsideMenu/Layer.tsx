@@ -1,4 +1,5 @@
 import React from "react";
+import Image from "next/image";
 import { mdiLogout, mdiClose } from "@mdi/js";
 import Icon from "../../../_components/Icon";
 import AsideMenuItem from "./Item";
@@ -33,10 +34,17 @@ export default function AsideMenuLayer({ menu, className = "", ...props }: Props
         className={`aside flex flex-1 flex-col overflow-hidden lg:rounded-2xl dark:bg-slate-900`}
       >
         <div
-          className={`aside-brand flex h-14 flex-row items-center justify-between dark:bg-slate-900`}
+          className={`aside-brand flex h-20 flex-row items-center justify-between px-4 dark:bg-slate-900`}
         >
-          <div className="flex-1 text-center lg:pl-6 lg:text-left xl:pl-0 xl:text-center">
-            <b className="font-black">Uniwise</b>
+          <div className="flex-1 flex items-center justify-center">
+            <Image
+              src="/uw-large-preview.png"
+              alt="UniWise"
+              width={180}
+              height={60}
+              priority
+              className="w-auto h-12 object-contain"
+            />
           </div>
           <button
             className="hidden p-3 lg:inline-block xl:hidden"
