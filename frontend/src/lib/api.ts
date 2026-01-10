@@ -993,6 +993,7 @@ export interface AssignmentSubmission {
   forensic_analysis_completed?: boolean;
   forensic_analysis_at?: string | null;
   writer_verification_status?: string | null;
+  forensic_progress?: number;  // 0-100 percentage
 }
 
 export interface CreateAssignmentRequest {
@@ -2564,6 +2565,39 @@ export async function getStudentEnrollmentStatus(studentId: number): Promise<Bas
     if (error instanceof ApiError) throw error;
     const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
     throw new ApiError(`Failed to fetch student enrollment status: ${errorMessage}`, undefined, undefined, undefined, url);
+  }
+}
+
+// Delete baseline sample
+export async function deleteBaselineSample(sampleId: number): Promise<void> {
+  const url = `${API_BASE_URL}/forensics/baseline-sample/${sampleId}/`;
+  try {
+    const token = getAuthToken();
+    if (!token) {
+      throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+    }
+
+    const response = await fetch(url, {
+      method: 'DELETE',
+      headers: {
+        'accept': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        removeAuthToken();
+      }
+      const { message, body } = await getErrorDetails(response, url);
+      throw new ApiError(message || 'Failed to delete baseline sample', response.status, response.statusText, body, url);
+    }
+
+    return await response.json();
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+    throw new ApiError(`Failed to delete baseline sample: ${errorMessage}`, undefined, undefined, undefined, url);
   }
 }
 

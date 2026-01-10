@@ -83,6 +83,7 @@ class AssignmentSubmission(AssignmentSubmissionBase):
     preprocessing_metadata: Optional[str] = None
     forensic_analysis_completed: bool = False
     forensic_analysis_at: Optional[datetime] = None
+    forensic_progress: int = 0  # 0-100 percentage
 
     class Config:
         from_attributes = True

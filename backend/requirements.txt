@@ -66,9 +66,9 @@ scikit-learn==1.4.0
 numpy==1.26.4
 scipy==1.12.0
 
-# Deep Learning - TrOCR for handwriting recognition
-torch==2.2.0
-torchvision==0.17.0
+# Deep Learning - PyTorch for MobileNetV3 writer verification & TrOCR
+torch==2.9.1+cpu
+torchvision==0.24.1+cpu
 transformers==4.37.0
 
 # Document Processing

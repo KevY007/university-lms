@@ -202,6 +202,10 @@ async def get_assignment_submission_with_details(db: Session, submission_id: int
                 writer_status = "review_needed"
             else:
                 writer_status = verification.confidence_level
+        else:
+            # Forensic analysis completed but no writer verification exists
+            # This can happen if writer verification failed/errored
+            writer_status = "pending"
     
     # Set the computed field on the ORM object
     # This will be picked up by Pydantic serialization

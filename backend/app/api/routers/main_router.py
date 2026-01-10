@@ -2,7 +2,7 @@ from typing import Any, Dict
 
 from fastapi import APIRouter
 
-from app.api.routers import auth, user, course, course_upload, assignment, quiz, ai_assistant, handwriting_forensics, files
+from app.api.routers import auth, user, course, course_upload, assignment, quiz, ai_assistant, handwriting_forensics, files, forensics_settings
 
 NOT_FOUND_RESPONSE: Dict[int | str, Dict[str, Any]] = {
     404: {"description": "Not found"}
@@ -69,6 +69,13 @@ router.include_router(
 router.include_router(
     handwriting_forensics.router,
     tags=["handwriting-forensics"],
+    responses=NOT_FOUND_RESPONSE,
+)
+
+
+router.include_router(
+    forensics_settings.router,
+    tags=["forensics-settings"],
     responses=NOT_FOUND_RESPONSE,
 )
 

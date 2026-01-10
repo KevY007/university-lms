@@ -46,6 +46,7 @@ class AssignmentSubmission(ConcreteDataModel):
     ocr_text = Column(Text, nullable=True)
     ocr_confidence = Column(Numeric(5, 4), nullable=True)
     ocr_status = Column(String(50), nullable=False, default='pending')
+    forensic_progress = Column(Integer, nullable=False, default=0)  # 0-100 percentage
     preprocessing_metadata = Column(Text, nullable=True)
     forensic_analysis_completed = Column(Boolean, nullable=False, default=False)
     forensic_analysis_at = Column(DateTime(timezone=True), nullable=True)

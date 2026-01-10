@@ -125,6 +125,65 @@ export default function AssignmentDetailPage() {
     }
   }, [courseId, assignmentId]);
 
+  // Poll for forensic analysis progress updates
+  useEffect(() => {
+    if (!user || !studentSubmission) return;
+    
+    // Only poll if analysis is in progress
+    const isAnalyzing = studentSubmission && 
+                       !studentSubmission.forensic_analysis_completed && 
+                       (studentSubmission.forensic_progress || 0) < 100;
+    
+    if (!isAnalyzing) return;
+
+    const pollInterval = setInterval(async () => {
+      try {
+        const updatedSubmission = await getStudentSubmissionForAssignment(assignmentId, user.id);
+        setStudentSubmission(updatedSubmission);
+        
+        // Stop polling when complete
+        if (updatedSubmission.forensic_analysis_completed || updatedSubmission.forensic_progress >= 100) {
+          clearInterval(pollInterval);
+        }
+      } catch (err) {
+        console.error('Failed to poll submission status:', err);
+      }
+    }, 2000); // Poll every 2 seconds
+
+    return () => clearInterval(pollInterval);
+  }, [user, studentSubmission, assignmentId]);
+
+  // Poll for all submissions progress (Faculty/Admin view)
+  useEffect(() => {
+    if (!user || user.role === 'Student' || !assignment?.requires_handwriting) return;
+    
+    // Check if any submissions are being analyzed
+    const hasAnalyzingSubmissions = allSubmissions.some(
+      sub => !sub.forensic_analysis_completed && (sub.forensic_progress || 0) < 100
+    );
+    
+    if (!hasAnalyzingSubmissions) return;
+
+    const pollInterval = setInterval(async () => {
+      try {
+        const updatedSubmissions = await fetchAssignmentSubmissions(assignmentId, 1, 100);
+        setAllSubmissions(updatedSubmissions);
+        
+        // Stop polling when all are complete
+        const stillAnalyzing = updatedSubmissions.some(
+          sub => !sub.forensic_analysis_completed && (sub.forensic_progress || 0) < 100
+        );
+        if (!stillAnalyzing) {
+          clearInterval(pollInterval);
+        }
+      } catch (err) {
+        console.error('Failed to poll submissions status:', err);
+      }
+    }, 2000); // Poll every 2 seconds
+
+    return () => clearInterval(pollInterval);
+  }, [user, allSubmissions, assignmentId, assignment]);
+
   const formatDateTime = (dateString: string) => {
     const date = new Date(dateString);
     return date.toLocaleString("en-US", {
@@ -627,10 +686,35 @@ export default function AssignmentDetailPage() {
 
               {assignment.requires_handwriting && !studentSubmission.forensic_analysis_completed && (
                 <div className="p-4 border rounded-lg dark:border-slate-700 bg-yellow-50 dark:bg-yellow-900/20">
-                  <div className="flex items-center">
-                    <span className="mr-2">⏳</span>
-                    <span className="text-sm text-gray-600 dark:text-slate-400">
-                      Forensic analysis pending...
+                  <div className="flex items-center mb-3">
+                    <div className="animate-spin mr-2">⏳</div>
+                    <span className="text-sm font-semibold text-gray-700 dark:text-slate-300">
+                      {studentSubmission.forensic_progress >= 75 && 'Step 4/4: Checking for plagiarism...'}
+                      {studentSubmission.forensic_progress >= 50 && studentSubmission.forensic_progress < 75 && 'Step 3/4: Verifying writer identity...'}
+                      {studentSubmission.forensic_progress >= 25 && studentSubmission.forensic_progress < 50 && 'Step 2/4: Running OCR text extraction...'}
+                      {studentSubmission.forensic_progress > 0 && studentSubmission.forensic_progress < 25 && 'Step 1/4: Extracting handwriting features...'}
+                      {(!studentSubmission.forensic_progress || studentSubmission.forensic_progress === 0) && 'Forensic analysis queued...'}
+                    </span>
+                  </div>
+                  
+                  {/* Progress Bar */}
+                  <div className="w-full bg-gray-200 rounded-full h-2.5 dark:bg-gray-700 overflow-hidden">
+                    <div 
+                      className="bg-blue-600 h-2.5 rounded-full transition-all duration-500 ease-in-out"
+                      style={{ width: `${studentSubmission.forensic_progress || 0}%` }}
+                    ></div>
+                  </div>
+                  
+                  <div className="flex items-center justify-between mt-2">
+                    <span className="text-xs font-medium text-gray-600 dark:text-slate-400">
+                      Progress: {studentSubmission.forensic_progress || 0}%
+                    </span>
+                    <span className="text-xs text-blue-600 dark:text-blue-400">
+                      {studentSubmission.forensic_progress >= 75 && 'Almost done...'}
+                      {studentSubmission.forensic_progress >= 50 && studentSubmission.forensic_progress < 75 && 'Processing...'}
+                      {studentSubmission.forensic_progress >= 25 && studentSubmission.forensic_progress < 50 && 'Analyzing...'}
+                      {studentSubmission.forensic_progress > 0 && studentSubmission.forensic_progress < 25 && 'Starting...'}
+                      {(!studentSubmission.forensic_progress || studentSubmission.forensic_progress === 0) && 'Initializing...'}
                     </span>
                   </div>
                 </div>
