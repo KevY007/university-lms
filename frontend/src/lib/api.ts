@@ -2395,10 +2395,29 @@ export interface PlagiarismAnalysis {
 
 export interface AuthenticityAnalysis {
   verified: boolean;
-  confidence: string;
+  confidence: string | number;  // Can be string ('verified', 'flagged') or percentage
   similarity_score: number;
   flagged: boolean;
   baseline_samples_compared?: number;
+  // New ensemble fields
+  decision?: 'VERIFIED' | 'UNCERTAIN' | 'FLAGGED' | 'ERROR';
+  method?: string;  // 'ensemble', 'classical_only', 'histogram_fallback'
+  classical_score?: number;
+  mobilenet_score?: number;
+  thresholds?: {
+    verified: number;
+    flagged: number;
+  };
+  feature_details?: {
+    edge_hinge?: number;
+    angular?: number;
+    connected?: number;
+    run_length?: number;
+  };
+  weights?: {
+    classical: number;
+    mobilenet: number;
+  };
 }
 
 export interface QualityMetrics {
