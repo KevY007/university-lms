@@ -32,7 +32,7 @@ async def read_current_user(
 
 
 # create new user
-@router.post("/", response_model=User)
+@router.post("/", response_model=User, dependencies=[Depends(RoleChecker(["Admin"]))])
 async def create_new_user(user: UserCreate, db: Session = Depends(get_db)):
     db_user = await user_functions.get_user_by_email(db, user.email)
     if db_user:
@@ -58,9 +58,16 @@ async def read_all_user(
 @router.get(
     "/{user_id}/",
     response_model=User,
-    dependencies=[Depends(RoleChecker(["Admin", "Student", "Faculty"]))],
 )
-async def read_user_by_id(user_id: int, db: Session = Depends(get_db)):
+async def read_user_by_id(
+    user_id: int, 
+    db: Session = Depends(get_db),
+    current_user: Annotated[User, Depends(auth_functions.get_current_user)] = None,
+):
+    # Only Admin, Faculty, or the User themselves can view a profile
+    if current_user.role not in ["Admin", "Faculty"] and current_user.id != user_id:
+        raise HTTPException(status_code=403, detail="Insufficient permissions to view this user")
+        
     return await user_functions.get_user_by_id(db, user_id)
 
 

@@ -34,15 +34,18 @@ async def create_course_upload(
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
-    """Create a new course upload with file"""
-    # Check if user has permission to upload
-    #if current_user.role not in [UserRole.FACULTY, UserRole.ADMIN]:
-        #raise HTTPException(status_code=403, detail="Only faculty and admin can upload course materials")
-    
+    """Create a new course upload with file (Admin or Instructor only)"""
     # Verify course exists
     course = await course_functions.get_course_by_id(db, course_id)
     
-    # Validate and convert access_role string to enum, defaulted to Student above if not provided
+    # Check if user has permission to upload
+    is_admin = current_user.role == UserRole.ADMIN
+    is_instructor = current_user.role == UserRole.FACULTY and course.instructor_id == current_user.id
+    
+    if not (is_admin or is_instructor):
+        raise HTTPException(status_code=403, detail="Only the course instructor or an admin can upload materials")
+    
+    # Validate and convert access_role string to enum
     try:
         role_enum = UserRole(access_role)
     except ValueError:
@@ -199,10 +202,20 @@ async def download_course_upload(
     """Download a course upload file with role-based access control"""
     upload = await upload_functions.get_course_upload_with_details(db, upload_id)
     
-    # Check access rights (same logic as get_course_upload_by_id)
+    # Check access rights (verify enrollment or same-subject authorized viewing)
     if current_user.role != UserRole.ADMIN:
-        if upload.access_role not in [UserRole.STUDENT]:
-            if current_user.role not in [UserRole.FACULTY, UserRole.ADMIN]:
+        # Load course to check enrollment/timeline access
+        course = await course_functions.get_course_by_id(db, upload.course_id)
+        
+        # Instructor of the course can always download
+        if current_user.role == UserRole.FACULTY and course.instructor_id == current_user.id:
+            pass # Authorized
+        elif current_user.role == UserRole.STUDENT:
+            if not course_functions.can_view_course_timeline(db, current_user.id, course):
+                raise HTTPException(status_code=403, detail="You must be enrolled in this course or studying the same subject to download materials")
+        else:
+            # Other faculty/guests
+            if upload.access_role not in [UserRole.STUDENT]:
                 raise HTTPException(status_code=403, detail="You don't have permission to access this upload")
     
     # Check if file exists

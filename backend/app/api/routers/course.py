@@ -91,6 +91,7 @@ async def create_course(
 async def get_all_courses(
     pagination: PaginationParams = Depends(),
     db: Session = Depends(get_db),
+    current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
     """Get all courses (active and inactive) with instructor details and counts"""
     skip = (pagination.page - 1) * pagination.size
@@ -101,6 +102,7 @@ async def get_all_courses(
 async def get_current_semester_courses(
     pagination: PaginationParams = Depends(),
     db: Session = Depends(get_db),
+    current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
     """Get only active courses in the current semester (for students)"""
     skip = (pagination.page - 1) * pagination.size
@@ -158,6 +160,7 @@ async def get_courses_by_instructor(
     instructor_id: int,
     pagination: PaginationParams = Depends(),
     db: Session = Depends(get_db),
+    current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
     """Get all courses taught by a specific instructor"""
     skip = (pagination.page - 1) * pagination.size
@@ -168,6 +171,7 @@ async def get_courses_by_instructor(
 async def get_course_by_id(
     course_id: int,
     db: Session = Depends(get_db),
+    current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
     """Get a specific course by ID with instructor details"""
     return await course_functions.get_course_with_instructor(db, course_id)
