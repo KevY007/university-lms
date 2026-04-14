@@ -4,6 +4,7 @@ import { mdiBookOpen, mdiFileDocument, mdiHelpCircle, mdiAccountGroup, mdiChartB
 import SectionMain from "../../_components/Section/Main";
 import SectionTitleLineWithButton from "../../_components/Section/TitleLineWithButton";
 import CardBox from "../../_components/CardBox";
+import CardBoxModal from "../../_components/CardBox/Modal";
 import Button from "../../_components/Button";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -59,6 +60,8 @@ export default function CourseViewPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [weeks, setWeeks] = useState<WeekData[]>([]);
+  const [courseHistory, setCourseHistory] = useState<Course[]>([]);
+  const [isHistoryModalActive, setIsHistoryModalActive] = useState(false);
   const [statistics, setStatistics] = useState({
     totalAssignments: 0,
     totalQuizzes: 0,
@@ -475,17 +478,65 @@ export default function CourseViewPage() {
       </SectionTitleLineWithButton>
 
       {/* Course Info */}
-      {course.instructor && (
-        <CardBox className="mb-4">
-          <div className="flex items-center space-x-2">
-            <span className="font-semibold">Instructor:</span>
-            <span>
-              {course.instructor.first_name} {course.instructor.last_name}
-              {course.instructor.email && ` (${course.instructor.email})`}
-            </span>
+      <CardBox className="mb-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-2">
+            {course.instructor && (
+              <div className="flex items-center space-x-2">
+                <span className="font-semibold text-gray-700 dark:text-slate-300">Instructor:</span>
+                <span>
+                  {course.instructor.first_name} {course.instructor.last_name}
+                  {course.instructor.email && ` (${course.instructor.email})`}
+                </span>
+              </div>
+            )}
+            {(course.semester || course.year) && (
+              <div className="flex items-center space-x-2">
+                <span className="font-semibold text-gray-700 dark:text-slate-300">Semester:</span>
+                <span>{course.semester} {course.year}</span>
+              </div>
+            )}
+            {(course.schedule_days || course.schedule_time || course.room_number) && (
+              <div className="flex items-center space-x-2">
+                <span className="font-semibold text-gray-700 dark:text-slate-300">Schedule:</span>
+                <span>
+                  {[
+                    course.schedule_days ? (() => { try { const d = JSON.parse(course.schedule_days); return Array.isArray(d) ? d.join(", ") : course.schedule_days } catch { return course.schedule_days } })() : null,
+                    course.schedule_time,
+                    course.room_number ? `Room ${course.room_number}` : null
+                  ].filter(Boolean).join(" · ")}
+                </span>
+              </div>
+            )}
+            {course.prerequisite_names && (
+              <div className="flex items-center space-x-2">
+                <span className="font-semibold text-gray-700 dark:text-slate-300">Prerequisites:</span>
+                <span className="px-2 font-mono py-0.5 rounded-md text-xs bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200">{course.prerequisite_names}</span>
+              </div>
+            )}
           </div>
-        </CardBox>
-      )}
+          
+          <div className="flex-shrink-0">
+            <Button
+              icon={mdiClockOutline}
+              label="View Other Classes"
+              color="info"
+              outline
+              onClick={async () => {
+                try {
+                  const { fetchCoursesByName } = await import("@/lib/api");
+                  const history = await fetchCoursesByName(course.name);
+                  // Filter out the current course itself
+                  setCourseHistory(history.filter(c => c.id !== course.id));
+                  setIsHistoryModalActive(true);
+                } catch (err) {
+                  alert(err instanceof ApiError ? err.message : "Failed to fetch course history");
+                }
+              }}
+            />
+          </div>
+        </div>
+      </CardBox>
 
       {error && (
         <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-md dark:bg-red-900/20 dark:text-red-400">
@@ -980,6 +1031,45 @@ export default function CourseViewPage() {
             onClose={() => setIsAIAssistantModalActive(false)}
             onSuccess={loadAssignmentsAndQuizzes}
           />
+
+          <CardBoxModal
+            title={`Other Sections/Semesters for "${course.name}"`}
+            buttonColor="info"
+            buttonLabel="Close"
+            isActive={isHistoryModalActive}
+            onConfirm={() => setIsHistoryModalActive(false)}
+            onCancel={() => setIsHistoryModalActive(false)}
+          >
+            <div className="space-y-4 max-h-96 overflow-y-auto pr-2">
+              {courseHistory.length === 0 ? (
+                <p className="text-gray-500 italic">No other classes found for this course.</p>
+              ) : (
+                courseHistory.map(c => (
+                  <div key={c.id} className="p-3 border rounded dark:border-slate-700 bg-gray-50 dark:bg-slate-800">
+                    <div className="flex justify-between items-start mb-2">
+                      <div className="font-semibold text-lg">{c.semester} {c.year}</div>
+                      <Link href={`/courses/${c.id}`}>
+                        <Button color="info" small label="View" />
+                      </Link>
+                    </div>
+                    {c.instructor && (
+                      <div className="text-sm text-gray-600 dark:text-slate-400">
+                        Instructor: {c.instructor.first_name} {c.instructor.last_name}
+                      </div>
+                    )}
+                    <div className="text-sm text-gray-500 dark:text-slate-500 mt-1">
+                      {c.schedule_days && c.schedule_time ? `${c.schedule_days} ${c.schedule_time}` : ""}
+                    </div>
+                    {!c.is_active && (
+                      <span className="inline-block mt-2 px-2 py-0.5 rounded text-xs bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-300">
+                        Inactive / Past
+                      </span>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+          </CardBoxModal>
 
         </>
       )}

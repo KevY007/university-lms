@@ -142,7 +142,7 @@ export default function AssignmentDetailPage() {
         setStudentSubmission(updatedSubmission);
         
         // Stop polling when complete
-        if (updatedSubmission.forensic_analysis_completed || updatedSubmission.forensic_progress >= 100) {
+        if (updatedSubmission && (updatedSubmission.forensic_analysis_completed || updatedSubmission.forensic_progress >= 100)) {
           clearInterval(pollInterval);
         }
       } catch (err) {

@@ -20,13 +20,39 @@ from app.schemas.course import (
     RegisteredCourseCreate,
     RegisteredCourseWithDetails,
     RegisteredCoursesResponse,
+    SemesterConfigResponse,
+    SemesterAdvanceResponse,
 )
 from app.utils.constant.globals import UserRole
 
 router = APIRouter()
 
 
-# Course endpoints
+# ── Semester Config ────────────────────────────────────────────────
+
+@router.get("/semester/current/", response_model=SemesterConfigResponse)
+async def get_current_semester(
+    db: Session = Depends(get_db),
+):
+    """Get current active semester info"""
+    config = course_functions.get_or_create_semester_config(db)
+    return config
+
+
+@router.post("/semester/advance/", response_model=SemesterAdvanceResponse)
+async def advance_semester(
+    db: Session = Depends(get_db),
+    current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
+):
+    """Advance to next semester, deactivating all current courses (Admin only)"""
+    if current_user.role not in [UserRole.ADMIN]:
+        raise HTTPException(status_code=403, detail="Insufficient permissions")
+    
+    return course_functions.advance_semester(db)
+
+
+# ── Course CRUD ─────────────────────────────────────────────────────
+
 @router.post("/", response_model=Course)
 async def create_course(
     course: CourseCreate,
@@ -34,7 +60,6 @@ async def create_course(
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
     """Create a new course (Admin only)"""
-    # Check if user has permission to create courses
     if current_user.role not in [UserRole.ADMIN]:
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     
@@ -49,6 +74,28 @@ async def get_all_courses(
     """Get all courses (active and inactive) with instructor details and counts"""
     skip = (pagination.page - 1) * pagination.size
     return course_functions.get_all_courses_with_instructor(db, skip, pagination.size)
+
+
+@router.get("/current-semester/", response_model=CoursesResponse)
+async def get_current_semester_courses(
+    pagination: PaginationParams = Depends(),
+    db: Session = Depends(get_db),
+):
+    """Get only active courses in the current semester (for students)"""
+    skip = (pagination.page - 1) * pagination.size
+    return course_functions.get_current_semester_courses_with_instructor(db, skip, pagination.size)
+
+
+@router.get("/by-name/{course_name}/", response_model=list[CourseWithInstructor])
+async def get_courses_by_name(
+    course_name: str,
+    db: Session = Depends(get_db),
+    current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
+):
+    """Get all courses matching a name (for history view)"""
+    courses = course_functions.get_courses_by_name(db, course_name)
+    course_functions._attach_enrolled_counts(db, courses)
+    return courses
 
 
 @router.get("/my-courses/", response_model=list[RegisteredCourseWithDetails])
@@ -68,8 +115,7 @@ async def get_all_registered_courses(
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
-    """Get all course registrations (active and inactive) with user and course details and counts (Admin only)"""
-    # Check if user has permission
+    """Get all course registrations (Admin only)"""
     if current_user.role not in [UserRole.ADMIN]:
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     
@@ -125,7 +171,8 @@ async def delete_course(
     return await course_functions.delete_course(db, course_id)
 
 
-# Course registration endpoints
+# ── Registration / Enrollment ──────────────────────────────────────
+
 @router.post("/register/", response_model=RegisteredCourse)
 async def register_for_course(
     registration: RegisteredCourseCreate,
@@ -139,6 +186,20 @@ async def register_for_course(
     return course_functions.create_registered_course(db, registration)
 
 
+@router.post("/{course_id}/self-register/")
+async def self_register_for_course(
+    course_id: int,
+    db: Session = Depends(get_db),
+    current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
+):
+    """Student self-enrollment — checks seats + prerequisites"""
+    if current_user.role not in [UserRole.STUDENT]:
+        raise HTTPException(status_code=403, detail="Only students can self-register")
+    
+    registration = course_functions.self_register_for_course(db, current_user.id, course_id)
+    return {"msg": "Successfully enrolled in course", "registration_id": registration.id}
+
+
 @router.get("/user/{user_id}/courses/", response_model=list[RegisteredCourseWithDetails])
 async def get_user_registered_courses(
     user_id: int,
@@ -146,8 +207,7 @@ async def get_user_registered_courses(
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
-    """Get a specific user's registered courses (Admin/Faculty only or own courses)"""
-
+    """Get a specific user's registered courses"""
     if (current_user.role != UserRole.ADMIN and current_user.role != UserRole.FACULTY) and current_user.id != user_id:
         raise HTTPException(status_code=403, detail="Can only view your own courses")
     
@@ -162,12 +222,10 @@ async def get_course_students(
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
-    """Get all students registered for a specific course (Admin all courses / Faculty own course only)"""
-    # Check if user has permission to view course students
+    """Get all students registered for a specific course"""
     if current_user.role not in [UserRole.ADMIN, UserRole.FACULTY]:
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     
-    # Faculty can only view students for their own courses
     if current_user.role == UserRole.FACULTY:
         course = await course_functions.get_course_by_id(db, course_id)
         if course.instructor_id != current_user.id:
@@ -183,11 +241,9 @@ async def get_course_student_count(
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
-    """Get the count of students registered for a specific course (accessible to all enrolled users)"""
-    # Verify course exists
+    """Get the count of students registered for a specific course"""
     course = await course_functions.get_course_by_id(db, course_id)
     
-    # Check if user is enrolled, is faculty, or is admin
     from app.models.registered_course import RegisteredCourse as RegisteredCourseModel
     is_enrolled = (
         db.query(RegisteredCourseModel)
@@ -207,16 +263,13 @@ async def get_course_student_count(
             detail="You must be enrolled in this course to view student count"
         )
     
-    # Count students (all registrations are active)
     count = (
         db.query(RegisteredCourseModel)
-        .filter(
-            RegisteredCourseModel.course_id == course_id,
-        )
+        .filter(RegisteredCourseModel.course_id == course_id)
         .count()
     )
     
-    return {"count": count}
+    return {"count": count, "max_seats": course.max_seats}
 
 
 @router.delete("/register/{registration_id}/")
@@ -228,7 +281,6 @@ async def delete_course_registration(
     """Delete a course registration (Admin only)"""
     registration = await course_functions.get_registered_course_by_id(db, registration_id)
     
-    # Only admins can delete registrations for others
     if current_user.role != UserRole.ADMIN:
         raise HTTPException(status_code=403, detail="Only admins can delete course registrations")
     

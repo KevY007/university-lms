@@ -278,6 +278,14 @@ export interface Course {
   name: string;
   instructor_id: number;
   is_active: boolean;
+  semester: string | null;
+  year: number | null;
+  room_number: string | null;
+  schedule_days: string | null;
+  schedule_time: string | null;
+  max_seats: number;
+  prerequisite_names: string | null;
+  enrolled_count: number;
   created_at: string;
   updated_at: string;
   instructor?: {
@@ -443,6 +451,13 @@ export async function fetchActiveCourses(page: number = 1, size: number = 10): P
 export interface CreateCourseRequest {
   name: string;
   instructor_id: number;
+  semester?: string;
+  year?: number;
+  room_number?: string;
+  schedule_days?: string;
+  schedule_time?: string;
+  max_seats?: number;
+  prerequisite_names?: string;
 }
 
 export async function createCourse(courseData: CreateCourseRequest): Promise<Course> {
@@ -532,6 +547,13 @@ export interface UpdateCourseRequest {
   name?: string;
   instructor_id?: number;
   is_active?: boolean;
+  semester?: string;
+  year?: number;
+  room_number?: string;
+  schedule_days?: string;
+  schedule_time?: string;
+  max_seats?: number;
+  prerequisite_names?: string;
 }
 
 export async function updateCourse(courseId: number, courseData: UpdateCourseRequest): Promise<Course> {
@@ -905,7 +927,102 @@ export async function unenrollUserFromCourse(courseId: number, userId: number): 
   }
 }
 
-// Delete user
+// ── Self-Registration (Student) ──────────────────────────────────
+export async function selfRegisterForCourse(courseId: number): Promise<{ msg: string; registration_id: number }> {
+  const url = `${API_BASE_URL}/courses/${courseId}/self-register/`;
+  const token = getAuthToken();
+  if (!token) throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'accept': 'application/json', 'Authorization': `Bearer ${token}` },
+  });
+  if (!response.ok) {
+    const { message, body } = await getErrorDetails(response, url);
+    throw new ApiError(message || 'Failed to self-register', response.status, response.statusText, body, url);
+  }
+  return response.json();
+}
+
+// ── Semester Config ──────────────────────────────────────────────
+export interface SemesterConfig {
+  current_semester: string;
+  current_year: number;
+}
+
+export async function fetchCurrentSemester(): Promise<SemesterConfig> {
+  const url = `${API_BASE_URL}/courses/semester/current/`;
+  const token = getAuthToken();
+  if (!token) throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: { 'accept': 'application/json', 'Authorization': `Bearer ${token}` },
+  });
+  if (!response.ok) {
+    const { message, body } = await getErrorDetails(response, url);
+    throw new ApiError(message || 'Failed to fetch semester config', response.status, response.statusText, body, url);
+  }
+  return response.json();
+}
+
+export interface SemesterAdvanceResponse {
+  previous_semester: string;
+  previous_year: number;
+  new_semester: string;
+  new_year: number;
+  courses_deactivated: number;
+}
+
+export async function advanceSemester(): Promise<SemesterAdvanceResponse> {
+  const url = `${API_BASE_URL}/courses/semester/advance/`;
+  const token = getAuthToken();
+  if (!token) throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'accept': 'application/json', 'Authorization': `Bearer ${token}` },
+  });
+  if (!response.ok) {
+    const { message, body } = await getErrorDetails(response, url);
+    throw new ApiError(message || 'Failed to advance semester', response.status, response.statusText, body, url);
+  }
+  return response.json();
+}
+
+// ── Current Semester Courses (for students) ─────────────────────
+export async function fetchCurrentSemesterCourses(page: number = 1, size: number = 100): Promise<CoursesResponse> {
+  const url = `${API_BASE_URL}/courses/current-semester/?page=${page}&size=${size}`;
+  const token = getAuthToken();
+  if (!token) throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: { 'accept': 'application/json', 'Authorization': `Bearer ${token}` },
+  });
+  if (!response.ok) {
+    const { message, body } = await getErrorDetails(response, url);
+    throw new ApiError(message || 'Failed to fetch current semester courses', response.status, response.statusText, body, url);
+  }
+  return response.json();
+}
+
+// ── Courses By Name (history) ───────────────────────────────────
+export async function fetchCoursesByName(courseName: string): Promise<Course[]> {
+  const url = `${API_BASE_URL}/courses/by-name/${encodeURIComponent(courseName)}/`;
+  const token = getAuthToken();
+  if (!token) throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
+
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: { 'accept': 'application/json', 'Authorization': `Bearer ${token}` },
+  });
+  if (!response.ok) {
+    const { message, body } = await getErrorDetails(response, url);
+    throw new ApiError(message || 'Failed to fetch courses by name', response.status, response.statusText, body, url);
+  }
+  return response.json();
+}// Delete user
 export async function deleteUser(userId: number): Promise<void> {
   const url = `${API_BASE_URL}/users/${userId}/`;
   try {

@@ -5,6 +5,7 @@ from .course_upload import CourseUpload
 from .assignment import Assignment, AssignmentSubmission
 from .quiz import Quiz, QuizQuestion, QuizOption, QuizSubmission, QuizSubmissionAnswer
 from .handwriting_forensics import HandwritingBaselineSample, PlagiarismCheck, WriterVerificationResult, ForensicsSettings
+from .semester_config import SemesterConfig
 
 __all__ = [
     "User", 
@@ -22,4 +23,5 @@ __all__ = [
     "PlagiarismCheck",
     "WriterVerificationResult",
     "ForensicsSettings",
+    "SemesterConfig",
 ]

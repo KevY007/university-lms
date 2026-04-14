@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Optional
+from typing import Optional, List
 
 from pydantic import BaseModel
 
@@ -7,6 +7,13 @@ from pydantic import BaseModel
 class CourseBase(BaseModel):
     name: str
     instructor_id: int
+    semester: str | None = None
+    year: int | None = None
+    room_number: str | None = None
+    schedule_days: str | None = None
+    schedule_time: str | None = None
+    max_seats: int = 30
+    prerequisite_names: str | None = None
 
 
 class CourseCreate(CourseBase):
@@ -17,6 +24,13 @@ class CourseUpdate(BaseModel):
     name: str | None = None
     instructor_id: int | None = None
     is_active: bool | None = None
+    semester: str | None = None
+    year: int | None = None
+    room_number: str | None = None
+    schedule_days: str | None = None
+    schedule_time: str | None = None
+    max_seats: int | None = None
+    prerequisite_names: str | None = None
 
 
 class Course(CourseBase):
@@ -31,6 +45,7 @@ class Course(CourseBase):
 
 class CourseWithInstructor(Course):
     instructor: Optional["User"] = None
+    enrolled_count: int = 0
 
     class Config:
         from_attributes = True
@@ -82,3 +97,20 @@ class RegisteredCoursesResponse(BaseModel):
     total: int
     active_count: int
     inactive_count: int
+
+
+# Semester config schemas
+class SemesterConfigResponse(BaseModel):
+    current_semester: str
+    current_year: int
+
+    class Config:
+        from_attributes = True
+
+
+class SemesterAdvanceResponse(BaseModel):
+    previous_semester: str
+    previous_year: int
+    new_semester: str
+    new_year: int
+    courses_deactivated: int
