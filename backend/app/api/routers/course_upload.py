@@ -118,21 +118,16 @@ async def get_course_materials(
     # Verify course exists
     course = await course_functions.get_course_by_id(db, course_id)
     
-    # Check if user is enrolled, is faculty, or is admin
-    from app.models.registered_course import RegisteredCourse as RegisteredCourseModel
-    is_enrolled = (
-        db.query(RegisteredCourseModel)
-        .filter(
-            RegisteredCourseModel.course_id == course_id,
-            RegisteredCourseModel.user_id == current_user.id,
-        )
-        .first()
-    ) is not None
-    
-    is_faculty = current_user.role == UserRole.FACULTY and course.instructor_id == current_user.id
-    is_admin = current_user.role == UserRole.ADMIN
-    
-    if not (is_enrolled or is_faculty or is_admin):
+    # Wait, can view timeline?
+    can_view = False
+    if current_user.role == UserRole.ADMIN:
+        can_view = True
+    elif current_user.role == UserRole.FACULTY and course.instructor_id == current_user.id:
+        can_view = True
+    elif current_user.role == UserRole.STUDENT and course_functions.can_view_course_timeline(db, current_user.id, course):
+        can_view = True
+        
+    if not can_view:
         raise HTTPException(
             status_code=403,
             detail="You must be enrolled in this course to view materials"

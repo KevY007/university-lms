@@ -242,6 +242,12 @@ async def create_quiz_submission(
     # Verify quiz exists
     quiz = await get_quiz_by_id(db, submission.quiz_id)
 
+    # Verify student is enrolled
+    from app.api.functions.course import is_enrolled
+    if not is_enrolled(db, student_id, quiz.course_id):
+        raise HTTPException(status_code=403, detail="You must be enrolled in this course to submit quizzes")
+
+
     # Check if quiz is locked
     # Make deadline timezone-aware if it's naive (for SQLite compatibility)
     deadline = quiz.deadline

@@ -1,6 +1,7 @@
 "use client";
 
-import { mdiBookOpen, mdiFileDocument, mdiHelpCircle, mdiAccountGroup, mdiChartBar, mdiPlus, mdiPencil, mdiDelete, mdiUpload, mdiCheckCircle, mdiClockOutline, mdiRobotHappy } from "@mdi/js";
+import { mdiBookOpen, mdiFileDocument, mdiHelpCircle, mdiAccountGroup, mdiChartBar, mdiPlus, mdiPencil, mdiDelete, mdiUpload, mdiCheckCircle, mdiClockOutline, mdiRobotHappy, mdiLockAlert } from "@mdi/js";
+import Icon from "../../_components/Icon";
 import SectionMain from "../../_components/Section/Main";
 import SectionTitleLineWithButton from "../../_components/Section/TitleLineWithButton";
 import CardBox from "../../_components/CardBox";
@@ -58,6 +59,8 @@ export default function CourseViewPage() {
   const [courseMaterials, setCourseMaterials] = useState<CourseUpload[]>([]);
   const [enrolledStudents, setEnrolledStudents] = useState<RegisteredCourse[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isEnrolled, setIsEnrolled] = useState(false);
+  const [isStudyingSameCourse, setIsStudyingSameCourse] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [weeks, setWeeks] = useState<WeekData[]>([]);
   const [courseHistory, setCourseHistory] = useState<Course[]>([]);
@@ -104,51 +107,62 @@ export default function CourseViewPage() {
         const courseData = await fetchCourseById(courseId);
         setCourse(courseData);
 
-        // Check permissions
+        let assignmentsData: Assignment[] = [];
+        let quizzesData: Quiz[] = [];
+
+        // Load assignments, quizzes, and course materials
+        try {
+          const [a, q, materialsData] = await Promise.all([
+            fetchAllAssignmentsByCourse(courseId),
+            fetchAllQuizzesByCourse(courseId),
+            fetchCourseMaterials(courseId, 1, 100).catch(() => []), // Don't fail if materials fail
+          ]);
+          assignmentsData = a;
+          quizzesData = q;
+          setAssignments(assignmentsData);
+          setQuizzes(quizzesData);
+          setCourseMaterials(materialsData);
+        } catch (err) {
+          console.warn("Restricted access to assignments/quizzes:", err);
+        }
+
+        // Check enrollment for students
         if (userData.role === "Student") {
-          // Check if student is enrolled
           const { fetchMyCourses } = await import("@/lib/api");
-          const myCourses = await fetchMyCourses(1, 100);
-          const isEnrolled = myCourses.some(
-            (rc) => rc.course_id === courseId
+          const myCoursesData = await fetchMyCourses(1, 100);
+          const enrolled = myCoursesData.some((rc) => rc.course_id === courseId);
+          setIsEnrolled(enrolled);
+          
+          // Check if student is studying the same course in another section/semester
+          const studyingSame = myCoursesData.some((rc) => 
+            rc.course?.name.toLowerCase() === courseData.name.toLowerCase()
           );
-          if (!isEnrolled) {
-            setError("You are not enrolled in this course");
-            setLoading(false);
-            return;
-          }
-        } else if (userData.role === "Faculty") {
-          // Check if faculty is the instructor
+          setIsStudyingSameCourse(studyingSame);
+        } else {
+          setIsEnrolled(true);
+          setIsStudyingSameCourse(true);
+        }
+
+        if (userData.role === "Faculty") {
           if (courseData.instructor_id !== userData.id) {
             setError("You are not the instructor of this course");
             setLoading(false);
             return;
           }
         } else if (userData.role === "Admin") {
-          // Admin can view all courses - no restriction needed
-        } else {
-          // Unknown role
+          // Admin can view all courses
+        } else if (userData.role !== "Student") {
           setError("You don't have permission to view this course");
           setLoading(false);
           return;
         }
-
-        // Load assignments, quizzes, and course materials
-        const [assignmentsData, quizzesData, materialsData] = await Promise.all([
-          fetchAllAssignmentsByCourse(courseId),
-          fetchAllQuizzesByCourse(courseId),
-          fetchCourseMaterials(courseId, 1, 100).catch(() => []), // Don't fail if materials fail
-        ]);
-        setAssignments(assignmentsData);
-        setQuizzes(quizzesData);
-        setCourseMaterials(materialsData);
 
         // Load enrolled students (for faculty/admin)
         let activeStudents: RegisteredCourse[] = [];
         if (userData.role === "Faculty" || userData.role === "Admin") {
           try {
             const students = await fetchCourseStudents(courseId, 1, 100);
-            activeStudents = students; // All registrations are active (no inactive registrations)
+            activeStudents = students;
             setEnrolledStudents(activeStudents);
           } catch (err) {
             console.error("Failed to load students:", err);
@@ -406,6 +420,8 @@ export default function CourseViewPage() {
     setWeeks(weeksData);
     console.log('Weeks calculated:', weeksData.length);
   }, [assignments, quizzes, courseMaterials, forceUpdateCounter]);
+  // Define authorization for internal academic details
+  const isAuthorized = user?.role === "Admin" || (user?.role === "Faculty" && course?.instructor_id === user?.id) || isEnrolled || isStudyingSameCourse;
 
   if (loading) {
     return (
@@ -466,7 +482,7 @@ export default function CourseViewPage() {
 
   return (
     <SectionMain>
-      <SectionTitleLineWithButton icon={mdiBookOpen} title={course.name} main>
+      <SectionTitleLineWithButton icon={mdiBookOpen} title={isAuthorized ? course.name : "Restricted Access"} main>
         <Button
           icon={mdiBookOpen}
           label="Back to Courses"
@@ -478,65 +494,73 @@ export default function CourseViewPage() {
       </SectionTitleLineWithButton>
 
       {/* Course Info */}
-      <CardBox className="mb-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-2">
-            {course.instructor && (
-              <div className="flex items-center space-x-2">
-                <span className="font-semibold text-gray-700 dark:text-slate-300">Instructor:</span>
-                <span>
-                  {course.instructor.first_name} {course.instructor.last_name}
-                  {course.instructor.email && ` (${course.instructor.email})`}
-                </span>
-              </div>
-            )}
-            {(course.semester || course.year) && (
-              <div className="flex items-center space-x-2">
-                <span className="font-semibold text-gray-700 dark:text-slate-300">Semester:</span>
-                <span>{course.semester} {course.year}</span>
-              </div>
-            )}
-            {(course.schedule_days || course.schedule_time || course.room_number) && (
-              <div className="flex items-center space-x-2">
-                <span className="font-semibold text-gray-700 dark:text-slate-300">Schedule:</span>
-                <span>
-                  {[
-                    course.schedule_days ? (() => { try { const d = JSON.parse(course.schedule_days); return Array.isArray(d) ? d.join(", ") : course.schedule_days } catch { return course.schedule_days } })() : null,
-                    course.schedule_time,
-                    course.room_number ? `Room ${course.room_number}` : null
-                  ].filter(Boolean).join(" · ")}
-                </span>
-              </div>
-            )}
-            {course.prerequisite_names && (
-              <div className="flex items-center space-x-2">
-                <span className="font-semibold text-gray-700 dark:text-slate-300">Prerequisites:</span>
-                <span className="px-2 font-mono py-0.5 rounded-md text-xs bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200">{course.prerequisite_names}</span>
-              </div>
-            )}
+      {isAuthorized && (
+        <CardBox className="mb-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="space-y-2">
+              {course.instructor && (
+                <div className="flex items-center space-x-2">
+                  <span className="font-semibold text-gray-700 dark:text-slate-300">Instructor:</span>
+                  <span>
+                    {course.instructor.first_name} {course.instructor.last_name}
+                    {course.instructor.email && ` (${course.instructor.email})`}
+                  </span>
+                </div>
+              )}
+              {(course.semester || course.year) && (
+                <div className="flex items-center space-x-2">
+                  <span className="font-semibold text-gray-700 dark:text-slate-300">Semester:</span>
+                  <span>{course.semester} {course.year}</span>
+                </div>
+              )}
+              {(course.schedule_days || course.schedule_time || course.room_number) && (
+                <div className="space-y-1">
+                  <div className="font-semibold text-gray-700 dark:text-slate-300">Schedule:</div>
+                  <div className="flex flex-col text-sm ml-2">
+                    <span>
+                      {[
+                        course.schedule_days ? (() => { try { const d = JSON.parse(course.schedule_days); return Array.isArray(d) ? d.join(", ") : course.schedule_days } catch { return course.schedule_days } })() : null,
+                        course.schedule_time
+                      ].filter(Boolean).join(" · ")}
+                    </span>
+                    {course.room_number && (
+                      <span className="text-gray-500 dark:text-slate-400">{course.room_number}</span>
+                    )}
+                  </div>
+                </div>
+              )}
+              {course.prerequisite_names && (
+                <div className="flex items-center space-x-2">
+                  <span className="font-semibold text-gray-700 dark:text-slate-300">Prerequisites:</span>
+                  <span className="px-2 font-mono py-0.5 rounded-md text-xs bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200">{course.prerequisite_names}</span>
+                </div>
+              )}
+            </div>
+            
+            <div className="flex-shrink-0">
+              {user?.role !== 'Faculty' && (
+                <Button
+                  icon={mdiClockOutline}
+                  label="View Other Classes"
+                  color="info"
+                  outline
+                  onClick={async () => {
+                    try {
+                      const { fetchCoursesByName } = await import("@/lib/api");
+                      const history = await fetchCoursesByName(course.name, true);
+                      // Filter out the current course itself
+                      setCourseHistory(history.filter(c => c.id !== course.id));
+                      setIsHistoryModalActive(true);
+                    } catch (err) {
+                      alert(err instanceof ApiError ? err.message : "Failed to fetch course history");
+                    }
+                  }}
+                />
+              )}
+            </div>
           </div>
-          
-          <div className="flex-shrink-0">
-            <Button
-              icon={mdiClockOutline}
-              label="View Other Classes"
-              color="info"
-              outline
-              onClick={async () => {
-                try {
-                  const { fetchCoursesByName } = await import("@/lib/api");
-                  const history = await fetchCoursesByName(course.name);
-                  // Filter out the current course itself
-                  setCourseHistory(history.filter(c => c.id !== course.id));
-                  setIsHistoryModalActive(true);
-                } catch (err) {
-                  alert(err instanceof ApiError ? err.message : "Failed to fetch course history");
-                }
-              }}
-            />
-          </div>
-        </div>
-      </CardBox>
+        </CardBox>
+      )}
 
       {error && (
         <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-md dark:bg-red-900/20 dark:text-red-400">
@@ -544,9 +568,10 @@ export default function CourseViewPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 mb-6">
-        {/* Statistics Card */}
-        <CardBox className="lg:col-span-4">
+      {isAuthorized && (
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 mb-6">
+          {/* Statistics Card */}
+          <CardBox className="lg:col-span-4">
           <div className="flex items-center mb-4">
             <h2 className="text-xl font-semibold flex items-center">
               <span className="mr-2">📊</span>
@@ -595,53 +620,54 @@ export default function CourseViewPage() {
           </div>
         </CardBox>
 
-        {/* Enrolled Students Card */}
-        {(user.role === "Faculty" || user.role === "Admin") && (
-          <CardBox>
-            <div className="flex items-center mb-4">
-              <h2 className="text-lg font-semibold flex items-center">
-                <span className="mr-2">👥</span>
-                Enrolled Students
-              </h2>
-            </div>
-            <div className="space-y-2 max-h-64 overflow-y-auto">
-              {enrolledStudents.length === 0 ? (
-                <p className="text-sm text-gray-500 dark:text-slate-400">No students enrolled</p>
-              ) : (
-                enrolledStudents.map((registration) => (
-                  <div
-                    key={registration.id}
-                    className="p-2 border rounded dark:border-slate-700 text-sm"
-                  >
-                    <div className="font-medium">
-                      {registration.user?.first_name} {registration.user?.last_name}
-                    </div>
-                    <div className="text-xs text-gray-500 dark:text-slate-400">
-                      {registration.user?.email}
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </CardBox>
-        )}
       </div>
+      )}
+
+      {/* Enrolled Students Row (Full Width) */}
+      {(user.role === "Faculty" || user.role === "Admin") && (
+        <CardBox className="mb-4">
+          <div className="flex items-center mb-4">
+            <h2 className="text-lg font-semibold flex items-center">
+              <span className="mr-2">👥</span>
+              Enrolled Students ({enrolledStudents.length})
+            </h2>
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 max-h-60 overflow-y-auto p-1">
+            {enrolledStudents.length === 0 ? (
+              <p className="text-sm text-gray-500 dark:text-slate-400 col-span-full py-4 text-center">No students enrolled</p>
+            ) : (
+              enrolledStudents.map((registration) => (
+                <div
+                  key={registration.id}
+                  className="p-3 border rounded-lg dark:border-slate-700 text-sm bg-gray-50 dark:bg-slate-800/50 hover:border-blue-400 transition-colors shadow-sm"
+                >
+                  <div className="font-bold truncate" title={`${registration.user?.first_name} ${registration.user?.last_name}`}>
+                    {registration.user?.first_name} {registration.user?.last_name}
+                  </div>
+                  <div className="text-[10px] text-gray-500 dark:text-slate-400 truncate" title={registration.user?.email}>
+                    {registration.user?.email}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </CardBox>
+      )}
 
       {/* Weekly Layout */}
-      <CardBox>
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xl font-semibold">Course Timeline</h2>
-            {(user.role === "Faculty" || user.role === "Admin") && (
+      {isAuthorized ? (
+        <CardBox>
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-xl font-semibold">Course Timeline</h2>
+            {(user?.role === "Faculty" || user?.role === "Admin") && (
               <div className="flex space-x-2">
-                {user.role === "Faculty" && (
-                  <Button
-                    icon={mdiRobotHappy}
-                    label="AI Assistant"
-                    color="info"
-                    small
-                    onClick={() => setIsAIAssistantModalActive(true)}
-                  />
-                )}
+                <Button
+                  icon={mdiRobotHappy}
+                  label="AI Assistant"
+                  color="info"
+                  small
+                  onClick={() => setIsAIAssistantModalActive(true)}
+                />
                 <Button
                   icon={mdiUpload}
                   label="Upload Material"
@@ -649,7 +675,7 @@ export default function CourseViewPage() {
                   small
                   onClick={() => setIsUploadMaterialModalActive(true)}
                 />
-                {user.role === "Faculty" && (
+                {user?.role === "Faculty" && (
                   <>
                     <Button
                       icon={mdiPlus}
@@ -675,14 +701,14 @@ export default function CourseViewPage() {
                 )}
               </div>
             )}
-        </div>
+          </div>
 
-        <div className="space-y-6">
-          {weeks.length === 0 ? (
-            <p className="text-gray-600 dark:text-slate-400 text-center py-8">
-              No assignments or quizzes scheduled yet.
-            </p>
-          ) : (
+          <div className="space-y-6">
+            {weeks.length === 0 ? (
+              <p className="text-gray-600 dark:text-slate-400 text-center py-8">
+                No assignments or quizzes scheduled yet.
+              </p>
+            ) : (
             weeks.map((week) => (
               <div
                 key={`week-${week.startDate.getTime()}`}
@@ -722,6 +748,11 @@ export default function CourseViewPage() {
                               <span className="px-2 py-1 text-xs bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 rounded flex items-center">
                                 <span className="mr-1">✓</span>
                                 {hasGrade ? `Graded (${formatMarks(submission.grade!)}/${formatMarks(assignment.total_marks)})` : "Submitted"}
+                              </span>
+                            )}
+                            {user.role === "Student" && !isEnrolled && (
+                              <span className="px-2 py-1 text-xs bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300 rounded border border-gray-200 dark:border-gray-600 italic">
+                                Read Only (Not Enrolled)
                               </span>
                             )}
                           </div>
@@ -848,6 +879,11 @@ export default function CourseViewPage() {
                               <span className="px-2 py-1 text-xs bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 rounded flex items-center">
                                 <span className="mr-1">✓</span>
                                 {hasGrade ? `Graded (${formatMarks(submission.total_score!)}/${formatMarks(quiz.total_marks)})` : "Submitted"}
+                              </span>
+                            )}
+                            {user.role === "Student" && !isEnrolled && (
+                              <span className="px-2 py-1 text-xs bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300 rounded border border-gray-200 dark:border-gray-600 italic">
+                                Read Only (Not Enrolled)
                               </span>
                             )}
                           </div>
@@ -992,6 +1028,25 @@ export default function CourseViewPage() {
           )}
         </div>
       </CardBox>
+    ) : (
+      <CardBox className="text-center py-20 bg-gray-50 dark:bg-slate-800/50 border-dashed border-2">
+        <div className="max-w-md mx-auto">
+          <div className="w-16 h-16 bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 rounded-full flex items-center justify-center mx-auto mb-4">
+            <Icon path={mdiLockAlert} size={1.5} />
+          </div>
+          <h2 className="text-2xl font-bold mb-2">Access Restricted</h2>
+          <p className="text-gray-500 dark:text-slate-400 mb-6">
+            You do not have permission to view the internal academic details (assignments/quizzes) for this course. 
+            Contact the administration if you believe this is an error.
+          </p>
+          <Button 
+            label="Return to Dashboard" 
+            color="info" 
+            onClick={() => router.push('/dashboard')} 
+          />
+        </div>
+      </CardBox>
+    )}
 
       {/* Modals */}
       {course && (
@@ -1033,7 +1088,7 @@ export default function CourseViewPage() {
           />
 
           <CardBoxModal
-            title={`Other Sections/Semesters for "${course.name}"`}
+            title={`Other Classes for "${course.name}"`}
             buttonColor="info"
             buttonLabel="Close"
             isActive={isHistoryModalActive}
@@ -1045,23 +1100,37 @@ export default function CourseViewPage() {
                 <p className="text-gray-500 italic">No other classes found for this course.</p>
               ) : (
                 courseHistory.map(c => (
-                  <div key={c.id} className="p-3 border rounded dark:border-slate-700 bg-gray-50 dark:bg-slate-800">
+                  <div key={c.id} className="p-3 border rounded-xl dark:border-slate-700 bg-gray-50 dark:bg-slate-800 hover:border-blue-500 transition-colors shadow-sm">
                     <div className="flex justify-between items-start mb-2">
-                      <div className="font-semibold text-lg">{c.semester} {c.year}</div>
+                      <div className="font-bold text-gray-800 dark:text-gray-100">
+                        {c.id} - {c.instructor ? `${c.instructor.first_name} ${c.instructor.last_name}` : "No Instructor"}
+                      </div>
                       <Link href={`/courses/${c.id}`}>
-                        <Button color="info" small label="View" />
+                        <Button color="info" small label="View" outline />
                       </Link>
                     </div>
-                    {c.instructor && (
-                      <div className="text-sm text-gray-600 dark:text-slate-400">
-                        Instructor: {c.instructor.first_name} {c.instructor.last_name}
-                      </div>
-                    )}
-                    <div className="text-sm text-gray-500 dark:text-slate-500 mt-1">
-                      {c.schedule_days && c.schedule_time ? `${c.schedule_days} ${c.schedule_time}` : ""}
+                    
+                    <div className="flex items-center gap-2 text-xs">
+                      <span className="text-blue-600 dark:text-blue-400 font-medium">
+                        {c.schedule_days ? (() => { 
+                          try { 
+                            const d = JSON.parse(c.schedule_days); 
+                            return Array.isArray(d) ? d.join(", ") : c.schedule_days;
+                          } catch { return c.schedule_days; } 
+                        })() : "No Days"}
+                      </span>
+                      <span className="text-gray-400">·</span>
+                      <span className="text-gray-600 dark:text-slate-400">
+                        {c.schedule_time || "No Time"}
+                      </span>
+                      <span className="text-gray-400 ml-1">·</span>
+                      <span className="bg-gray-200 dark:bg-slate-700 px-1.5 py-0.5 rounded text-[10px] font-bold">
+                        {c.semester} {c.year}
+                      </span>
                     </div>
+
                     {!c.is_active && (
-                      <span className="inline-block mt-2 px-2 py-0.5 rounded text-xs bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-300">
+                      <span className="inline-block mt-2 px-2 py-0.5 rounded text-[10px] bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400 font-bold uppercase tracking-wider">
                         Inactive / Past
                       </span>
                     )}

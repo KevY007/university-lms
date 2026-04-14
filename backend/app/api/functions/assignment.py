@@ -223,6 +223,11 @@ async def create_assignment_submission(
     # Verify assignment exists
     assignment = await get_assignment_by_id(db, submission.assignment_id)
     
+    # Verify student is enrolled
+    from app.api.functions.course import is_enrolled
+    if not is_enrolled(db, student_id, assignment.course_id):
+        raise HTTPException(status_code=403, detail="You must be enrolled in this course to submit assignments")
+    
     # Check if assignment is locked
     if assignment.lock_after_deadline and datetime.now(timezone.utc) > assignment.deadline:
         raise HTTPException(

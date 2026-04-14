@@ -43,7 +43,7 @@ const AsideMenuItem = ({ item, isDropdownList = false, ...props }: Props) => {
       )}
       <span
         className={`line-clamp-1 grow text-ellipsis ${
-          item.menu ? "" : "pr-12"
+          item.menu ? "" : "pr-0"
         } ${activeClassAddon}`}
       >
         {item.label}

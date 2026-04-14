@@ -6,6 +6,9 @@ import {
   mdiBookEducation,
   mdiFingerprint,
   mdiAccountCheck,
+  mdiCalendar,
+  mdiCog,
+  mdiBookPlus
 } from "@mdi/js";
 import {
   mdiAccount,
@@ -29,12 +32,22 @@ export function getMenuAside(role: User['role']): MenuAsideItem[] {
       label: "Profile",
       icon: mdiAccountCircle,
     },
+    {
+      href: "/schedule",
+      label: "Schedule",
+      icon: mdiCalendar,
+    },
   ];
 
   // Role-specific menu items - all roles use the same /courses route
   if (role === "Admin") {
     return [
       ...baseMenu,
+      {
+        href: "/dashboard/admin/semester-config",
+        label: "Semester Config",
+        icon: mdiCog,
+      },
       {
         href: "/users",
         label: "Users",
@@ -73,6 +86,11 @@ export function getMenuAside(role: User['role']): MenuAsideItem[] {
   } else if (role === "Student") {
     return [
       ...baseMenu,
+      {
+        href: "/dashboard/student/registration",
+        label: "Self Registration",
+        icon: mdiBookPlus,
+      },
       {
         href: "/courses",
         label: "Courses",

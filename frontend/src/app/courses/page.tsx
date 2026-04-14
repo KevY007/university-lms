@@ -25,8 +25,8 @@ import {
   fetchCourseStudents,
   selfRegisterForCourse,
   fetchCurrentSemester,
-  advanceSemester,
   fetchCurrentSemesterCourses,
+  fetchUniqueSemesters,
   SemesterConfig,
 } from "@/lib/api";
 import { Field, Formik } from "formik";
@@ -51,7 +51,7 @@ function scheduleLabel(course: Course): string {
     }
   }
   if (course.schedule_time) parts.push(course.schedule_time);
-  if (course.room_number) parts.push(`Room ${course.room_number}`);
+  if (course.room_number) parts.push(course.room_number);
   return parts.join(" · ");
 }
 
@@ -63,16 +63,8 @@ function isFull(course: Course): boolean {
   return (course.enrolled_count ?? 0) >= (course.max_seats ?? 30);
 }
 
-/** Group courses by name for student available view */
-function groupByName(courses: Course[]): Map<string, Course[]> {
-  const map = new Map<string, Course[]>();
-  for (const c of courses) {
-    const key = c.name;
-    if (!map.has(key)) map.set(key, []);
-    map.get(key)!.push(c);
-  }
-  return map;
-}
+
+
 
 // ── Course Card Component ────────────────────────────────────────
 
@@ -129,7 +121,7 @@ export default function CoursesPage() {
   const [isAddModalActive, setIsAddModalActive] = useState(false);
   const [isDeleteModalActive, setIsDeleteModalActive] = useState(false);
   const [isEditModalActive, setIsEditModalActive] = useState(false);
-  const [isAdvanceSemesterModalActive, setIsAdvanceSemesterModalActive] = useState(false);
+  const [uniqueSemesters, setUniqueSemesters] = useState<{semester: string, year: number}[]>([]);
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -137,12 +129,14 @@ export default function CoursesPage() {
   useEffect(() => {
     const loadData = async () => {
       try {
-        const [userData, semData] = await Promise.all([
+        const [userData, semData, uniqueSems] = await Promise.all([
           fetchUser(),
           fetchCurrentSemester(),
+          fetchUniqueSemesters(),
         ]);
         setUser(userData);
         setSemConfig(semData);
+        setUniqueSemesters(uniqueSems || []);
 
         if (userData.role === "Admin") {
           setActiveTab("active");
@@ -264,37 +258,7 @@ export default function CoursesPage() {
     }
   };
 
-  const handleSelfEnroll = async (courseId: number) => {
-    try {
-      setError(null);
-      await selfRegisterForCourse(courseId);
-      setSuccessMsg("Successfully enrolled!");
-      setTimeout(() => setSuccessMsg(null), 3000);
-      // Reload
-      const registeredCourses = await fetchMyCourses(1, 100);
-      setAllMyCourses(registeredCourses);
-      setMyCourses(registeredCourses.filter(rc => rc.course?.is_active === true));
-      const csResponse = await fetchCurrentSemesterCourses(1, 100);
-      const enrolledCourseIds = registeredCourses.map(rc => rc.course_id);
-      setAvailableCourses(csResponse.items.filter(c => !enrolledCourseIds.includes(c.id)));
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to enroll");
-    }
-  };
-
-  const handleAdvanceSemester = async () => {
-    try {
-      setError(null);
-      const result = await advanceSemester();
-      setSuccessMsg(`Advanced to ${result.new_semester} ${result.new_year}. ${result.courses_deactivated} courses deactivated.`);
-      setTimeout(() => setSuccessMsg(null), 5000);
-      setSemConfig({ current_semester: result.new_semester, current_year: result.new_year });
-      await reloadAdminCourses();
-      setIsAdvanceSemesterModalActive(false);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to advance semester");
-    }
-  };
+  // Semester Advance logic removed to Semantic Config page
 
   const handleUnenrollUser = async (courseId: number, userId: number) => {
     try {
@@ -313,6 +277,9 @@ export default function CoursesPage() {
     if (semesterFilter !== "all" && isActive) {
       if (semesterFilter === "current" && semConfig) {
         filtered = filtered.filter(c => c.semester === semConfig.current_semester && c.year === semConfig.current_year);
+      } else {
+        const [fSem, fYear] = semesterFilter.split(" ");
+        filtered = filtered.filter(c => c.semester === fSem && c.year === parseInt(fYear));
       }
     }
     return filtered;
@@ -376,34 +343,24 @@ export default function CoursesPage() {
               small
               onClick={() => setIsAddModalActive(true)}
             />
-            <Button
-              icon={mdiCalendarClock}
-              label="Advance Semester"
-              color="warning"
-              roundedFull
-              small
-              onClick={() => setIsAdvanceSemesterModalActive(true)}
-            />
           </div>
         </SectionTitleLineWithButton>
 
-        {/* Current Semester Info */}
-        {semConfig && (
-          <div className="mb-4 p-3 bg-indigo-50 dark:bg-indigo-900/20 rounded-md flex items-center justify-between">
-            <span className="font-semibold text-indigo-700 dark:text-indigo-300">
-              Current Semester: {semConfig.current_semester} {semConfig.current_year}
-            </span>
-            {/* Semester filter for active tab */}
-            <select
-              className="text-sm border rounded px-2 py-1 dark:bg-slate-800 dark:border-slate-600"
-              value={semesterFilter}
-              onChange={(e) => setSemesterFilter(e.target.value)}
-            >
-              <option value="current">Current Semester Only</option>
-              <option value="all">All Semesters</option>
-            </select>
-          </div>
-        )}
+        <div className="flex justify-end mb-4">
+          <select
+            className="text-sm border rounded px-2 py-1 dark:bg-slate-800 dark:border-slate-600"
+            value={semesterFilter}
+            onChange={(e) => setSemesterFilter(e.target.value)}
+          >
+            <option value="current">Current Semester Only</option>
+            {uniqueSemesters.map((s, idx) => (
+              <option key={idx} value={`${s.semester} ${s.year}`}>
+                {s.semester} {s.year}
+              </option>
+            ))}
+            <option value="all">All Semesters</option>
+          </select>
+        </div>
 
         <ErrorBanner />
         <SuccessBanner />
@@ -739,27 +696,6 @@ export default function CoursesPage() {
           </CardBoxModal>
         )}
 
-        {/* Advance Semester Modal */}
-        {isAdvanceSemesterModalActive && semConfig && (
-          <CardBoxModal
-            title="Advance Semester"
-            buttonColor="warning"
-            buttonLabel="Advance"
-            isActive={isAdvanceSemesterModalActive}
-            onConfirm={handleAdvanceSemester}
-            onCancel={() => { setIsAdvanceSemesterModalActive(false); setError(null); }}
-          >
-            <p className="mb-4">
-              Current semester: <strong>{semConfig.current_semester} {semConfig.current_year}</strong>
-            </p>
-            <p className="mb-4 text-orange-600 dark:text-orange-400">
-              ⚠️ This will deactivate <strong>all</strong> courses in the current semester
-              and advance to the next one.
-            </p>
-            <p>Semester order: Spring → Summer → Fall</p>
-          </CardBoxModal>
-        )}
-
         {/* Enroll/Unenroll Modals */}
         {enrollModalActive && selectedCourseForEnroll && (
           <EnrollModalWithDrag
@@ -815,128 +751,42 @@ export default function CoursesPage() {
   // STUDENT VIEW
   // ════════════════════════════════════════════════════════════════
   if (user.role === "Student") {
-    const grouped = groupByName(availableCourses);
-    
     return (
       <SectionMain>
         <SectionTitleLineWithButton icon={getIcon()} title={getTitle()} main />
-
-        {semConfig && (
-          <div className="mb-4 p-3 bg-indigo-50 dark:bg-indigo-900/20 rounded-md">
-            <span className="font-semibold text-indigo-700 dark:text-indigo-300">
-              {semConfig.current_semester} {semConfig.current_year}
-            </span>
-          </div>
-        )}
 
         <ErrorBanner />
         <SuccessBanner />
 
         <CardBox>
           <div className="space-y-4">
-            <div className="flex border-b dark:border-slate-700 mb-4">
-              <button
-                onClick={() => setActiveTab("my-courses")}
-                className={`px-4 py-2 font-semibold ${
-                  activeTab === "my-courses"
-                    ? "border-b-2 border-blue-500 text-blue-600 dark:text-blue-400"
-                    : "text-gray-600 dark:text-slate-400 hover:text-gray-800 dark:hover:text-slate-200"
-                }`}
-              >
-                My Courses ({myCourses.length})
-              </button>
-              <button
-                onClick={() => setActiveTab("available")}
-                className={`px-4 py-2 font-semibold ${
-                  activeTab === "available"
-                    ? "border-b-2 border-blue-500 text-blue-600 dark:text-blue-400"
-                    : "text-gray-600 dark:text-slate-400 hover:text-gray-800 dark:hover:text-slate-200"
-                }`}
-              >
-                Available Courses ({availableCourses.length})
-              </button>
-            </div>
-
-            {activeTab === "my-courses" ? (
-              <>
-                <h2 className="text-xl font-semibold mb-4">My Current Courses</h2>
-                {myCourses.length === 0 ? (
-                  <p className="text-gray-600 dark:text-slate-400">You are not enrolled in any active courses.</p>
-                ) : (
-                  <div className="space-y-3">
-                    {myCourses.map((rc) => (
-                      <div key={rc.id} className="p-4 border rounded-lg dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700">
-                        <div className="flex justify-between items-start">
-                          <div className="flex-1 cursor-pointer" onClick={() => rc.course && (window.location.href = `/courses/${rc.course.id}`)}>
-                            <h3 className="font-semibold text-lg hover:text-blue-600 dark:hover:text-blue-400">{rc.course?.name || "Unknown Course"}</h3>
-                            {rc.course?.instructor && (
-                              <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
-                                Instructor: {rc.course.instructor.first_name} {rc.course.instructor.last_name}
-                              </p>
-                            )}
-                            {rc.course && <CourseInfoBadges course={rc.course} />}
-                          </div>
-                          <div className="text-right ml-4">
-                            <span className="px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
-                              Active
-                            </span>
-                          </div>
-                        </div>
+            <h2 className="text-xl font-semibold mb-4">Enrolled Courses</h2>
+            {myCourses.length === 0 ? (
+              <p className="text-gray-600 dark:text-slate-400">You are not enrolled in any active courses.</p>
+            ) : (
+              <div className="space-y-3">
+                {myCourses.map((rc) => (
+                  <div key={rc.id} className="p-4 border rounded-lg dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700">
+                    <div className="flex justify-between items-start">
+                      <div className="flex-1 cursor-pointer" onClick={() => rc.course && (window.location.href = `/courses/${rc.course.id}`)}>
+                        <h3 className="font-semibold text-lg hover:text-blue-600 dark:hover:text-blue-400">{rc.course?.name || "Unknown Course"}</h3>
+                        {rc.course?.instructor && (
+                          <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
+                            Instructor: {rc.course.instructor.first_name} {rc.course.instructor.last_name}
+                          </p>
+                        )}
+                        {rc.course && <CourseInfoBadges course={rc.course} />}
                       </div>
-                    ))}
-                  </div>
-                )}
-              </>
-            ) : activeTab === "available" ? (
-              <>
-                <h2 className="text-xl font-semibold mb-4">Available Courses — {semConfig?.current_semester} {semConfig?.current_year}</h2>
-                {availableCourses.length === 0 ? (
-                  <p className="text-gray-600 dark:text-slate-400">No courses available for registration this semester.</p>
-                ) : (
-                  <div className="space-y-6">
-                    {Array.from(grouped.entries()).map(([name, sections]) => (
-                      <div key={name} className="border rounded-lg dark:border-slate-700 overflow-hidden">
-                        <div className="bg-gray-50 dark:bg-slate-800 px-4 py-3 border-b dark:border-slate-700">
-                          <h3 className="font-bold text-lg">{name}</h3>
-                          <p className="text-xs text-gray-500 dark:text-slate-400">{sections.length} section{sections.length > 1 ? "s" : ""} available</p>
-                        </div>
-                        <div className="divide-y dark:divide-slate-700">
-                          {sections.map((course) => (
-                            <div key={course.id} className="p-4 hover:bg-gray-50 dark:hover:bg-slate-700/50">
-                              <div className="flex justify-between items-start">
-                                <div className="flex-1">
-                                  {course.instructor && (
-                                    <p className="text-sm text-gray-600 dark:text-slate-400">
-                                      Instructor: {course.instructor.first_name} {course.instructor.last_name}
-                                    </p>
-                                  )}
-                                  <CourseInfoBadges course={course} />
-                                </div>
-                                <div className="ml-4 flex-shrink-0">
-                                  {isFull(course) ? (
-                                    <span className="px-4 py-2 rounded-full text-sm font-semibold bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">
-                                      Full
-                                    </span>
-                                  ) : (
-                                    <Button
-                                      icon={mdiAccountPlus}
-                                      label="Enroll"
-                                      color="success"
-                                      small
-                                      onClick={() => handleSelfEnroll(course.id)}
-                                    />
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
+                      <div className="text-right ml-4">
+                        <span className="px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
+                          Enrolled
+                        </span>
                       </div>
-                    ))}
+                    </div>
                   </div>
-                )}
-              </>
-            ) : null}
+                ))}
+              </div>
+            )}
           </div>
         </CardBox>
       </SectionMain>
@@ -950,14 +800,6 @@ export default function CoursesPage() {
     return (
       <SectionMain>
         <SectionTitleLineWithButton icon={getIcon()} title={getTitle()} main />
-
-        {semConfig && (
-          <div className="mb-4 p-3 bg-indigo-50 dark:bg-indigo-900/20 rounded-md">
-            <span className="font-semibold text-indigo-700 dark:text-indigo-300">
-              {semConfig.current_semester} {semConfig.current_year}
-            </span>
-          </div>
-        )}
 
         <ErrorBanner />
 

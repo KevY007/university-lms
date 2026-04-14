@@ -71,7 +71,7 @@ class RegisteredCourse(RegisteredCourseBase):
 
 class RegisteredCourseWithDetails(RegisteredCourse):
     user: Optional["User"] = None
-    course: Optional[Course] = None
+    course: Optional[CourseWithInstructor] = None
 
     class Config:
         from_attributes = True
@@ -103,6 +103,7 @@ class RegisteredCoursesResponse(BaseModel):
 class SemesterConfigResponse(BaseModel):
     current_semester: str
     current_year: int
+    is_self_registration_open: bool
 
     class Config:
         from_attributes = True

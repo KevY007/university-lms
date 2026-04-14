@@ -41,6 +41,7 @@ export default function AssignmentDetailPage() {
   const [course, setCourse] = useState<Course | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isEnrolled, setIsEnrolled] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [studentSubmission, setStudentSubmission] = useState<AssignmentSubmission | null>(null);
   const [allSubmissions, setAllSubmissions] = useState<AssignmentSubmission[]>([]);
@@ -67,35 +68,42 @@ export default function AssignmentDetailPage() {
         setCourse(courseData);
         setAssignment(assignmentData);
 
-        // Check permissions
+        // Check enrollment for students
         if (userData.role === "Student") {
-          // Check if student is enrolled
           const { fetchMyCourses } = await import("@/lib/api");
           const myCourses = await fetchMyCourses(1, 100);
-          const isEnrolled = myCourses.some(
-            (rc) => rc.course_id === courseId
-          );
-          if (!isEnrolled) {
-            setError("You are not enrolled in this course");
-            setLoading(false);
-            return;
-          }
+          const enrolled = myCourses.some((rc) => rc.course_id === courseId);
+          setIsEnrolled(enrolled);
+        } else {
+          // Faculty/Admin are "enrolled" for UI purposes
+          setIsEnrolled(true);
+        }
 
-          // Load student's submission
-          try {
-            const submission = await getStudentSubmissionForAssignment(assignmentId, userData.id);
-            setStudentSubmission(submission);
-          } catch (err) {
-            // No submission yet
-            setStudentSubmission(null);
-          }
-        } else if (userData.role === "Faculty") {
+        if (userData.role === "Faculty") {
           if (courseData.instructor_id !== userData.id) {
             setError("You are not the instructor of this course");
             setLoading(false);
             return;
           }
+        } else if (userData.role === "Admin") {
+          // Admin can view all
+        } else if (userData.role !== "Student") {
+          setError("You don't have permission to view this assignment");
+          setLoading(false);
+          return;
+        }
 
+        // Only load student submission if enrolled
+        if (userData.role === "Student" && isEnrolled) {
+          try {
+            const submission = await getStudentSubmissionForAssignment(assignmentId, userData.id);
+            setStudentSubmission(submission);
+          } catch (err) {
+            setStudentSubmission(null);
+          }
+        }
+
+        if (userData.role === "Faculty") {
           // Load all submissions
           const submissions = await fetchAssignmentSubmissions(assignmentId, 1, 100);
           setAllSubmissions(submissions);
@@ -738,16 +746,24 @@ export default function AssignmentDetailPage() {
                   <span className="text-yellow-600 text-xl">⚠</span>
                   <span className="font-semibold text-lg">Not Submitted Yet</span>
                 </div>
-                <p className="text-yellow-800 dark:text-yellow-200">
-                  You haven't submitted this assignment yet.
-                </p>
-                {isLocked && (
-                  <p className="text-sm text-red-600 dark:text-red-400 mt-2 font-semibold">
-                    This assignment is locked. The deadline has passed and submissions are no longer accepted.
+                {isEnrolled ? (
+                  <>
+                    <p className="text-yellow-800 dark:text-yellow-200">
+                      You haven't submitted this assignment yet.
+                    </p>
+                    {isLocked && (
+                      <p className="text-sm text-red-600 dark:text-red-400 mt-2 font-semibold">
+                        This assignment is locked. The deadline has passed and submissions are no longer accepted.
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <p className="text-gray-600 dark:text-slate-400">
+                    You are not enrolled in this course section. Submissions are only available for enrolled students.
                   </p>
                 )}
               </div>
-              {!isLocked && (
+              {!isLocked && isEnrolled && (
                 <div className="flex justify-center">
                   <Button
                     icon={mdiFileDocument}

@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import Column, Integer, String
+from sqlalchemy import Column, Integer, String, Boolean
 
 from app.core.database import Base
 
@@ -24,6 +24,7 @@ class SemesterConfig(Base):
     id = Column(Integer, primary_key=True, default=1)
     current_semester = Column(String(20), nullable=False, default=get_default_semester)
     current_year = Column(Integer, nullable=False, default=lambda: datetime.now().year)
+    is_self_registration_open = Column(Boolean, nullable=False, default=True)
 
     # Semester ordering: Spring=1, Summer=2, Fall=3
     SEMESTER_ORDER = {"Spring": 1, "Summer": 2, "Fall": 3}

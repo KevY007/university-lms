@@ -73,6 +73,24 @@ def advance_semester(db: Session) -> dict:
         "courses_deactivated": deactivated,
     }
 
+def toggle_self_registration(db: Session, target_state: bool | None = None) -> SemesterConfig:
+    config = get_or_create_semester_config(db)
+    if target_state is not None:
+        config.is_self_registration_open = target_state
+    else:
+        config.is_self_registration_open = not config.is_self_registration_open
+    db.commit()
+    return config
+
+def get_unique_semesters(db: Session) -> list[dict]:
+    results = (
+        db.query(CourseModel.semester, CourseModel.year)
+        .distinct()
+        .order_by(CourseModel.year.desc(), CourseModel.semester.desc())
+        .all()
+    )
+    return [{"semester": r.semester, "year": r.year} for r in results if r.semester and r.year]
+
 
 # ── Helper: enrolled count ─────────────────────────────────────────
 
@@ -284,6 +302,34 @@ def _check_prerequisites(db: Session, user_id: int, course: CourseModel):
             detail=f"Prerequisites not met. You must complete: {missing_display}"
         )
 
+def is_enrolled(db: Session, user_id: int, course_id: int) -> bool:
+    return db.query(RegisteredCourseModel).filter(
+        RegisteredCourseModel.user_id == user_id,
+        RegisteredCourseModel.course_id == course_id,
+    ).first() is not None
+
+def can_view_course_timeline(db: Session, user_id: int, target_course: CourseModel) -> bool:
+    """True if enrolled, OR if the target is in the current semester and they're enrolled in another section of the same course."""
+    if is_enrolled(db, user_id, target_course.id):
+        return True
+    
+    config = get_or_create_semester_config(db)
+    if target_course.semester == config.current_semester and target_course.year == config.current_year:
+        # Check if they are enrolled in any course with the exact same name
+        other_enrolled = (
+            db.query(CourseModel.id)
+            .join(RegisteredCourseModel)
+            .filter(
+                RegisteredCourseModel.user_id == user_id,
+                func.lower(CourseModel.name) == func.lower(target_course.name)
+            )
+            .first()
+        )
+        if other_enrolled:
+            return True
+    
+    return False
+
 
 async def get_registered_course_by_id(db: Session, registration_id: int):
     db_registration = (
@@ -369,9 +415,8 @@ def self_register_for_course(db: Session, user_id: int, course_id: int):
     db.refresh(new_registration)
     return new_registration
 
-
 def get_registered_courses_by_user(db: Session, user_id: int, skip: int, limit: int):
-    return (
+    registrations = (
         db.query(RegisteredCourseModel)
         .options(
             joinedload(RegisteredCourseModel.course).joinedload(CourseModel.instructor)
@@ -381,6 +426,10 @@ def get_registered_courses_by_user(db: Session, user_id: int, skip: int, limit: 
         .limit(limit)
         .all()
     )
+    # Attach enrolled counts to nested course objects
+    courses = [r.course for r in registrations if r.course]
+    _attach_enrolled_counts(db, courses)
+    return registrations
 
 
 def get_registered_courses_by_course(db: Session, course_id: int, skip: int, limit: int):
@@ -478,6 +527,9 @@ def get_all_registered_courses_with_details(db: Session, skip: int, limit: int):
         .limit(limit)
         .all()
     )
+    # Attach enrolled counts to nested course objects
+    courses = [r.course for r in registrations if r.course]
+    _attach_enrolled_counts(db, courses)
     
     return {
         "items": registrations,

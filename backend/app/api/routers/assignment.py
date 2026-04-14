@@ -116,7 +116,10 @@ async def get_assignments_by_course(
 ):
     """Get all assignments for a specific course"""
     # Verify course exists
-    await course_functions.get_course_by_id(db, course_id)
+    course = await course_functions.get_course_by_id(db, course_id)
+    
+    if current_user.role == UserRole.STUDENT and not course_functions.can_view_course_timeline(db, current_user.id, course):
+        raise HTTPException(status_code=403, detail="You do not have permission to view assignments for this course")
     
     skip = (pagination.page - 1) * pagination.size
     assignments = assignment_functions.get_assignments_by_course(db, course_id, skip, pagination.size)
@@ -137,7 +140,14 @@ async def get_assignment_by_id(
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
     """Get a specific assignment by ID"""
-    return await assignment_functions.get_assignment_with_details(db, assignment_id)
+    assignment = await assignment_functions.get_assignment_with_details(db, assignment_id)
+    
+    if current_user.role == UserRole.STUDENT:
+        course = await course_functions.get_course_by_id(db, assignment.course_id)
+        if not course_functions.can_view_course_timeline(db, current_user.id, course):
+            raise HTTPException(status_code=403, detail="You do not have permission to view assignments for this course")
+            
+    return assignment
 
 
 @router.patch(

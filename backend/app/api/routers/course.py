@@ -51,6 +51,27 @@ async def advance_semester(
     return course_functions.advance_semester(db)
 
 
+@router.post("/semester/toggle-registration/", response_model=SemesterConfigResponse)
+async def toggle_registration(
+    target_state: bool = None,
+    db: Session = Depends(get_db),
+    current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
+):
+    """Toggle self registration open/closed (Admin only)"""
+    if current_user.role not in [UserRole.ADMIN]:
+        raise HTTPException(status_code=403, detail="Insufficient permissions")
+    
+    return course_functions.toggle_self_registration(db, target_state)
+
+
+@router.get("/semester/unique/", response_model=list[dict])
+async def get_unique_semesters(
+    db: Session = Depends(get_db),
+):
+    """Get all unique (semester, year) pairs available in courses"""
+    return course_functions.get_unique_semesters(db)
+
+
 # ── Course CRUD ─────────────────────────────────────────────────────
 
 @router.post("/", response_model=Course)
@@ -89,12 +110,21 @@ async def get_current_semester_courses(
 @router.get("/by-name/{course_name}/", response_model=list[CourseWithInstructor])
 async def get_courses_by_name(
     course_name: str,
+    current_semester_only: bool = False,
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
-    """Get all courses matching a name (for history view)"""
+    """Get all courses matching a name (for history or alternate sections view)"""
     courses = course_functions.get_courses_by_name(db, course_name)
     course_functions._attach_enrolled_counts(db, courses)
+    
+    if current_semester_only:
+        sem_config = course_functions.get_or_create_semester_config(db)
+        courses = [
+            c for c in courses 
+            if c.semester == sem_config.current_semester and c.year == sem_config.current_year
+        ]
+        
     return courses
 
 
@@ -243,25 +273,9 @@ async def get_course_student_count(
 ):
     """Get the count of students registered for a specific course"""
     course = await course_functions.get_course_by_id(db, course_id)
-    
     from app.models.registered_course import RegisteredCourse as RegisteredCourseModel
-    is_enrolled = (
-        db.query(RegisteredCourseModel)
-        .filter(
-            RegisteredCourseModel.course_id == course_id,
-            RegisteredCourseModel.user_id == current_user.id,
-        )
-        .first()
-    ) is not None
-    
-    is_faculty = current_user.role == UserRole.FACULTY and course.instructor_id == current_user.id
-    is_admin = current_user.role == UserRole.ADMIN
-    
-    if not (is_enrolled or is_faculty or is_admin):
-        raise HTTPException(
-            status_code=403,
-            detail="You must be enrolled in this course to view student count"
-        )
+    # Student count is public/safe info for registration purposes
+    pass
     
     count = (
         db.query(RegisteredCourseModel)

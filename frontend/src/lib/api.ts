@@ -212,6 +212,28 @@ export async function fetchUser(): Promise<User> {
   }
 }
 
+export async function toggleSelfRegistration(targetState?: boolean): Promise<SemesterConfig> {
+  const url = `${API_BASE_URL}/courses/semester/toggle-registration/?${targetState !== undefined ? `target_state=${targetState}` : ''}`;
+  const token = getAuthToken();
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Authorization': `Bearer ${token}` }
+  });
+  if (!response.ok) throw new ApiError('Failed to toggle registration');
+  return response.json();
+}
+
+export async function fetchUniqueSemesters(): Promise<{semester: string, year: number}[]> {
+  const url = `${API_BASE_URL}/courses/semester/unique/`;
+  const token = getAuthToken();
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: { 'Authorization': `Bearer ${token}` }
+  });
+  if (!response.ok) throw new ApiError('Failed to fetch unqiue semesters');
+  return response.json();
+}
+
 export function logout(): void {
   removeAuthToken();
 }
@@ -1007,9 +1029,9 @@ export async function fetchCurrentSemesterCourses(page: number = 1, size: number
   return response.json();
 }
 
-// ── Courses By Name (history) ───────────────────────────────────
-export async function fetchCoursesByName(courseName: string): Promise<Course[]> {
-  const url = `${API_BASE_URL}/courses/by-name/${encodeURIComponent(courseName)}/`;
+// ── Courses By Name (history or alternate sections) ─────────────
+export async function fetchCoursesByName(courseName: string, currentSemesterOnly: boolean = false): Promise<Course[]> {
+  const url = `${API_BASE_URL}/courses/by-name/${encodeURIComponent(courseName)}/?current_semester_only=${currentSemesterOnly}`;
   const token = getAuthToken();
   if (!token) throw new ApiError('No authentication token found', undefined, undefined, undefined, url);
 

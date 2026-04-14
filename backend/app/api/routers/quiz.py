@@ -62,7 +62,10 @@ async def get_quizzes_by_course(
 ):
     """Get all quizzes for a specific course"""
     # Verify course exists
-    await course_functions.get_course_by_id(db, course_id)
+    course = await course_functions.get_course_by_id(db, course_id)
+    
+    if current_user.role == UserRole.STUDENT and not course_functions.can_view_course_timeline(db, current_user.id, course):
+        raise HTTPException(status_code=403, detail="You do not have permission to view quizzes for this course")
     
     skip = (pagination.page - 1) * pagination.size
     quizzes = quiz_functions.get_quizzes_by_course(db, course_id, skip, pagination.size)
@@ -101,7 +104,14 @@ async def get_quiz_by_id(
     if include_correct_answers and current_user.role not in [UserRole.FACULTY, UserRole.ADMIN]:
         include_correct_answers = False
     
-    return await quiz_functions.get_quiz_with_details(db, quiz_id, include_correct_answers=include_correct_answers)
+    quiz = await quiz_functions.get_quiz_with_details(db, quiz_id, include_correct_answers=include_correct_answers)
+    
+    if current_user.role == UserRole.STUDENT:
+        course = await course_functions.get_course_by_id(db, quiz.course_id)
+        if not course_functions.can_view_course_timeline(db, current_user.id, course):
+            raise HTTPException(status_code=403, detail="You do not have permission to view quizzes for this course")
+            
+    return quiz
 
 
 @router.patch(
