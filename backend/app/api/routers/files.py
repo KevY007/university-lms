@@ -35,6 +35,8 @@ async def serve_file(file_path: str):
             '.bmp': 'image/bmp',
             '.webp': 'image/webp',
             '.pdf': 'application/pdf',
+            '.txt': 'text/plain',
+            '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         }
         media_type = media_types.get(ext, 'application/octet-stream')
         

@@ -33,6 +33,7 @@ export default function CreateAssignmentModal({
     lock_after_deadline: boolean;
     total_marks: string;
     requires_handwriting: boolean;
+    requires_typed_plagiarism: boolean;
   }) => {
     try {
       if (isEdit && assignment) {
@@ -44,6 +45,7 @@ export default function CreateAssignmentModal({
           values.lock_after_deadline,
           values.total_marks || "2.00",
           values.requires_handwriting,
+          values.requires_typed_plagiarism,
           selectedFile || undefined,
           removeFile
         );
@@ -56,6 +58,7 @@ export default function CreateAssignmentModal({
           values.lock_after_deadline,
           values.total_marks || "2.00",
           values.requires_handwriting,
+          values.requires_typed_plagiarism,
           selectedFile || undefined
         );
       }
@@ -79,6 +82,7 @@ export default function CreateAssignmentModal({
     lock_after_deadline: assignment?.lock_after_deadline ?? true,
     total_marks: assignment?.total_marks || "2.00",
     requires_handwriting: assignment?.requires_handwriting ?? false,
+    requires_typed_plagiarism: assignment?.requires_typed_plagiarism ?? false,
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -228,6 +232,24 @@ export default function CreateAssignmentModal({
                   >
                     <option value="false">No - Regular assignment</option>
                     <option value="true">Yes - Enable forensic analysis</option>
+                  </select>
+                )}
+              </Field>
+            )}
+          </FormField>
+
+          <FormField label="Typed Document Plagiarism Check" labelFor="requires_typed_plagiarism">
+            {({ className }) => (
+              <Field name="requires_typed_plagiarism" id="requires_typed_plagiarism">
+                {({ field }: any) => (
+                  <select
+                    {...field}
+                    className={className}
+                    value={values.requires_typed_plagiarism ? "true" : "false"}
+                    onChange={(e) => setFieldValue("requires_typed_plagiarism", e.target.value === "true")}
+                  >
+                    <option value="false">No - Regular assignment</option>
+                    <option value="true">Yes - Check .txt / .docx / .pdf for plagiarism</option>
                   </select>
                 )}
               </Field>
