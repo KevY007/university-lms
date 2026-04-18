@@ -43,6 +43,7 @@ async def create_assignment(
     total_marks: str = Form("2.00"),
     requires_handwriting: bool = Form(False),
     requires_typed_plagiarism: bool = Form(False),
+    is_coding_assignment: bool = Form(False),
     file: Optional[UploadFile] = File(default=None),
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
@@ -103,6 +104,7 @@ async def create_assignment(
         total_marks=total_marks,
         requires_handwriting=requires_handwriting,
         requires_typed_plagiarism=requires_typed_plagiarism,
+        is_coding_assignment=is_coding_assignment,
         assignment_file_id=assignment_file_id,
     )
 
@@ -166,6 +168,7 @@ async def update_assignment(
     total_marks: Optional[str] = Form(None),
     requires_handwriting: Optional[bool] = Form(None),
     requires_typed_plagiarism: Optional[bool] = Form(None),
+    is_coding_assignment: Optional[bool] = Form(None),
     file: Optional[UploadFile] = File(default=None),
     remove_file: bool = Form(False),
     db: Session = Depends(get_db),
@@ -237,6 +240,8 @@ async def update_assignment(
         update_dict['requires_handwriting'] = requires_handwriting
     if requires_typed_plagiarism is not None:
         update_dict['requires_typed_plagiarism'] = requires_typed_plagiarism
+    if is_coding_assignment is not None:
+        update_dict['is_coding_assignment'] = is_coding_assignment
     if should_update_file:
         update_dict['assignment_file_id'] = file_id_to_set
     

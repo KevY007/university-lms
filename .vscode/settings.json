@@ -14,5 +14,6 @@
         "backend/coverage.xml",
         "backend/.coverage"
     ],
-    "python.testing.pytestPath": "${workspaceFolder}/backend/.venv/bin/pytest"
+    "python.testing.pytestPath": "${workspaceFolder}/backend/.venv/bin/pytest",
+    "kiroAgent.configureMCP": "Disabled"
 }

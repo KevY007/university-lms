@@ -34,6 +34,7 @@ export default function CreateAssignmentModal({
     total_marks: string;
     requires_handwriting: boolean;
     requires_typed_plagiarism: boolean;
+    is_coding_assignment: boolean;
   }) => {
     try {
       if (isEdit && assignment) {
@@ -46,6 +47,7 @@ export default function CreateAssignmentModal({
           values.total_marks || "2.00",
           values.requires_handwriting,
           values.requires_typed_plagiarism,
+          values.is_coding_assignment,
           selectedFile || undefined,
           removeFile
         );
@@ -59,6 +61,7 @@ export default function CreateAssignmentModal({
           values.total_marks || "2.00",
           values.requires_handwriting,
           values.requires_typed_plagiarism,
+          values.is_coding_assignment,
           selectedFile || undefined
         );
       }
@@ -83,6 +86,7 @@ export default function CreateAssignmentModal({
     total_marks: assignment?.total_marks || "2.00",
     requires_handwriting: assignment?.requires_handwriting ?? false,
     requires_typed_plagiarism: assignment?.requires_typed_plagiarism ?? false,
+    is_coding_assignment: assignment?.is_coding_assignment ?? false,
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -255,6 +259,26 @@ export default function CreateAssignmentModal({
               </Field>
             )}
           </FormField>
+
+          {values.requires_typed_plagiarism && (
+            <FormField label="Coding Assignment" labelFor="is_coding_assignment">
+              {({ className }) => (
+                <Field name="is_coding_assignment" id="is_coding_assignment">
+                  {({ field }: any) => (
+                    <select
+                      {...field}
+                      className={className}
+                      value={values.is_coding_assignment ? "true" : "false"}
+                      onChange={(e) => setFieldValue("is_coding_assignment", e.target.value === "true")}
+                    >
+                      <option value="false">No - Typed essay / report (flag at 70% similarity)</option>
+                      <option value="true">Yes - Code submission (flag only at 90%+ similarity)</option>
+                    </select>
+                  )}
+                </Field>
+              )}
+            </FormField>
+          )}
           </div>
         </CardBoxModal>
       )}

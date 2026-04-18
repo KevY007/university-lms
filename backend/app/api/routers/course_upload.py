@@ -34,16 +34,37 @@ async def create_course_upload(
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
-    """Create a new course upload with file (Admin or Instructor only)"""
+    """Create a new course upload with file.
+    
+    - Course materials: Admin or course instructor only
+    - Non-material uploads: students can upload for accessible courses (used by assignment submissions)
+    """
     # Verify course exists
     course = await course_functions.get_course_by_id(db, course_id)
     
-    # Check if user has permission to upload
+    # Check if user has permission to upload.
     is_admin = current_user.role == UserRole.ADMIN
     is_instructor = current_user.role == UserRole.FACULTY and course.instructor_id == current_user.id
-    
-    if not (is_admin or is_instructor):
-        raise HTTPException(status_code=403, detail="Only the course instructor or an admin can upload materials")
+    is_student = current_user.role == UserRole.STUDENT
+
+    if is_course_material:
+        if not (is_admin or is_instructor):
+            raise HTTPException(status_code=403, detail="Only the course instructor or an admin can upload materials")
+    else:
+        # Allow non-material uploads for assignment submissions:
+        # - admin always allowed
+        # - instructor allowed for own course
+        # - student allowed only if they can view/access this course timeline
+        if is_admin:
+            pass
+        elif is_instructor:
+            pass
+        elif is_student and course_functions.can_view_course_timeline(db, current_user.id, course):
+            # Students can only create student-level uploads
+            if access_role != UserRole.STUDENT.value:
+                raise HTTPException(status_code=403, detail="Students can only upload student-access files")
+        else:
+            raise HTTPException(status_code=403, detail="You do not have permission to upload files for this course")
     
     # Validate and convert access_role string to enum
     try:

@@ -14,6 +14,7 @@ class AssignmentBase(BaseModel):
     assignment_file_id: Optional[int] = None
     requires_handwriting: bool = False
     requires_typed_plagiarism: bool = False
+    is_coding_assignment: bool = False
 
 
 class AssignmentCreate(AssignmentBase):
@@ -29,6 +30,7 @@ class AssignmentUpdate(BaseModel):
     assignment_file_id: Optional[int] = None
     requires_handwriting: Optional[bool] = None
     requires_typed_plagiarism: Optional[bool] = None
+    is_coding_assignment: Optional[bool] = None
 
 
 class Assignment(AssignmentBase):
