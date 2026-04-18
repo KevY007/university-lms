@@ -216,25 +216,21 @@ export default function StudentRegistrationPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {Array.from(groupedAvailable.entries()).map(([courseName, variants]) => (
-          <CardBox key={courseName} className="border-l-4 border-l-blue-500 hover:shadow-lg transition-shadow">
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-              <div>
-                <h3 className="text-xl font-bold dark:text-gray-100 flex gap-2 items-center">
-                  {courseName}
-                </h3>
-              </div>
-            </div>
+          <CardBox key={courseName} className="border-l-4 border-l-blue-500 flex flex-col h-full">
+            <h3 className="text-lg font-bold dark:text-gray-100 mb-4">
+              {courseName}
+            </h3>
             
-            <div className="mt-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="space-y-3 flex-1 flex flex-col">
               {variants.map(course => {
                 const full = isFull(course);
                 const missingPrereqs = getMissingPrereqs(course, myCourses);
                 const prereqBlocked = missingPrereqs.length > 0;
                 const blocked = full || prereqBlocked;
                 return (
-                  <div key={course.id} className={`p-4 border rounded-lg flex flex-col gap-3 relative ${prereqBlocked ? 'bg-red-50/50 dark:bg-red-950/20 border-red-200 dark:border-red-900' : 'bg-gray-50 dark:bg-slate-800/50'}`}>
+                  <div key={course.id} className={`p-4 border rounded-lg flex flex-col gap-3 relative flex-1 ${prereqBlocked ? 'bg-red-50/50 dark:bg-red-950/20 border-red-200 dark:border-red-900' : 'bg-gray-50 dark:bg-slate-800/50'}`}>
                     {/* Badge Overlay */}
                     {full && (
                       <div className="absolute top-2 right-2 px-2 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200 shadow-sm border border-red-200 dark:border-red-800">
@@ -290,12 +286,12 @@ export default function StudentRegistrationPage() {
             </div>
           </CardBox>
         ))}
-        {availableCourses.length === 0 && (
-          <div className="p-12 text-center text-gray-500 border-2 border-dashed rounded-xl dark:border-slate-700">
-            No courses available to register for right now.
-          </div>
-        )}
       </div>
+      {availableCourses.length === 0 && (
+        <div className="p-12 text-center text-gray-500 border-2 border-dashed rounded-xl dark:border-slate-700">
+          No courses available to register for right now.
+        </div>
+      )}
 
       {enrollModalActive && selectedCourseForEnroll && (
         <CardBoxModal
