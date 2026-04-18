@@ -7,7 +7,7 @@ import CardBox from "../_components/CardBox";
 import CardBoxModal from "../_components/CardBox/Modal";
 import Button from "../_components/Button";
 import FormField from "../_components/FormField";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { 
   fetchCourses, 
   Course, 
@@ -128,6 +128,10 @@ function CourseInfoBadges({ course }: { course: Course }) {
 
 export default function CoursesPage() {
   const [courses, setCourses] = useState<Course[]>([]);
+  const allCourseNames = useMemo(
+    () => [...new Set(courses.map(c => c.name))].sort(),
+    [courses]
+  );
   const [myCourses, setMyCourses] = useState<RegisteredCourse[]>([]);
   const [allMyCourses, setAllMyCourses] = useState<RegisteredCourse[]>([]);
   const [availableCourses, setAvailableCourses] = useState<Course[]>([]);
@@ -642,9 +646,38 @@ export default function CoursesPage() {
                     </Field>
                   )}
                 </FormField>
-                <FormField label="Prerequisites (comma-separated course names)" labelFor="prerequisite_names">
-                  {({ className }: { className: string }) => <Field name="prerequisite_names" id="prerequisite_names" placeholder="e.g. Programming Fundamentals, Data Structures" className={className} />}
-                </FormField>
+                <div className="mb-4">
+                  <label className="block text-sm font-medium mb-2">Prerequisites</label>
+                  <div className="max-h-48 overflow-y-auto border rounded-md p-2 space-y-1 dark:border-slate-600 bg-white dark:bg-slate-800">
+                    {allCourseNames.filter(n => n !== values.name).length === 0 ? (
+                      <p className="text-sm text-gray-400 dark:text-slate-500 p-1">No other courses in database</p>
+                    ) : (
+                      allCourseNames.filter(n => n !== values.name).map(name => {
+                        const selected = values.prerequisite_names
+                          ? values.prerequisite_names.split(",").map(s => s.trim()).filter(Boolean)
+                          : [];
+                        const checked = selected.includes(name);
+                        return (
+                          <label key={name} className="flex items-center gap-2 cursor-pointer hover:bg-gray-50 dark:hover:bg-slate-700 px-1 py-0.5 rounded">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => {
+                                const next = checked ? selected.filter(p => p !== name) : [...selected, name];
+                                setFieldValue("prerequisite_names", next.join(", "));
+                              }}
+                              className="rounded"
+                            />
+                            <span className="text-sm">{name}</span>
+                          </label>
+                        );
+                      })
+                    )}
+                  </div>
+                  {values.prerequisite_names && (
+                    <p className="text-xs text-gray-500 mt-1">Selected: {values.prerequisite_names}</p>
+                  )}
+                </div>
               </CardBoxModal>
             )}
           </Formik>
@@ -752,9 +785,38 @@ export default function CoursesPage() {
                     </Field>
                   )}
                 </FormField>
-                <FormField label="Prerequisites" labelFor="prerequisite_names">
-                  {({ className }: { className: string }) => <Field name="prerequisite_names" id="prerequisite_names" className={className} />}
-                </FormField>
+                <div className="mb-4">
+                  <label className="block text-sm font-medium mb-2">Prerequisites</label>
+                  <div className="max-h-48 overflow-y-auto border rounded-md p-2 space-y-1 dark:border-slate-600 bg-white dark:bg-slate-800">
+                    {allCourseNames.filter(n => n !== values.name).length === 0 ? (
+                      <p className="text-sm text-gray-400 dark:text-slate-500 p-1">No other courses in database</p>
+                    ) : (
+                      allCourseNames.filter(n => n !== values.name).map(name => {
+                        const selected = values.prerequisite_names
+                          ? values.prerequisite_names.split(",").map(s => s.trim()).filter(Boolean)
+                          : [];
+                        const checked = selected.includes(name);
+                        return (
+                          <label key={name} className="flex items-center gap-2 cursor-pointer hover:bg-gray-50 dark:hover:bg-slate-700 px-1 py-0.5 rounded">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => {
+                                const next = checked ? selected.filter(p => p !== name) : [...selected, name];
+                                setFieldValue("prerequisite_names", next.join(", "));
+                              }}
+                              className="rounded"
+                            />
+                            <span className="text-sm">{name}</span>
+                          </label>
+                        );
+                      })
+                    )}
+                  </div>
+                  {values.prerequisite_names && (
+                    <p className="text-xs text-gray-500 mt-1">Selected: {values.prerequisite_names}</p>
+                  )}
+                </div>
               </CardBoxModal>
             )}
           </Formik>

@@ -58,6 +58,17 @@ function isFull(course: Course): boolean {
   return (course.enrolled_count ?? 0) >= (course.max_seats ?? 30);
 }
 
+function getMissingPrereqs(course: Course, myCourses: RegisteredCourse[]): string[] {
+  if (!course.prerequisite_names) return [];
+  const prereqs = course.prerequisite_names.split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
+  const completed = new Set(
+    myCourses
+      .filter(rc => rc.course && rc.course.is_active === false)
+      .map(rc => rc.course!.name.trim().toLowerCase())
+  );
+  return prereqs.filter(p => !completed.has(p));
+}
+
 function groupByName(courses: Course[]): Map<string, Course[]> {
   const map = new Map<string, Course[]>();
   for (const c of courses) {
@@ -219,16 +230,24 @@ export default function StudentRegistrationPage() {
             <div className="mt-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {variants.map(course => {
                 const full = isFull(course);
+                const missingPrereqs = getMissingPrereqs(course, myCourses);
+                const prereqBlocked = missingPrereqs.length > 0;
+                const blocked = full || prereqBlocked;
                 return (
-                  <div key={course.id} className="p-4 border rounded-lg bg-gray-50 dark:bg-slate-800/50 flex flex-col gap-3 relative">
+                  <div key={course.id} className={`p-4 border rounded-lg flex flex-col gap-3 relative ${prereqBlocked ? 'bg-red-50/50 dark:bg-red-950/20 border-red-200 dark:border-red-900' : 'bg-gray-50 dark:bg-slate-800/50'}`}>
                     {/* Badge Overlay */}
                     {full && (
                       <div className="absolute top-2 right-2 px-2 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200 shadow-sm border border-red-200 dark:border-red-800">
                         FULL
                       </div>
                     )}
-                    
-                    <div className="flex flex-col gap-1 pr-12">
+                    {!full && prereqBlocked && (
+                      <div className="absolute top-2 right-2 px-2 py-0.5 rounded-full text-xs font-bold bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200 shadow-sm border border-orange-200 dark:border-orange-800">
+                        LOCKED
+                      </div>
+                    )}
+
+                    <div className="flex flex-col gap-1 pr-14">
                       <span className="text-sm font-semibold truncate" title={course.instructor?.email}>
                         Prof. {course.instructor?.first_name} {course.instructor?.last_name}
                       </span>
@@ -247,16 +266,22 @@ export default function StudentRegistrationPage() {
                         color="info"
                         label="Enroll"
                         small
-                        disabled={full}
+                        disabled={blocked}
                         onClick={() => {
                           setSelectedCourseForEnroll(course);
                           setEnrollModalActive(true);
                         }}
                       />
                     </div>
-                    {course.prerequisite_names && (
-                      <div className="text-xs text-yellow-600 bg-yellow-50 dark:bg-yellow-900/20 p-2 rounded border border-yellow-200 dark:border-yellow-800">
-                        <span className="font-bold">Prereqs:</span> {course.prerequisite_names}
+                    {prereqBlocked && (
+                      <div className="text-xs text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-950/30 p-2 rounded border border-red-200 dark:border-red-800">
+                        <span className="font-bold">Prerequisites not met:</span>{" "}
+                        {missingPrereqs.join(", ")}
+                      </div>
+                    )}
+                    {!prereqBlocked && course.prerequisite_names && (
+                      <div className="text-xs text-green-700 dark:text-green-400 bg-green-50 dark:bg-green-950/20 p-2 rounded border border-green-200 dark:border-green-800">
+                        <span className="font-bold">Prerequisites met</span>
                       </div>
                     )}
                   </div>
