@@ -2,21 +2,22 @@
 AI Assistant API Router
 Provides endpoints for AI-powered quiz and assignment generation
 """
-from fastapi import APIRouter, Depends, HTTPException, File, UploadFile
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from typing import Annotated, Optional
+from typing import Annotated, Optional, Any
 from pydantic import BaseModel, Field
 from pathlib import Path
 from datetime import datetime, timezone
 from decimal import Decimal
 import tempfile
-import os
 import base64
+import re
+import shutil
+from uuid import uuid4
 
 from app.core.dependencies import get_db
-from app.core.rolechecker import RoleChecker
 from app.core.settings import config
-from app.models.user import UserRole
+from app.utils.constant.globals import UserRole
 from app.models.course_upload import CourseUpload as CourseUploadModel
 from app.api.functions import auth as auth_functions
 from app.api.functions import course_upload as upload_functions
@@ -24,7 +25,12 @@ from app.api.functions import quiz as quiz_functions
 from app.api.functions import assignment as assignment_functions
 from app.utils.ai_quiz_generator import generate_quiz_from_pdf
 from app.utils.ai_assignment_generator import AssignmentGenerator
-from app.utils.docx_generator import create_assignment_docx, create_solution_docx
+from app.utils.docx_generator import (
+    create_assignment_docx,
+    create_solution_docx,
+    create_exam_docx,
+    create_exam_marking_key_docx,
+)
 from app.schemas.quiz import QuizCreate, QuizQuestionCreate, QuizOptionCreate
 from app.schemas.assignment import AssignmentCreate
 from app.schemas.course_upload import CourseUploadCreate
@@ -41,6 +47,7 @@ class QuizGenerationRequest(BaseModel):
     quiz_name: Optional[str] = Field("Quiz", description="Name of the quiz")
     quiz_description: Optional[str] = Field(None, description="Description of the quiz")
     difficulty: Optional[str] = Field("Medium", description="Difficulty level: Easy, Medium, or Hard")
+    question_type: Optional[str] = Field("Theoretical Based", description="Question type: Theoretical Based or Scenario Based")
     emphasize: Optional[str] = Field(None, description="Optional emphasis/focus areas for AI")
     deadline: datetime = Field(..., description="Quiz deadline")
     lock_after_deadline: bool = Field(True, description="Lock quiz after deadline")
@@ -74,6 +81,7 @@ class AssignmentGenerationRequest(BaseModel):
     assignment_name: Optional[str] = Field("Assignment", description="Name of the assignment")
     assignment_description: Optional[str] = Field(None, description="Description of the assignment")
     difficulty: Optional[str] = Field("Medium", description="Difficulty level: Easy, Medium, or Hard")
+    question_type: Optional[str] = Field("Theoretical Based", description="Question type: Theoretical Based or Scenario Based")
     emphasize: Optional[str] = Field(None, description="Optional emphasis/focus areas for AI")
     deadline: datetime = Field(..., description="Assignment deadline")
     topic: Optional[str] = Field("the course material", description="Topic for assignment generation")
@@ -95,6 +103,260 @@ class AssignmentGenerationResponse(BaseModel):
     file_path: str
     solution_file_name: str
     solution_file_base64: str
+
+
+class ExamMCQQuestion(BaseModel):
+    question_number: int
+    question_text: str
+    options: dict[str, str]
+    correct_answer: str
+    marks: float
+
+
+class ExamWrittenQuestion(BaseModel):
+    question_number: int
+    question_text: str
+    marks: float
+
+
+class ExamGenerationRequest(BaseModel):
+    course_upload_ids: list[int] = Field(..., min_length=1, description="One or more PDF course material IDs")
+    exam_name: str = Field("Mid Term Exam", description="Exam paper name")
+    exam_description: Optional[str] = Field(None, description="Optional exam description")
+    total_marks: int = Field(..., ge=1, description="Total marks for the exam")
+    difficulty: Optional[str] = Field("Medium", description="Difficulty level: Easy, Medium, or Hard")
+    include_mcq: bool = Field(True, description="Include MCQ section")
+    include_scenario_written: bool = Field(True, description="Include scenario-based written section")
+    include_conceptual_written: bool = Field(True, description="Include conceptual/theoretical written section")
+    num_mcq_questions: int = Field(10, ge=0, le=100, description="Target number of MCQs")
+    num_scenario_questions: int = Field(3, ge=0, le=50, description="Target number of scenario-based written questions")
+    num_conceptual_questions: int = Field(3, ge=0, le=50, description="Target number of conceptual written questions")
+    additional_instructions: Optional[str] = Field(None, description="Extra free-text instructions for exam generation")
+    emphasize: Optional[str] = Field(None, description="Additional emphasis for the AI model")
+    topic: Optional[str] = Field("the course material", description="Topic focus for retrieval")
+    duration_minutes: Optional[int] = Field(None, ge=1, description="Duration in minutes")
+    include_marking_key: bool = Field(True, description="Include downloadable marking key DOCX")
+
+
+class ExamGenerationResponse(BaseModel):
+    exam_name: str
+    total_marks: int
+    file_name: str
+    file_base64: str
+    marking_key_file_name: Optional[str] = None
+    marking_key_file_base64: Optional[str] = None
+    sections: dict[str, Any]
+    raw_text: str
+
+
+def _difficulty_instruction(difficulty: str) -> str:
+    level = (difficulty or "Medium").strip().lower()
+    if level == "easy":
+        return "Use straightforward recall and foundational understanding."
+    if level == "hard":
+        return "Use analysis, synthesis, and application in unfamiliar scenarios."
+    return "Balance understanding, application, and light analysis."
+
+
+def _safe_name(value: str) -> str:
+    return re.sub(r"[^A-Za-z0-9_-]+", "_", (value or "Exam").strip()).strip("_") or "Exam"
+
+
+def _split_marking_key(marking_key_text: str) -> dict[str, str]:
+    if not marking_key_text:
+        return {"mcq": "", "scenario": "", "conceptual": ""}
+    lower_text = marking_key_text.lower()
+    parts = {"mcq": "", "scenario": "", "conceptual": ""}
+    markers = [
+        ("mcq", lower_text.find("mcq")),
+        ("scenario", lower_text.find("scenario")),
+        ("conceptual", lower_text.find("conceptual")),
+    ]
+    markers = [(k, idx) for k, idx in markers if idx != -1]
+    if not markers:
+        return {"mcq": marking_key_text.strip(), "scenario": "", "conceptual": ""}
+    markers.sort(key=lambda item: item[1])
+    for i, (key, start) in enumerate(markers):
+        end = markers[i + 1][1] if i + 1 < len(markers) else len(marking_key_text)
+        parts[key] = marking_key_text[start:end].strip()
+    return parts
+
+
+def _redistribute_exam_marks(parsed: dict[str, Any], total_marks: int) -> dict[str, Any]:
+    all_questions: list[dict[str, Any]] = []
+    for section_name in ["mcq_questions", "scenario_questions", "conceptual_questions"]:
+        all_questions.extend(parsed.get(section_name, []))
+
+    if not all_questions:
+        return parsed
+
+    base_marks = total_marks // len(all_questions)
+    remainder = total_marks % len(all_questions)
+    for index, question in enumerate(all_questions):
+        question["marks"] = float(base_marks + (1 if index < remainder else 0))
+    return parsed
+
+
+def _parse_exam_response(raw_text: str) -> dict[str, Any]:
+    def extract(name: str) -> str:
+        pattern = rf"===\s*{name}\s*===(.*?)(?===\s*[A-Z_]+\s*===|$)"
+        match = re.search(pattern, raw_text, flags=re.DOTALL | re.IGNORECASE)
+        return match.group(1).strip() if match else ""
+
+    mcq_block = extract("MCQ")
+    scenario_block = extract("WRITTEN_SCENARIO")
+    conceptual_block = extract("WRITTEN_CONCEPTUAL")
+    key_block = extract("MARKING_KEY")
+
+    mcqs: list[dict[str, Any]] = []
+    if mcq_block:
+        mcq_pattern = re.compile(
+            r"(\d+)\.\s*(.*?)\nA\)\s*(.*?)\nB\)\s*(.*?)\nC\)\s*(.*?)\nD\)\s*(.*?)\nCorrect:\s*([ABCD])\s*\nMarks:\s*([0-9]*\.?[0-9]+)",
+            re.DOTALL | re.IGNORECASE,
+        )
+        for match in mcq_pattern.finditer(mcq_block):
+            mcqs.append({
+                "question_number": int(match.group(1)),
+                "question_text": match.group(2).strip(),
+                "options": {
+                    "A": match.group(3).strip(),
+                    "B": match.group(4).strip(),
+                    "C": match.group(5).strip(),
+                    "D": match.group(6).strip(),
+                },
+                "correct_answer": match.group(7).upper(),
+                "marks": float(match.group(8)),
+            })
+
+    def parse_written(block: str) -> list[dict[str, Any]]:
+        written: list[dict[str, Any]] = []
+        if not block:
+            return written
+        q_pattern = re.compile(r"(\d+)\.\s*(.*?)\nMarks:\s*([0-9]*\.?[0-9]+)", re.DOTALL | re.IGNORECASE)
+        for match in q_pattern.finditer(block):
+            written.append({
+                "question_number": int(match.group(1)),
+                "question_text": match.group(2).strip(),
+                "marks": float(match.group(3)),
+            })
+        return written
+
+    return {
+        "mcq_questions": mcqs,
+        "scenario_questions": parse_written(scenario_block),
+        "conceptual_questions": parse_written(conceptual_block),
+        "marking_key_text": key_block,
+    }
+
+
+def _generate_exam_from_pdfs(pdf_paths: list[str], request: ExamGenerationRequest, course_name: str) -> dict[str, Any]:
+    from langchain_community.document_loaders import PyPDFLoader
+    from langchain_text_splitters import RecursiveCharacterTextSplitter
+    from langchain_huggingface import HuggingFaceEmbeddings
+    from langchain_chroma import Chroma
+    from langchain_groq import ChatGroq
+    import os
+
+    groq_api_key = os.environ.get("GROQ_API_KEY")
+    if not groq_api_key:
+        raise ValueError("GROQ_API_KEY not found in environment variables")
+
+    docs = []
+    for pdf_path in pdf_paths:
+        docs.extend(PyPDFLoader(pdf_path).load())
+
+    if not docs:
+        raise ValueError("No content found in selected PDFs")
+
+    splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200)
+    chunks = splitter.split_documents(docs)
+    embeddings = HuggingFaceEmbeddings(model_name="sentence-transformers/all-mpnet-base-v2")
+    vectorstore = Chroma.from_documents(documents=chunks, embedding=embeddings, persist_directory=None)
+    retriever = vectorstore.as_retriever(search_kwargs={"k": 10})
+    context_docs = retriever.invoke(request.topic or "the course material")
+    context_text = "\n\n".join([doc.page_content for doc in context_docs])
+
+    if not context_text.strip():
+        raise ValueError("No relevant context found from selected materials")
+
+    if not (request.include_mcq or request.include_scenario_written or request.include_conceptual_written):
+        raise ValueError("Select at least one question section for exam generation")
+
+    section_rules = []
+    if request.include_mcq:
+        section_rules.append(
+            f"""===MCQ===
+Generate exactly {request.num_mcq_questions} MCQs.
+Format each as:
+1. Question text
+A) Option A
+B) Option B
+C) Option C
+D) Option D
+Correct: A|B|C|D
+Marks: <number>"""
+        )
+    if request.include_scenario_written:
+        section_rules.append(
+            f"""===WRITTEN_SCENARIO===
+Generate exactly {request.num_scenario_questions} scenario-based written questions.
+Format each as:
+1. Question text
+Marks: <number>"""
+        )
+    if request.include_conceptual_written:
+        section_rules.append(
+            f"""===WRITTEN_CONCEPTUAL===
+Generate exactly {request.num_conceptual_questions} conceptual/theoretical written questions.
+Format each as:
+1. Question text
+Marks: <number>"""
+        )
+
+    prompt = f"""
+You are generating a professional exam paper for {course_name}.
+Exam title: {request.exam_name}
+Total marks target: {request.total_marks}
+Difficulty instruction: {_difficulty_instruction(request.difficulty or "Medium")}
+Topic focus: {request.topic or "the course material"}
+Emphasize: {request.emphasize or "None"}
+Additional instructions: {request.additional_instructions or "None"}
+
+Use ONLY this material context:
+{context_text}
+
+Requirements:
+- Produce a mixed exam by default, but strictly follow enabled sections below.
+- Ensure marks can be distributed across the entire exam as one paper total.
+- Distribute marks according to difficulty level of the question, one section can have questions with different marks.
+- Keep questions clear, exam-appropriate, and non-repetitive.
+- Return ONLY the exact sections below, in this exact order.
+
+{chr(10).join(section_rules)}
+===MARKING_KEY===
+Provide:
+1) MCQ answer key by number (if MCQ exists)
+2) concise marking points for written sections.
+"""
+
+    llm = ChatGroq(model="llama-3.3-70b-versatile", api_key=groq_api_key)
+    raw_text = llm.invoke(prompt).content
+    parsed = _parse_exam_response(raw_text)
+
+    total_questions = (
+        len(parsed["mcq_questions"])
+        + len(parsed["scenario_questions"])
+        + len(parsed["conceptual_questions"])
+    )
+    if total_questions == 0:
+        raise ValueError("Failed to parse generated exam. Please retry with clearer instructions.")
+
+    parsed = _redistribute_exam_marks(parsed, request.total_marks)
+
+    return {
+        "raw_text": raw_text,
+        "parsed": parsed,
+    }
 
 
 @router.post("/generate-quiz/", response_model=QuizGenerationResponse)
@@ -184,6 +446,7 @@ async def generate_quiz(
             max_marks=request.max_marks,
             course_name=course.name,
             difficulty=request.difficulty,
+            question_type=request.question_type,
             emphasize=request.emphasize,
             topic=request.topic
         )
@@ -316,6 +579,7 @@ async def generate_assignment(
             num_questions=request.num_questions,
             course_name=course.name,
             difficulty=request.difficulty,
+            question_type=request.question_type,
             emphasize=request.emphasize,
             topic=request.topic
         )
@@ -473,6 +737,148 @@ async def generate_assignment(
             status_code=500,
             detail=f"Assignment generation failed: {str(e)}"
         )
+
+
+@router.post("/generate-exam/", response_model=ExamGenerationResponse)
+async def generate_exam(
+    request: ExamGenerationRequest,
+    db: Session = Depends(get_db),
+    current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
+):
+    """Generate a downloadable exam paper without timeline/database persistence."""
+    print(f"\n{'='*60}")
+    print("[API] Exam Generation Request")
+    print(f"{'='*60}")
+    print(f"[API] User: {current_user.email} (Role: {current_user.role})")
+    print(f"[API] Exam Name: {request.exam_name}")
+    print(f"[API] Total Marks: {request.total_marks}")
+    print(f"[API] Difficulty: {request.difficulty}")
+    print(f"[API] Include MCQ: {request.include_mcq} ({request.num_mcq_questions})")
+    print(f"[API] Include Scenario: {request.include_scenario_written} ({request.num_scenario_questions})")
+    print(f"[API] Include Conceptual: {request.include_conceptual_written} ({request.num_conceptual_questions})")
+    print(f"[API] Additional Instructions: {request.additional_instructions}")
+    print(f"[API] Emphasize: {request.emphasize}")
+    print(f"[API] Selected PDF IDs: {request.course_upload_ids}")
+    print(f"{'='*60}\n")
+
+    if current_user.role != UserRole.FACULTY:
+        raise HTTPException(status_code=403, detail="Only faculty members can generate exams")
+
+    if not (request.include_mcq or request.include_scenario_written or request.include_conceptual_written):
+        raise HTTPException(status_code=400, detail="Select at least one exam section to generate")
+
+    uploads = []
+    pdf_paths: list[str] = []
+    course = None
+
+    from app.api.functions import course as course_functions
+    for upload_id in request.course_upload_ids:
+        upload = await upload_functions.get_course_upload_by_id(db, upload_id)
+        if not upload:
+            raise HTTPException(status_code=404, detail=f"Course material not found: {upload_id}")
+        if not upload.name.lower().endswith(".pdf"):
+            raise HTTPException(status_code=400, detail=f"Material {upload_id} is not a PDF")
+        path = Path(upload.location)
+        if not path.exists():
+            raise HTTPException(status_code=404, detail=f"PDF file not found at {upload.location}")
+
+        if course is None:
+            course = await course_functions.get_course_with_instructor(db, upload.course_id)
+            if not course:
+                raise HTTPException(status_code=404, detail="Course not found")
+            if course.instructor_id != current_user.id:
+                raise HTTPException(status_code=403, detail="You can only generate exams for your own courses")
+        elif upload.course_id != course.id:
+            raise HTTPException(status_code=400, detail="All selected PDFs must belong to the same course")
+
+        uploads.append(upload)
+        pdf_paths.append(str(path))
+        print(f"[API] Using PDF source: {upload.name} ({path})")
+
+    temp_dir = Path(tempfile.mkdtemp(prefix="exam_gen_"))
+    safe_exam_name = _safe_name(request.exam_name)
+    exam_docx_path = temp_dir / f"{safe_exam_name}_{uuid4().hex[:8]}.docx"
+    marking_docx_path = temp_dir / f"{safe_exam_name}_MarkingKey_{uuid4().hex[:8]}.docx"
+
+    try:
+        print("[API] Generating exam content with AI...")
+        generated = _generate_exam_from_pdfs(pdf_paths, request, course.name)
+        parsed = generated["parsed"]
+        marking_parts = _split_marking_key(parsed.get("marking_key_text", ""))
+        print(
+            f"[API] Generated sections: MCQ={len(parsed['mcq_questions'])}, "
+            f"Scenario={len(parsed['scenario_questions'])}, Conceptual={len(parsed['conceptual_questions'])}"
+        )
+
+        create_exam_docx(
+            exam_name=request.exam_name,
+            exam_description=request.exam_description,
+            course_name=course.name,
+            instructor_name=f"{course.instructor.first_name} {course.instructor.last_name}",
+            course_id=str(course.id),
+            total_marks=request.total_marks,
+            duration_minutes=request.duration_minutes,
+            additional_instructions=request.additional_instructions,
+            mcq_questions=parsed["mcq_questions"],
+            scenario_questions=parsed["scenario_questions"],
+            conceptual_questions=parsed["conceptual_questions"],
+            output_path=str(exam_docx_path),
+        )
+
+        with open(exam_docx_path, "rb") as file_handle:
+            exam_file_base64 = base64.b64encode(file_handle.read()).decode("utf-8")
+
+        marking_file_name = None
+        marking_file_base64 = None
+        if request.include_marking_key:
+            create_exam_marking_key_docx(
+                exam_name=request.exam_name,
+                course_name=course.name,
+                instructor_name=f"{course.instructor.first_name} {course.instructor.last_name}",
+                course_id=str(course.id),
+                total_marks=request.total_marks,
+                mcq_questions=parsed["mcq_questions"],
+                scenario_questions=parsed["scenario_questions"],
+                conceptual_questions=parsed["conceptual_questions"],
+                mcq_key_text=marking_parts.get("mcq", ""),
+                scenario_key_text=marking_parts.get("scenario", ""),
+                conceptual_key_text=marking_parts.get("conceptual", ""),
+                output_path=str(marking_docx_path),
+            )
+            with open(marking_docx_path, "rb") as file_handle:
+                marking_file_base64 = base64.b64encode(file_handle.read()).decode("utf-8")
+            marking_file_name = f"{safe_exam_name}_MarkingKey.docx"
+            print(f"[API] Marking key generated: {marking_file_name}")
+
+        print("[API] Exam generation completed successfully.")
+
+        return ExamGenerationResponse(
+            exam_name=request.exam_name,
+            total_marks=request.total_marks,
+            file_name=f"{safe_exam_name}.docx",
+            file_base64=exam_file_base64,
+            marking_key_file_name=marking_file_name,
+            marking_key_file_base64=marking_file_base64,
+            sections={
+                "mcq_questions": parsed["mcq_questions"],
+                "scenario_questions": parsed["scenario_questions"],
+                "conceptual_questions": parsed["conceptual_questions"],
+            },
+            raw_text=generated["raw_text"],
+        )
+    except ValueError as error:
+        print(f"[API ERROR] Exam generation value error: {str(error)}")
+        raise HTTPException(status_code=400, detail=str(error))
+    except HTTPException:
+        raise
+    except Exception as error:
+        print(f"[API ERROR] Exam generation failed: {str(error)}")
+        raise HTTPException(status_code=500, detail=f"Exam generation failed: {str(error)}")
+    finally:
+        try:
+            shutil.rmtree(temp_dir, ignore_errors=True)
+        except Exception:
+            pass
 
 
 @router.get("/check-pdf-materials/{course_id}/")

@@ -11,6 +11,7 @@ import { API_BASE_URL } from "@/lib/api";
 interface AIAssistantModalProps {
   isActive: boolean;
   courseId: number;
+  userRole: "Student" | "Faculty" | "Admin";
   pdfMaterials: CourseUpload[];
   onClose: () => void;
   onSuccess?: () => void;
@@ -19,11 +20,12 @@ interface AIAssistantModalProps {
 export default function AIAssistantModal({
   isActive,
   courseId,
+  userRole,
   pdfMaterials,
   onClose,
   onSuccess,
 }: AIAssistantModalProps) {
-  const [activeTab, setActiveTab] = useState<"quiz" | "assignment">("quiz");
+  const [activeTab, setActiveTab] = useState<"quiz" | "assignment" | "exam">("quiz");
   const [selectedPdf, setSelectedPdf] = useState<number | null>(null);
   const [numQuestions, setNumQuestions] = useState<number | "">(5);
   const [maxMarks, setMaxMarks] = useState<number | string>("");
@@ -55,6 +57,26 @@ export default function AIAssistantModal({
   const [assignmentGenerationStatus, setAssignmentGenerationStatus] = useState<string>("");
   const [generatedAssignment, setGeneratedAssignment] = useState<any>(null);
   const [assignmentError, setAssignmentError] = useState<string | null>(null);
+  // Exam generation state
+  const [examPdfIds, setExamPdfIds] = useState<number[]>([]);
+  const [examName, setExamName] = useState("Mid Term Exam");
+  const [examDescription, setExamDescription] = useState("");
+  const [examTotalMarks, setExamTotalMarks] = useState<number | string>("");
+  const [examDifficulty, setExamDifficulty] = useState<"Easy" | "Medium" | "Hard">("Medium");
+  const [examIncludeMcq, setExamIncludeMcq] = useState(true);
+  const [examIncludeScenario, setExamIncludeScenario] = useState(true);
+  const [examIncludeConceptual, setExamIncludeConceptual] = useState(true);
+  const [examMcqCount, setExamMcqCount] = useState<number | string>(10);
+  const [examScenarioCount, setExamScenarioCount] = useState<number | string>(3);
+  const [examConceptualCount, setExamConceptualCount] = useState<number | string>(3);
+  const [examAdditionalInstructions, setExamAdditionalInstructions] = useState("");
+  const [examEmphasize, setExamEmphasize] = useState("");
+  const [examDurationMinutes, setExamDurationMinutes] = useState<number | string>("");
+  const [examIncludeMarkingKey, setExamIncludeMarkingKey] = useState(true);
+  const [isGeneratingExam, setIsGeneratingExam] = useState(false);
+  const [examGenerationStatus, setExamGenerationStatus] = useState<string>("");
+  const [generatedExam, setGeneratedExam] = useState<any>(null);
+  const [examError, setExamError] = useState<string | null>(null);
 
   // Reset state when modal opens/closes
   useEffect(() => {
@@ -86,6 +108,24 @@ export default function AIAssistantModal({
       setGeneratedAssignment(null);
       setAssignmentError(null);
       setAssignmentGenerationStatus("");
+      setExamPdfIds([]);
+      setExamName("Mid Term Exam");
+      setExamDescription("");
+      setExamTotalMarks("");
+      setExamDifficulty("Medium");
+      setExamIncludeMcq(true);
+      setExamIncludeScenario(true);
+      setExamIncludeConceptual(true);
+      setExamMcqCount(10);
+      setExamScenarioCount(3);
+      setExamConceptualCount(3);
+      setExamAdditionalInstructions("");
+      setExamEmphasize("");
+      setExamDurationMinutes("");
+      setExamIncludeMarkingKey(true);
+      setGeneratedExam(null);
+      setExamError(null);
+      setExamGenerationStatus("");
     }
   }, [isActive]);
 
@@ -234,6 +274,7 @@ export default function AIAssistantModal({
         assignment_name: assignmentName || "Assignment",
         assignment_description: assignmentDescription || null,
         difficulty: assignmentDifficulty,
+        question_type: assignmentQuestionType,
         emphasize: assignmentEmphasize || null,
         deadline: new Date(assignmentDeadline).toISOString(),
         topic: "the course material",
@@ -297,6 +338,103 @@ export default function AIAssistantModal({
     }
   };
 
+  const handleToggleExamPdf = (pdfId: number, checked: boolean) => {
+    if (checked) {
+      setExamPdfIds((prev) => (prev.includes(pdfId) ? prev : [...prev, pdfId]));
+      return;
+    }
+    setExamPdfIds((prev) => prev.filter((id) => id !== pdfId));
+  };
+
+  const handleGenerateExam = async () => {
+    if (examPdfIds.length === 0) {
+      setExamError("Please select at least one PDF file");
+      return;
+    }
+    if (!examTotalMarks || parseInt(examTotalMarks as string) < 1) {
+      setExamError("Please provide valid total marks");
+      return;
+    }
+    if (!examIncludeMcq && !examIncludeScenario && !examIncludeConceptual) {
+      setExamError("Select at least one section type");
+      return;
+    }
+
+    setIsGeneratingExam(true);
+    setExamError(null);
+    setGeneratedExam(null);
+    setExamGenerationStatus("📄 Preparing exam generation...");
+
+    try {
+      const token = localStorage.getItem("auth_token");
+      if (!token) throw new Error("Not authenticated");
+
+      const response = await fetch(`${API_BASE_URL}/ai-assistant/generate-exam/`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          course_upload_ids: examPdfIds,
+          exam_name: examName || "Mid Term Exam",
+          exam_description: examDescription || null,
+          total_marks: parseInt(examTotalMarks as string),
+          difficulty: examDifficulty,
+          include_mcq: examIncludeMcq,
+          include_scenario_written: examIncludeScenario,
+          include_conceptual_written: examIncludeConceptual,
+          num_mcq_questions: examIncludeMcq ? (parseInt(examMcqCount as string) || 0) : 0,
+          num_scenario_questions: examIncludeScenario ? (parseInt(examScenarioCount as string) || 0) : 0,
+          num_conceptual_questions: examIncludeConceptual ? (parseInt(examConceptualCount as string) || 0) : 0,
+          additional_instructions: examAdditionalInstructions || null,
+          emphasize: examEmphasize || null,
+          topic: "the course material",
+          duration_minutes: examDurationMinutes ? parseInt(examDurationMinutes as string) : null,
+          include_marking_key: examIncludeMarkingKey,
+        }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.detail || "Failed to generate exam");
+      }
+
+      const data = await response.json();
+      setGeneratedExam(data);
+      setExamGenerationStatus("✅ Exam generated successfully");
+
+      if (data.file_base64 && data.file_name) {
+        const examBlob = base64ToBlob(data.file_base64, "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+        const examUrl = window.URL.createObjectURL(examBlob);
+        const examAnchor = document.createElement("a");
+        examAnchor.href = examUrl;
+        examAnchor.download = data.file_name;
+        document.body.appendChild(examAnchor);
+        examAnchor.click();
+        window.URL.revokeObjectURL(examUrl);
+        document.body.removeChild(examAnchor);
+      }
+
+      if (data.marking_key_file_base64 && data.marking_key_file_name) {
+        const keyBlob = base64ToBlob(data.marking_key_file_base64, "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+        const keyUrl = window.URL.createObjectURL(keyBlob);
+        const keyAnchor = document.createElement("a");
+        keyAnchor.href = keyUrl;
+        keyAnchor.download = data.marking_key_file_name;
+        document.body.appendChild(keyAnchor);
+        keyAnchor.click();
+        window.URL.revokeObjectURL(keyUrl);
+        document.body.removeChild(keyAnchor);
+      }
+    } catch (err: any) {
+      setExamError(err.message || "Failed to generate exam");
+      setExamGenerationStatus("");
+    } finally {
+      setIsGeneratingExam(false);
+    }
+  };
+
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text);
     alert("Copied to clipboard!");
@@ -351,6 +489,18 @@ export default function AIAssistantModal({
           >
             Assignment Generation
           </button>
+          {userRole === "Faculty" && (
+            <button
+              onClick={() => setActiveTab("exam")}
+              className={`flex-1 py-3 px-6 font-semibold transition-colors ${
+                activeTab === "exam"
+                  ? "border-b-2 border-blue-600 text-blue-600 dark:text-blue-400"
+                  : "text-gray-600 dark:text-slate-400 hover:text-gray-800 dark:hover:text-slate-200"
+              }`}
+            >
+              Exam Generation
+            </button>
+          )}
         </div>
 
         {/* Content */}
@@ -658,7 +808,7 @@ export default function AIAssistantModal({
                 </>
               )}
             </div>
-          ) : (
+          ) : activeTab === "assignment" ? (
             <div className="space-y-4">
               {/* Info Box */}
               <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
@@ -924,6 +1074,159 @@ export default function AIAssistantModal({
                     </div>
                   )}
                 </>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
+                <p className="text-sm text-blue-800 dark:text-blue-200">
+                  <strong>Note:</strong> Exam generation creates downloadable DOCX files directly and does not save to timeline.
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium mb-2">Select source PDF materials (one or more)</label>
+                <div className="space-y-2 max-h-52 overflow-y-auto border rounded-md p-3 dark:border-slate-600">
+                  {pdfMaterials.map((pdf) => (
+                    <label key={pdf.id} className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={examPdfIds.includes(pdf.id)}
+                        onChange={(e) => handleToggleExamPdf(pdf.id, e.target.checked)}
+                        disabled={isGeneratingExam}
+                      />
+                      <span>{pdf.name}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium mb-2">Paper Name</label>
+                <input
+                  type="text"
+                  value={examName}
+                  onChange={(e) => setExamName(e.target.value)}
+                  className="w-full px-3 py-2 border rounded-md dark:bg-slate-700 dark:border-slate-600"
+                  placeholder="e.g. Mid Term Exam or Final Term Exam"
+                  disabled={isGeneratingExam}
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium mb-2">Exam Description (Optional)</label>
+                <textarea
+                  value={examDescription}
+                  onChange={(e) => setExamDescription(e.target.value)}
+                  className="w-full px-3 py-2 border rounded-md dark:bg-slate-700 dark:border-slate-600"
+                  rows={2}
+                  disabled={isGeneratingExam}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-sm font-medium mb-2">Total Marks *</label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={examTotalMarks}
+                    onChange={(e) => setExamTotalMarks(e.target.value)}
+                    className="w-full px-3 py-2 border rounded-md dark:bg-slate-700 dark:border-slate-600"
+                    disabled={isGeneratingExam}
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium mb-2">Duration (minutes, optional)</label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={examDurationMinutes}
+                    onChange={(e) => setExamDurationMinutes(e.target.value)}
+                    className="w-full px-3 py-2 border rounded-md dark:bg-slate-700 dark:border-slate-600"
+                    disabled={isGeneratingExam}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium mb-2">Difficulty: {examDifficulty}</label>
+                <input
+                  type="range"
+                  min="0"
+                  max="2"
+                  step="1"
+                  value={examDifficulty === "Easy" ? 0 : examDifficulty === "Medium" ? 1 : 2}
+                  onChange={(e) => {
+                    const val = parseInt(e.target.value);
+                    setExamDifficulty(val === 0 ? "Easy" : val === 1 ? "Medium" : "Hard");
+                  }}
+                  className="w-full"
+                  disabled={isGeneratingExam}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={examIncludeMcq} onChange={(e) => setExamIncludeMcq(e.target.checked)} disabled={isGeneratingExam} />
+                  Include MCQs
+                </label>
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={examIncludeScenario} onChange={(e) => setExamIncludeScenario(e.target.checked)} disabled={isGeneratingExam} />
+                  Include Scenario-Based
+                </label>
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={examIncludeConceptual} onChange={(e) => setExamIncludeConceptual(e.target.checked)} disabled={isGeneratingExam} />
+                  Include Conceptual
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <input type="number" min="0" value={examMcqCount} onChange={(e) => setExamMcqCount(e.target.value)} placeholder="MCQ count" className="w-full px-3 py-2 border rounded-md dark:bg-slate-700 dark:border-slate-600" disabled={isGeneratingExam || !examIncludeMcq} />
+                <input type="number" min="0" value={examScenarioCount} onChange={(e) => setExamScenarioCount(e.target.value)} placeholder="Scenario count" className="w-full px-3 py-2 border rounded-md dark:bg-slate-700 dark:border-slate-600" disabled={isGeneratingExam || !examIncludeScenario} />
+                <input type="number" min="0" value={examConceptualCount} onChange={(e) => setExamConceptualCount(e.target.value)} placeholder="Conceptual count" className="w-full px-3 py-2 border rounded-md dark:bg-slate-700 dark:border-slate-600" disabled={isGeneratingExam || !examIncludeConceptual} />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium mb-2">Additional Instructions (for students)</label>
+                <textarea
+                  value={examAdditionalInstructions}
+                  onChange={(e) => setExamAdditionalInstructions(e.target.value)}
+                  rows={3}
+                  className="w-full px-3 py-2 border rounded-md dark:bg-slate-700 dark:border-slate-600"
+                  disabled={isGeneratingExam}
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-2">Emphasize (A.I instructions)</label>
+                <input
+                  type="text"
+                  value={examEmphasize}
+                  onChange={(e) => setExamEmphasize(e.target.value)}
+                  className="w-full px-3 py-2 border rounded-md dark:bg-slate-700 dark:border-slate-600"
+                  disabled={isGeneratingExam}
+                />
+              </div>
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={examIncludeMarkingKey} onChange={(e) => setExamIncludeMarkingKey(e.target.checked)} disabled={isGeneratingExam} />
+                Include marking key download
+              </label>
+
+              <Button
+                label={isGeneratingExam ? "Generating..." : "Generate Exam"}
+                color="info"
+                onClick={handleGenerateExam}
+                disabled={isGeneratingExam || examPdfIds.length === 0 || !examTotalMarks}
+                className="w-full"
+              />
+              {examGenerationStatus && <p className="text-sm text-blue-600 dark:text-blue-400">{examGenerationStatus}</p>}
+              {examError && <p className="text-sm text-red-600 dark:text-red-400">{examError}</p>}
+              {generatedExam && (
+                <div className="bg-gray-50 dark:bg-slate-900 rounded-lg p-4 space-y-1">
+                  <p><strong>Exam:</strong> {generatedExam.exam_name}</p>
+                  <p><strong>Total Marks:</strong> {generatedExam.total_marks}</p>
+                  <p className="text-green-600 dark:text-green-400">Downloaded successfully.</p>
+                </div>
               )}
             </div>
           )}

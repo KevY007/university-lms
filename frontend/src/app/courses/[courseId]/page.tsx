@@ -659,7 +659,7 @@ export default function CourseViewPage() {
         <CardBox>
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-xl font-semibold">Course Timeline</h2>
-            {(user?.role === "Faculty" || user?.role === "Admin") && (
+            {user?.role === "Faculty" && (
               <div className="flex space-x-2">
                 <Button
                   icon={mdiRobotHappy}
@@ -1082,6 +1082,7 @@ export default function CourseViewPage() {
           <AIAssistantModal
             isActive={isAIAssistantModalActive}
             courseId={courseId}
+            userRole={user.role}
             pdfMaterials={courseMaterials.filter(m => m.name.toLowerCase().endsWith('.pdf'))}
             onClose={() => setIsAIAssistantModalActive(false)}
             onSuccess={loadAssignmentsAndQuizzes}
