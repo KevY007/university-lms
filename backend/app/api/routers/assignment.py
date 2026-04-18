@@ -42,6 +42,7 @@ async def create_assignment(
     lock_after_deadline: bool = Form(True),
     total_marks: str = Form("2.00"),
     requires_handwriting: bool = Form(False),
+    requires_typed_plagiarism: bool = Form(False),
     file: Optional[UploadFile] = File(default=None),
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
@@ -101,6 +102,7 @@ async def create_assignment(
         lock_after_deadline=lock_after_deadline,
         total_marks=total_marks,
         requires_handwriting=requires_handwriting,
+        requires_typed_plagiarism=requires_typed_plagiarism,
         assignment_file_id=assignment_file_id,
     )
 
@@ -163,6 +165,7 @@ async def update_assignment(
     lock_after_deadline: Optional[bool] = Form(None),
     total_marks: Optional[str] = Form(None),
     requires_handwriting: Optional[bool] = Form(None),
+    requires_typed_plagiarism: Optional[bool] = Form(None),
     file: Optional[UploadFile] = File(default=None),
     remove_file: bool = Form(False),
     db: Session = Depends(get_db),
@@ -232,6 +235,8 @@ async def update_assignment(
         update_dict['total_marks'] = total_marks
     if requires_handwriting is not None:
         update_dict['requires_handwriting'] = requires_handwriting
+    if requires_typed_plagiarism is not None:
+        update_dict['requires_typed_plagiarism'] = requires_typed_plagiarism
     if should_update_file:
         update_dict['assignment_file_id'] = file_id_to_set
     
@@ -287,31 +292,22 @@ async def create_assignment_submission(
     assignment = await assignment_functions.get_assignment_by_id(db, submission.assignment_id)
 
     # Queue forensic analysis as background task if required
-    if assignment.requires_handwriting:
-        # Create a new database session for the background task
-        from app.core.database import SessionLocal
-        from app.utils.task_manager import task_manager
-        import asyncio
-        import logging
-        logger = logging.getLogger(__name__)
+    from app.core.database import SessionLocal
+    from app.utils.task_manager import task_manager
+    import asyncio
+    import logging
+    logger = logging.getLogger(__name__)
 
+    if assignment.requires_handwriting:
         def run_forensics_background():
-            """Run forensic analysis in background with separate DB session"""
             bg_db = SessionLocal()
             try:
-                # Create new event loop for this thread
                 loop = asyncio.new_event_loop()
                 asyncio.set_event_loop(loop)
-
-                # Create and register the task
                 task = loop.create_task(forensic_analyzer.run_forensic_analysis(new_submission.id, bg_db))
                 task_manager.register_task(new_submission.id, task)
-
-                logger.info(f"[SUBMIT] 🚀 Forensic analysis task registered and started for submission {new_submission.id}")
-
-                # Run the task
+                logger.info(f"[SUBMIT] 🚀 Handwriting forensic analysis started for submission {new_submission.id}")
                 loop.run_until_complete(task)
-
             except asyncio.CancelledError:
                 logger.info(f"[FORENSICS] ⛔ Forensic analysis cancelled for submission {new_submission.id}")
             except Exception as e:
@@ -323,8 +319,30 @@ async def create_assignment_submission(
                     pass
                 bg_db.close()
 
-        # Add to FastAPI background tasks (non-blocking)
         background_tasks.add_task(run_forensics_background)
+
+    if assignment.requires_typed_plagiarism:
+        def run_text_plagiarism_background():
+            bg_db = SessionLocal()
+            try:
+                loop = asyncio.new_event_loop()
+                asyncio.set_event_loop(loop)
+                task = loop.create_task(forensic_analyzer.run_text_plagiarism_analysis(new_submission.id, bg_db))
+                task_manager.register_task(new_submission.id, task)
+                logger.info(f"[SUBMIT] 🚀 Text plagiarism analysis started for submission {new_submission.id}")
+                loop.run_until_complete(task)
+            except asyncio.CancelledError:
+                logger.info(f"[TEXT_PLAGIARISM] ⛔ Text plagiarism analysis cancelled for submission {new_submission.id}")
+            except Exception as e:
+                logger.error(f"[TEXT_PLAGIARISM] ❌ Background text plagiarism analysis failed: {e}")
+            finally:
+                try:
+                    loop.close()
+                except:
+                    pass
+                bg_db.close()
+
+        background_tasks.add_task(run_text_plagiarism_background)
 
     return new_submission
 

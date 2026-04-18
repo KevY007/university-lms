@@ -109,6 +109,12 @@ export default function SubmitAssignmentModal({
         </p>
       </div>
 
+      {assignment.requires_typed_plagiarism && (
+        <div className="mb-4 p-3 bg-blue-50 text-blue-700 rounded-md dark:bg-blue-900/20 dark:text-blue-400 text-sm">
+          Plagiarism check enabled. Submit a typed document (.txt, .docx, or .pdf). Your submission will be compared against other submissions.
+        </div>
+      )}
+
       <FormField label="Upload File" labelFor="file">
         {({ className }) => (
           <div>
@@ -117,6 +123,7 @@ export default function SubmitAssignmentModal({
               id="file"
               onChange={handleFileChange}
               className="hidden"
+              accept={assignment.requires_typed_plagiarism ? ".txt,.docx,.pdf" : undefined}
               disabled={isLocked || uploading}
             />
             <label
@@ -139,7 +146,9 @@ export default function SubmitAssignmentModal({
                 <div className="flex flex-col items-center space-y-2">
                   <span className="text-gray-500 dark:text-slate-400">Click to select file</span>
                   <span className="text-xs text-gray-400 dark:text-slate-500">
-                    or drag and drop
+                    {assignment.requires_typed_plagiarism
+                      ? "Accepted: .txt, .docx, .pdf"
+                      : "or drag and drop"}
                   </span>
                 </div>
               )}

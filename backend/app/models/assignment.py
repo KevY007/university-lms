@@ -19,6 +19,7 @@ class Assignment(ConcreteDataModel):
     total_marks = Column(Numeric(10, 2), nullable=False, default=2.00)
     assignment_file_id = Column(Integer, ForeignKey("course_uploads.id"), nullable=True)
     requires_handwriting = Column(Boolean, default=False, nullable=False)
+    requires_typed_plagiarism = Column(Boolean, default=False, nullable=False)
     
     # Relationships
     course = relationship("Course", foreign_keys=[course_id])

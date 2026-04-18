@@ -13,6 +13,7 @@ class AssignmentBase(BaseModel):
     total_marks: Decimal = Decimal("2.00")
     assignment_file_id: Optional[int] = None
     requires_handwriting: bool = False
+    requires_typed_plagiarism: bool = False
 
 
 class AssignmentCreate(AssignmentBase):
@@ -27,6 +28,7 @@ class AssignmentUpdate(BaseModel):
     total_marks: Optional[Decimal] = None
     assignment_file_id: Optional[int] = None
     requires_handwriting: Optional[bool] = None
+    requires_typed_plagiarism: Optional[bool] = None
 
 
 class Assignment(AssignmentBase):

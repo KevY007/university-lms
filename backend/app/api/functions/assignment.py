@@ -82,6 +82,7 @@ def create_assignment(db: Session, assignment: AssignmentCreate, created_by_id: 
         total_marks=assignment.total_marks,
         assignment_file_id=assignment.assignment_file_id,
         requires_handwriting=assignment.requires_handwriting,
+        requires_typed_plagiarism=assignment.requires_typed_plagiarism,
     )
     db.add(new_assignment)
     db.commit()

@@ -1096,6 +1096,7 @@ export interface Assignment {
   total_marks: string;
   assignment_file_id: number | null;
   requires_handwriting: boolean;
+  requires_typed_plagiarism: boolean;
   is_active: boolean;
   created_at: string;
   updated_at: string;
@@ -1527,6 +1528,7 @@ export async function createAssignmentWithFile(
   lockAfterDeadline: boolean,
   totalMarks: string,
   requiresHandwriting: boolean,
+  requiresTypedPlagiarism: boolean,
   file?: File
 ): Promise<Assignment> {
   const url = `${API_BASE_URL}/assignments/`;
@@ -1546,6 +1548,7 @@ export async function createAssignmentWithFile(
     formData.append('lock_after_deadline', lockAfterDeadline.toString());
     formData.append('total_marks', totalMarks);
     formData.append('requires_handwriting', requiresHandwriting.toString());
+    formData.append('requires_typed_plagiarism', requiresTypedPlagiarism.toString());
     if (file) {
       formData.append('file', file);
     }
@@ -1593,6 +1596,7 @@ export async function updateAssignmentWithFile(
   lockAfterDeadline?: boolean,
   totalMarks?: string,
   requiresHandwriting?: boolean,
+  requiresTypedPlagiarism?: boolean,
   file?: File,
   removeFile?: boolean
 ): Promise<Assignment> {
@@ -1621,6 +1625,9 @@ export async function updateAssignmentWithFile(
     }
     if (requiresHandwriting !== undefined) {
       formData.append('requires_handwriting', requiresHandwriting.toString());
+    }
+    if (requiresTypedPlagiarism !== undefined) {
+      formData.append('requires_typed_plagiarism', requiresTypedPlagiarism.toString());
     }
     if (file) {
       formData.append('file', file);
