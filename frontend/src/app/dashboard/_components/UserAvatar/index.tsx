@@ -1,34 +1,28 @@
-/* eslint-disable @next/next/no-img-element */
-// Why disabled:
-// avatars.dicebear.com provides svg avatars
-// next/image needs dangerouslyAllowSVG option for that
-
 import React, { ReactNode } from "react";
+import Avatar from "boring-avatars";
 
 type Props = {
-  username: string;
-  api?: string;
+  name: string;
+  variant?: "beam" | "marble" | "pixel" | "sunset" | "ring" | "bauhaus";
+  size?: number;
   className?: string;
   children?: ReactNode;
 };
 
 export default function UserAvatar({
-  username,
-  api = "avataaars",
+  name,
+  variant = "beam",
+  size = 40,
   className = "",
   children,
 }: Props) {
-  const avatarImage = `https://api.dicebear.com/7.x/${api}/svg?seed=${username.replace(
-    /[^a-z0-9]+/gi,
-    "-",
-  )}`;
-
   return (
     <div className={className}>
-      <img
-        src={avatarImage}
-        alt={username ?? undefined}
-        className="block h-auto w-full max-w-full rounded-full bg-gray-100 dark:bg-slate-800"
+      <Avatar
+        name={name}
+        variant={variant}
+        size={size}
+        colors={["#264653", "#2A9D8F", "#E9C46A", "#F4A261", "#E76F51"]}
       />
       {children}
     </div>

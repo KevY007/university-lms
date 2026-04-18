@@ -6,6 +6,7 @@ import SectionTitleLineWithButton from "../_components/Section/TitleLineWithButt
 import CardBox from "../_components/CardBox";
 import { useEffect, useState } from "react";
 import { fetchUser, User } from "@/lib/api";
+import UserAvatarCurrentUser from "../dashboard/_components/UserAvatar/CurrentUser";
 
 export default function ProfilePage() {
   const [user, setUser] = useState<User | null>(null);
@@ -60,9 +61,10 @@ export default function ProfilePage() {
       <CardBox>
         <div className="space-y-6">
           <div className="flex items-center space-x-6 pb-6 border-b dark:border-slate-700">
-            <div className="w-24 h-24 rounded-full bg-blue-500 flex items-center justify-center text-white text-3xl font-bold">
-              {getDisplayName(user).charAt(0).toUpperCase()}
-            </div>
+            {/* <div className="w-24 h-24 rounded-full bg-blue-500 flex items-center justify-center text-white text-3xl font-bold"> */}
+              {/* {getDisplayName(user).charAt(0).toUpperCase()} */}
+              <UserAvatarCurrentUser className="mr-3 inline-flex h-24 w-24" />
+            {/* </div> */}
             <div>
               <h2 className="text-2xl font-bold">{getDisplayName(user)}</h2>
               <p className="text-gray-600 dark:text-slate-400">{user.email}</p>

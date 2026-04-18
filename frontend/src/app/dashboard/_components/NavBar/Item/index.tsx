@@ -66,7 +66,7 @@ export default function NavBarItem({ item, ...props }: Props) {
         }`}
         onClick={handleMenuClick}
       >
-        {item.isCurrentUser && <UserAvatarCurrentUser className="mr-3 inline-flex h-6 w-6" />}
+        {item.isCurrentUser && <UserAvatarCurrentUser size={40} className="mr-3 inline-flex h-9 w-9" />}
         {item.icon && <Icon path={item.icon} className="transition-colors" />}
         <span
           className={`px-2 transition-colors ${
