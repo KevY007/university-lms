@@ -188,6 +188,7 @@ async def get_assignment_submission_with_details(db: Session, submission_id: int
     
     # Get writer verification status if forensic analysis completed
     writer_status = None
+    writer_score = None
     if db_submission.forensic_analysis_completed:
         verification = db.query(WriterVerificationResult).filter(
             WriterVerificationResult.submission_id == submission_id
@@ -203,14 +204,26 @@ async def get_assignment_submission_with_details(db: Session, submission_id: int
                 writer_status = "review_needed"
             else:
                 writer_status = verification.confidence_level
+            writer_score = float(verification.similarity_score) * 100
         else:
             # Forensic analysis completed but no writer verification exists
             # This can happen if writer verification failed/errored
             writer_status = "pending"
     
-    # Set the computed field on the ORM object
-    # This will be picked up by Pydantic serialization
+    # Plagiarism: highest similarity score across all checks for this submission
+    from sqlalchemy import func as sqlfunc
+    from app.models.handwriting_forensics import PlagiarismCheck
+    top_plagiarism = db.query(
+        sqlfunc.max(PlagiarismCheck.similarity_score)
+    ).filter(
+        PlagiarismCheck.submission_id == submission_id
+    ).scalar()
+
+    # Set the computed fields on the ORM object
+    # These will be picked up by Pydantic serialization
     db_submission.writer_verification_status = writer_status
+    db_submission.writer_similarity_score = writer_score
+    db_submission.plagiarism_score = float(top_plagiarism) if top_plagiarism is not None else None
     
     return db_submission
 
@@ -304,7 +317,7 @@ def get_submissions_by_assignment(db: Session, assignment_id: int, skip: int, li
     if assignment is None:
         raise HTTPException(status_code=404, detail="Assignment not found")
     
-    return (
+    submissions = (
         db.query(AssignmentSubmissionModel)
         .options(
             joinedload(AssignmentSubmissionModel.student),
@@ -319,6 +332,45 @@ def get_submissions_by_assignment(db: Session, assignment_id: int, skip: int, li
         .limit(limit)
         .all()
     )
+
+    # Attach forensic quick-overview scores to each submission
+    from app.models.handwriting_forensics import WriterVerificationResult, PlagiarismCheck
+    from sqlalchemy import func as sqlfunc
+
+    for sub in submissions:
+        # Writer verification status + similarity score
+        writer_status = None
+        writer_score = None
+        if sub.forensic_analysis_completed:
+            verification = db.query(WriterVerificationResult).filter(
+                WriterVerificationResult.submission_id == sub.id
+            ).first()
+            if verification:
+                if verification.flagged:
+                    writer_status = "flagged"
+                elif verification.confidence_level == "verified":
+                    writer_status = "verified"
+                elif verification.confidence_level in ["review_needed", "uncertain"]:
+                    writer_status = "review_needed"
+                else:
+                    writer_status = verification.confidence_level
+                # Convert 0-1 score to 0-100 percentage
+                writer_score = float(verification.similarity_score) * 100
+            else:
+                writer_status = "pending"
+
+        sub.writer_verification_status = writer_status
+        sub.writer_similarity_score = writer_score
+
+        # Plagiarism: highest similarity score across all checks for this submission
+        top_plagiarism = db.query(
+            sqlfunc.max(PlagiarismCheck.similarity_score)
+        ).filter(
+            PlagiarismCheck.submission_id == sub.id
+        ).scalar()
+        sub.plagiarism_score = float(top_plagiarism) if top_plagiarism is not None else None
+
+    return submissions
 
 
 def get_submissions_by_student(db: Session, student_id: int, skip: int, limit: int):

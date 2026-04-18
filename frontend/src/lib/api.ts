@@ -1135,6 +1135,9 @@ export interface AssignmentSubmission {
   forensic_analysis_at?: string | null;
   writer_verification_status?: string | null;
   forensic_progress?: number;  // 0-100 percentage
+  // Quick-overview forensic scores
+  writer_similarity_score?: number | null;  // 0-100 percentage
+  plagiarism_score?: number | null;         // 0-100 percentage (highest match)
 }
 
 export interface CreateAssignmentRequest {
@@ -2528,6 +2531,7 @@ export interface PlagiarismMatch {
   similarity_percent: number;
   matched_text_sample: string;
   matched_snippets?: string[];
+  assignment_name?: string | null;
 }
 
 export interface OCRAnalysis {
@@ -2595,6 +2599,11 @@ export interface ForensicReport {
   authenticity_analysis: AuthenticityAnalysis;
   quality_metrics: QualityMetrics;
   recommendation: string;
+  // Contextual metadata
+  assignment_title: string | null;
+  submission_time: string | null;
+  requires_handwriting: boolean | null;
+  requires_typed_plagiarism: boolean | null;
 }
 
 export interface AnalyzeSubmissionResponse {
@@ -2618,7 +2627,9 @@ export interface CourseForensicsStatistics {
 export interface FlaggedSubmission {
   submission_id: number;
   assignment_id: number;
+  assignment_title: string | null;
   student_id: number;
+  student_name: string | null;
   flagged_for: {
     plagiarism: boolean;
     authenticity: boolean;

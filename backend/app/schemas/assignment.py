@@ -109,6 +109,9 @@ class AssignmentSubmissionWithDetails(AssignmentSubmission):
     
     # Writer verification summary (computed field)
     writer_verification_status: Optional[str] = None  # "verified", "flagged", "review_needed", or None
+    # Quick-overview scores (computed fields)
+    writer_similarity_score: Optional[float] = None   # 0-100 percentage
+    plagiarism_score: Optional[float] = None          # 0-100 percentage (highest match found)
 
     class Config:
         from_attributes = True

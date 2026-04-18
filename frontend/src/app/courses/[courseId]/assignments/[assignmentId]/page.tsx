@@ -637,97 +637,7 @@ export default function AssignmentDetailPage() {
                 </div>
               )}
 
-              {/* Forensic Analysis Status */}
-              {assignment.requires_handwriting && studentSubmission.forensic_analysis_completed && (
-                <div className="p-4 border rounded-lg dark:border-slate-700 bg-purple-50 dark:bg-purple-900/20">
-                  <h4 className="font-semibold mb-2 flex items-center">
-                    <span className="mr-2">🔍</span>
-                    Forensic Analysis
-                  </h4>
-                  <div className="space-y-2 text-sm">
-                    <div className="flex items-center justify-between">
-                      <span className="text-gray-600 dark:text-slate-400">Handwriting Status:</span>
-                      <span className={`px-2 py-1 rounded text-xs font-semibold ${
-                        studentSubmission.writer_verification_status === 'verified'
-                          ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200'
-                          : studentSubmission.writer_verification_status === 'flagged'
-                          ? 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
-                          : studentSubmission.writer_verification_status === 'review_needed'
-                          ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200'
-                          : 'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-200'
-                      }`}>
-                        {studentSubmission.writer_verification_status === 'verified' && '✓ Verified'}
-                        {studentSubmission.writer_verification_status === 'flagged' && '⚠ Flagged'}
-                        {studentSubmission.writer_verification_status === 'review_needed' && '⚡ Review Needed'}
-                        {!studentSubmission.writer_verification_status && 'Pending'}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-gray-600 dark:text-slate-400">OCR Status:</span>
-                      <span className={`px-2 py-1 rounded text-xs ${
-                        studentSubmission.ocr_status === 'completed' 
-                          ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200' 
-                          : 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200'
-                      }`}>
-                        {studentSubmission.ocr_status || 'pending'}
-                      </span>
-                    </div>
-                    {studentSubmission.ocr_confidence != null && (
-                      <div className="flex items-center justify-between">
-                        <span className="text-gray-600 dark:text-slate-400">Recognition Confidence:</span>
-                        <span className="font-semibold">
-                          {parseFloat(studentSubmission.ocr_confidence).toFixed(1)}%
-                        </span>
-                      </div>
-                    )}
-                    <div className="flex items-center justify-between">
-                      <span className="text-gray-600 dark:text-slate-400">Analysis Date:</span>
-                      <span>
-                        {studentSubmission.forensic_analysis_at 
-                          ? new Date(studentSubmission.forensic_analysis_at).toLocaleDateString() 
-                          : 'N/A'}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              )}
 
-              {assignment.requires_handwriting && !studentSubmission.forensic_analysis_completed && (
-                <div className="p-4 border rounded-lg dark:border-slate-700 bg-yellow-50 dark:bg-yellow-900/20">
-                  <div className="flex items-center mb-3">
-                    <div className="animate-spin mr-2">⏳</div>
-                    <span className="text-sm font-semibold text-gray-700 dark:text-slate-300">
-                      {studentSubmission.forensic_progress >= 75 && 'Step 4/4: Checking for plagiarism...'}
-                      {studentSubmission.forensic_progress >= 50 && studentSubmission.forensic_progress < 75 && 'Step 3/4: Verifying writer identity...'}
-                      {studentSubmission.forensic_progress >= 25 && studentSubmission.forensic_progress < 50 && 'Step 2/4: Running OCR text extraction...'}
-                      {studentSubmission.forensic_progress > 0 && studentSubmission.forensic_progress < 25 && 'Step 1/4: Extracting handwriting features...'}
-                      {(!studentSubmission.forensic_progress || studentSubmission.forensic_progress === 0) && 'Forensic analysis queued...'}
-                    </span>
-                  </div>
-                  
-                  {/* Progress Bar */}
-                  <div className="w-full bg-gray-200 rounded-full h-2.5 dark:bg-gray-700 overflow-hidden">
-                    <div 
-                      className="bg-blue-600 h-2.5 rounded-full transition-all duration-500 ease-in-out"
-                      style={{ width: `${studentSubmission.forensic_progress || 0}%` }}
-                    ></div>
-                  </div>
-                  
-                  <div className="flex items-center justify-between mt-2">
-                    <span className="text-xs font-medium text-gray-600 dark:text-slate-400">
-                      Progress: {studentSubmission.forensic_progress || 0}%
-                    </span>
-                    <span className="text-xs text-blue-600 dark:text-blue-400">
-                      {studentSubmission.forensic_progress >= 75 && 'Almost done...'}
-                      {studentSubmission.forensic_progress >= 50 && studentSubmission.forensic_progress < 75 && 'Processing...'}
-                      {studentSubmission.forensic_progress >= 25 && studentSubmission.forensic_progress < 50 && 'Analyzing...'}
-                      {studentSubmission.forensic_progress > 0 && studentSubmission.forensic_progress < 25 && 'Starting...'}
-                      {(!studentSubmission.forensic_progress || studentSubmission.forensic_progress === 0) && 'Initializing...'}
-                    </span>
-                  </div>
-                </div>
-              )}
-              
               {!isLocked && (
                 <div className="flex justify-center">
                   <Button
@@ -913,46 +823,49 @@ export default function AssignmentDetailPage() {
                         </div>
                       )}
                       
-                      {/* Forensic Analysis Status for Faculty */}
-                      {assignment.requires_handwriting && submission.forensic_analysis_completed && (
+                      {/* Forensic / Plagiarism Analysis Quick Summary for Faculty */}
+                      {(assignment.requires_handwriting || assignment.requires_typed_plagiarism) && submission.forensic_analysis_completed && (
                         <div className="p-3 border rounded-lg dark:border-slate-700 bg-purple-50 dark:bg-purple-900/20">
                           <h5 className="font-semibold mb-2 flex items-center text-sm">
                             <span className="mr-2">🔍</span>
-                            Forensic Analysis
+                            Analysis Summary
                           </h5>
                           <div className="space-y-1 text-xs">
-                            <div className="flex items-center justify-between">
-                              <span className="text-gray-600 dark:text-slate-400">Handwriting Status:</span>
-                              <span className={`px-2 py-0.5 rounded font-semibold ${
-                                submission.writer_verification_status === 'verified'
-                                  ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200'
-                                  : submission.writer_verification_status === 'flagged'
-                                  ? 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
-                                  : submission.writer_verification_status === 'review_needed'
-                                  ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200'
-                                  : 'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-200'
-                              }`}>
-                                {submission.writer_verification_status === 'verified' && '✓ Verified'}
-                                {submission.writer_verification_status === 'flagged' && '⚠ Flagged'}
-                                {submission.writer_verification_status === 'review_needed' && '⚡ Review Needed'}
-                                {!submission.writer_verification_status && 'Pending'}
-                              </span>
-                            </div>
-                            <div className="flex items-center justify-between">
-                              <span className="text-gray-600 dark:text-slate-400">OCR Status:</span>
-                              <span className={`px-2 py-0.5 rounded ${
-                                submission.ocr_status === 'completed' 
-                                  ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200' 
-                                  : 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200'
-                              }`}>
-                                {submission.ocr_status || 'pending'}
-                              </span>
-                            </div>
-                            {submission.ocr_confidence != null && (
+                            {/* Writer Authentication — only if handwriting enabled */}
+                            {assignment.requires_handwriting && (
                               <div className="flex items-center justify-between">
-                                <span className="text-gray-600 dark:text-slate-400">OCR Confidence:</span>
-                                <span className="font-semibold">
-                                  {parseFloat(submission.ocr_confidence).toFixed(1)}%
+                                <span className="text-gray-600 dark:text-slate-400">Writer Auth:</span>
+                                <span className={`font-bold ${
+                                  submission.writer_similarity_score != null
+                                    ? submission.writer_similarity_score >= 60
+                                      ? 'text-green-700 dark:text-green-400'
+                                      : submission.writer_similarity_score >= 35
+                                      ? 'text-yellow-700 dark:text-yellow-400'
+                                      : 'text-red-700 dark:text-red-400'
+                                    : 'text-gray-500 dark:text-gray-400'
+                                }`}>
+                                  {submission.writer_similarity_score != null
+                                    ? `${submission.writer_similarity_score.toFixed(1)}%`
+                                    : '—'}
+                                </span>
+                              </div>
+                            )}
+                            {/* Plagiarism — only if typed plagiarism or handwriting enabled */}
+                            {(assignment.requires_typed_plagiarism || assignment.requires_handwriting) && (
+                              <div className="flex items-center justify-between">
+                                <span className="text-gray-600 dark:text-slate-400">Plagiarism:</span>
+                                <span className={`font-bold ${
+                                  submission.plagiarism_score != null
+                                    ? submission.plagiarism_score >= 70
+                                      ? 'text-red-700 dark:text-red-400'
+                                      : submission.plagiarism_score >= 40
+                                      ? 'text-yellow-700 dark:text-yellow-400'
+                                      : 'text-green-700 dark:text-green-400'
+                                    : 'text-gray-500 dark:text-gray-400'
+                                }`}>
+                                  {submission.plagiarism_score != null
+                                    ? `${submission.plagiarism_score.toFixed(1)}%`
+                                    : '—'}
                                 </span>
                               </div>
                             )}
@@ -961,19 +874,19 @@ export default function AssignmentDetailPage() {
                                 href={`/dashboard/forensics/review/${submission.id}`}
                                 className="text-blue-600 dark:text-blue-400 hover:underline"
                               >
-                                View Full Forensic Report →
+                                View Full Report →
                               </a>
                             </div>
                           </div>
                         </div>
                       )}
 
-                      {assignment.requires_handwriting && !submission.forensic_analysis_completed && (
+                      {(assignment.requires_handwriting || assignment.requires_typed_plagiarism) && !submission.forensic_analysis_completed && (
                         <div className="p-3 border rounded-lg dark:border-slate-700 bg-yellow-50 dark:bg-yellow-900/20">
                           <div className="flex items-center text-xs">
                             <span className="mr-2">⏳</span>
                             <span className="text-gray-600 dark:text-slate-400">
-                              Forensic analysis pending...
+                              {assignment.requires_handwriting ? 'Forensic analysis' : 'Plagiarism check'} pending...
                             </span>
                           </div>
                         </div>
