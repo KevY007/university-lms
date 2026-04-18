@@ -2,6 +2,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import SessionLocal
 from app.seeders.admin_seeder import AdminSeeder
+from app.seeders.course_seeder import CourseSeeder
 
 
 class DatabaseSeeder:
@@ -19,7 +20,7 @@ class DatabaseSeeder:
                 db,
                 [
                     AdminSeeder,
-                    # Add more seeders here
+                    CourseSeeder,
                 ],
             )
         finally:

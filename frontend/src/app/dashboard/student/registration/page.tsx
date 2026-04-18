@@ -26,6 +26,12 @@ function semesterLabel(course: Course): string {
   return `${course.semester} ${course.year}`;
 }
 
+const TIME_SLOT_LABELS: Record<string, string> = {
+  "08:30-10:30": "8:30–10:30 AM",
+  "11:00-13:00": "11:00 AM–1:00 PM",
+  "13:30-15:30": "1:30–3:30 PM",
+};
+
 function scheduleLabel(course: Course): string {
   const parts: string[] = [];
   if (course.schedule_days) {
@@ -37,7 +43,9 @@ function scheduleLabel(course: Course): string {
       parts.push(course.schedule_days);
     }
   }
-  if (course.schedule_time) parts.push(course.schedule_time);
+  if (course.schedule_time) {
+    parts.push(TIME_SLOT_LABELS[course.schedule_time] ?? course.schedule_time);
+  }
   if (course.room_number) parts.push(course.room_number);
   return parts.join(" · ");
 }

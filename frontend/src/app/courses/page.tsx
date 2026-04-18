@@ -33,12 +33,37 @@ import { Field, Formik } from "formik";
 import EnrollModalWithDrag from "./EnrollModalWithDrag";
 import UnenrollModalWithDrag from "./UnenrollModalWithDrag";
 
+// ── Constants ────────────────────────────────────────────────────
+
+const WEEK_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+const TIME_SLOTS = [
+  { label: "Slot 1: 8:30 AM – 10:30 AM", value: "08:30-10:30" },
+  { label: "Slot 2: 11:00 AM – 1:00 PM",  value: "11:00-13:00" },
+  { label: "Slot 3: 1:30 PM – 3:30 PM",   value: "13:30-15:30" },
+];
+
+function parseDaysArray(raw: string): string[] {
+  try {
+    const parsed = JSON.parse(raw || "[]");
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return raw ? raw.split(",").map(s => s.trim()).filter(Boolean) : [];
+  }
+}
+
 // ── Helpers ──────────────────────────────────────────────────────
 
 function semesterLabel(course: Course): string {
   if (!course.semester || !course.year) return "";
   return `${course.semester} ${course.year}`;
 }
+
+const TIME_SLOT_LABELS: Record<string, string> = {
+  "08:30-10:30": "8:30–10:30 AM",
+  "11:00-13:00": "11:00 AM–1:00 PM",
+  "13:30-15:30": "1:30–3:30 PM",
+};
 
 function scheduleLabel(course: Course): string {
   const parts: string[] = [];
@@ -50,7 +75,9 @@ function scheduleLabel(course: Course): string {
       parts.push(course.schedule_days);
     }
   }
-  if (course.schedule_time) parts.push(course.schedule_time);
+  if (course.schedule_time) {
+    parts.push(TIME_SLOT_LABELS[course.schedule_time] ?? course.schedule_time);
+  }
   if (course.room_number) parts.push(course.room_number);
   return parts.join(" · ");
 }
@@ -522,7 +549,7 @@ export default function CoursesPage() {
               semester: semConfig?.current_semester || "Spring",
               year: semConfig?.current_year || 2026,
               room_number: "",
-              schedule_days: "",
+              schedule_days: "[]",
               schedule_time: "",
               max_seats: 30,
               prerequisite_names: "",
@@ -534,7 +561,7 @@ export default function CoursesPage() {
               year: typeof values.year === 'string' ? parseInt(values.year) : values.year,
             })}
           >
-            {({ submitForm }) => (
+            {({ submitForm, values, setFieldValue }) => (
               <CardBoxModal
                 title="Add New Course"
                 buttonColor="info"
@@ -582,11 +609,38 @@ export default function CoursesPage() {
                     {({ className }: { className: string }) => <Field name="max_seats" id="max_seats" type="number" className={className} />}
                   </FormField>
                 </div>
-                <FormField label="Schedule Days" labelFor="schedule_days">
-                  {({ className }: { className: string }) => <Field name="schedule_days" id="schedule_days" placeholder='e.g. Mon, Wed, Fri' className={className} />}
-                </FormField>
-                <FormField label="Schedule Time" labelFor="schedule_time">
-                  {({ className }: { className: string }) => <Field name="schedule_time" id="schedule_time" placeholder="e.g. 09:00-10:30" className={className} />}
+                <div className="mb-4">
+                  <label className="block text-sm font-medium mb-2">Schedule Days</label>
+                  <div className="flex flex-wrap gap-3">
+                    {WEEK_DAYS.map(day => {
+                      const selected = parseDaysArray(values.schedule_days);
+                      const checked = selected.includes(day);
+                      return (
+                        <label key={day} className="flex items-center gap-1.5 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => {
+                              const next = checked ? selected.filter(d => d !== day) : [...selected, day];
+                              setFieldValue("schedule_days", JSON.stringify(next));
+                            }}
+                            className="rounded"
+                          />
+                          <span className="text-sm font-medium">{day}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+                <FormField label="Time Slot" labelFor="schedule_time">
+                  {({ className }: { className: string }) => (
+                    <Field name="schedule_time" id="schedule_time" component="select" className={className}>
+                      <option value="">Select a time slot...</option>
+                      {TIME_SLOTS.map(s => (
+                        <option key={s.value} value={s.value}>{s.label}</option>
+                      ))}
+                    </Field>
+                  )}
                 </FormField>
                 <FormField label="Prerequisites (comma-separated course names)" labelFor="prerequisite_names">
                   {({ className }: { className: string }) => <Field name="prerequisite_names" id="prerequisite_names" placeholder="e.g. Programming Fundamentals, Data Structures" className={className} />}
@@ -606,14 +660,14 @@ export default function CoursesPage() {
               semester: selectedCourse.semester || "",
               year: selectedCourse.year || 2026,
               room_number: selectedCourse.room_number || "",
-              schedule_days: selectedCourse.schedule_days || "",
+              schedule_days: selectedCourse.schedule_days || "[]",
               schedule_time: selectedCourse.schedule_time || "",
               max_seats: selectedCourse.max_seats || 30,
               prerequisite_names: selectedCourse.prerequisite_names || "",
             }}
             onSubmit={handleEditCourse}
           >
-            {({ submitForm }) => (
+            {({ submitForm, values, setFieldValue }) => (
               <CardBoxModal
                 title="Edit Course"
                 buttonColor="info"
@@ -665,11 +719,38 @@ export default function CoursesPage() {
                     {({ className }: { className: string }) => <Field name="max_seats" id="max_seats" type="number" className={className} />}
                   </FormField>
                 </div>
-                <FormField label="Schedule Days" labelFor="schedule_days">
-                  {({ className }: { className: string }) => <Field name="schedule_days" id="schedule_days" className={className} />}
-                </FormField>
-                <FormField label="Schedule Time" labelFor="schedule_time">
-                  {({ className }: { className: string }) => <Field name="schedule_time" id="schedule_time" className={className} />}
+                <div className="mb-4">
+                  <label className="block text-sm font-medium mb-2">Schedule Days</label>
+                  <div className="flex flex-wrap gap-3">
+                    {WEEK_DAYS.map(day => {
+                      const selected = parseDaysArray(values.schedule_days);
+                      const checked = selected.includes(day);
+                      return (
+                        <label key={day} className="flex items-center gap-1.5 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => {
+                              const next = checked ? selected.filter(d => d !== day) : [...selected, day];
+                              setFieldValue("schedule_days", JSON.stringify(next));
+                            }}
+                            className="rounded"
+                          />
+                          <span className="text-sm font-medium">{day}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+                <FormField label="Time Slot" labelFor="schedule_time">
+                  {({ className }: { className: string }) => (
+                    <Field name="schedule_time" id="schedule_time" component="select" className={className}>
+                      <option value="">Select a time slot...</option>
+                      {TIME_SLOTS.map(s => (
+                        <option key={s.value} value={s.value}>{s.label}</option>
+                      ))}
+                    </Field>
+                  )}
                 </FormField>
                 <FormField label="Prerequisites" labelFor="prerequisite_names">
                   {({ className }: { className: string }) => <Field name="prerequisite_names" id="prerequisite_names" className={className} />}

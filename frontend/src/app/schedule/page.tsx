@@ -17,6 +17,12 @@ import Icon from "../_components/Icon";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
+const DAY_NORMALIZE: Record<string, string> = {
+  Monday: "Mon", Tuesday: "Tue", Wednesday: "Wed",
+  Thursday: "Thu", Friday: "Fri", Saturday: "Sat", Sunday: "Sun",
+};
+const normalizeDay = (d: string) => DAY_NORMALIZE[d] ?? d;
+
 interface ScheduledEvent {
   course: Course;
   day: string;
@@ -73,7 +79,8 @@ export default function SchedulePage() {
             const startMinutes = timeToMinutes(startStr);
             const endMinutes = timeToMinutes(endStr);
 
-            days.forEach(day => {
+            days.forEach((rawDay: string) => {
+              const day = normalizeDay(rawDay);
               if (DAYS.includes(day)) {
                 parsedEvents.push({
                   course,
