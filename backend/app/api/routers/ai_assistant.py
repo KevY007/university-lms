@@ -916,19 +916,19 @@ async def check_pdf_materials(
     
     # Get all course materials
     try:
-        materials = await upload_functions.get_course_uploads_by_course(
-            db, 
+        materials = upload_functions.get_course_materials(
+            db,
             course_id,
-            page=1,
-            size=100
+            skip=0,
+            limit=100,
         )
-        
+
         # Filter for PDF files only
         pdf_materials = [
             {
                 "id": material.id,
                 "name": material.name,
-                "uploaded_at": material.uploaded_at.isoformat() if material.uploaded_at else None,
+                "uploaded_at": material.upload_time.isoformat() if material.upload_time else None,
                 "material_date": material.material_date.isoformat() if material.material_date else None
             }
             for material in materials
