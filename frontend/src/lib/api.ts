@@ -1169,6 +1169,8 @@ export interface GradeAssignmentSubmissionRequest {
   feedback?: string;
 }
 
+export type MediaType = 'document' | 'video' | 'audio' | 'image';
+
 export interface CourseUpload {
   id: number;
   course_id: number;
@@ -1179,9 +1181,15 @@ export interface CourseUpload {
   location: string;
   is_course_material: boolean;
   material_date: string | null;
+  media_type: MediaType;
   is_active: boolean;
   created_at: string;
   updated_at: string;
+}
+
+export function getMediaStreamUrl(uploadId: number): string {
+  const token = localStorage.getItem('auth_token') ?? '';
+  return `${API_BASE_URL}/course-uploads/${uploadId}/stream/?token=${encodeURIComponent(token)}`;
 }
 
 export async function uploadCourseFile(

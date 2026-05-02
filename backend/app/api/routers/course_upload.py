@@ -1,8 +1,8 @@
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.responses import FileResponse, StreamingResponse
 
 from sqlalchemy.orm import Session
 
@@ -12,6 +12,7 @@ from app.api.functions import course_upload as upload_functions
 
 from app.core.dependencies import get_db
 from app.core.rolechecker import RoleChecker
+from app.core.storage import get_storage
 from app.schemas.pagination import PaginationParams
 from app.schemas.course_upload import (
     CourseUpload,
@@ -19,10 +20,28 @@ from app.schemas.course_upload import (
     CourseUploadUpdate,
     CourseUploadWithDetails,
 )
-from app.utils.constant.globals import UserRole
+from app.utils.constant.globals import UserRole, get_mime_type
 
 router = APIRouter()
 
+
+# ── helpers ─────────────────────────────────────────────────────────────────
+
+def _check_download_access(current_user, upload, course, db: Session):
+    """Raise 403 if current_user cannot access the file."""
+    if current_user.role == UserRole.ADMIN:
+        return
+    if current_user.role == UserRole.FACULTY and course.instructor_id == current_user.id:
+        return
+    if current_user.role == UserRole.STUDENT:
+        if not course_functions.can_view_course_timeline(db, current_user.id, course):
+            raise HTTPException(403, "Must be enrolled to access this file")
+        return
+    if upload.access_role != UserRole.STUDENT:
+        raise HTTPException(403, "Insufficient permissions")
+
+
+# ── endpoints ────────────────────────────────────────────────────────────────
 
 @router.post("/", response_model=CourseUpload)
 async def create_course_upload(
@@ -30,7 +49,7 @@ async def create_course_upload(
     access_role: str = Form("Student"),
     file: UploadFile = File(...),
     is_course_material: bool = Form(False),
-    material_date: str = Form(None),  # ISO format datetime string
+    material_date: str = Form(None),
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
@@ -41,56 +60,33 @@ async def create_course_upload(
     """
     # Verify course exists
     course = await course_functions.get_course_by_id(db, course_id)
-    
-    # Check if user has permission to upload.
+
     is_admin = current_user.role == UserRole.ADMIN
     is_instructor = current_user.role == UserRole.FACULTY and course.instructor_id == current_user.id
-    is_student = current_user.role == UserRole.STUDENT
+    if not (is_admin or is_instructor):
+        raise HTTPException(403, "Only the course instructor or an admin can upload materials")
 
-    if is_course_material:
-        if not (is_admin or is_instructor):
-            raise HTTPException(status_code=403, detail="Only the course instructor or an admin can upload materials")
-    else:
-        # Allow non-material uploads for assignment submissions:
-        # - admin always allowed
-        # - instructor allowed for own course
-        # - student allowed only if they can view/access this course timeline
-        if is_admin:
-            pass
-        elif is_instructor:
-            pass
-        elif is_student and course_functions.can_view_course_timeline(db, current_user.id, course):
-            # Students can only create student-level uploads
-            if access_role != UserRole.STUDENT.value:
-                raise HTTPException(status_code=403, detail="Students can only upload student-access files")
-        else:
-            raise HTTPException(status_code=403, detail="You do not have permission to upload files for this course")
-    
-    # Validate and convert access_role string to enum
     try:
         role_enum = UserRole(access_role)
     except ValueError:
-        raise HTTPException(status_code=400, detail=f"Invalid access_role. Must be one of: {[r.value for r in UserRole]}")
-    
-    # Parse material_date if provided
+        raise HTTPException(400, f"Invalid access_role. Must be one of: {[r.value for r in UserRole]}")
+
     parsed_material_date = None
     if material_date:
         try:
             from datetime import datetime
-            parsed_material_date = datetime.fromisoformat(material_date.replace('Z', '+00:00'))
+            parsed_material_date = datetime.fromisoformat(material_date.replace("Z", "+00:00"))
         except (ValueError, AttributeError):
-            raise HTTPException(status_code=400, detail="Invalid material_date format. Use ISO format datetime string.")
-    
-    # Create upload data
+            raise HTTPException(400, "Invalid material_date format. Use ISO datetime string.")
+
     upload_data = CourseUploadCreate(
         course_id=course_id,
         access_role=role_enum,
         name=file.filename or "unnamed_file",
-        location="",  # Will be set after file is saved
+        location="",
         is_course_material=is_course_material,
         material_date=parsed_material_date,
     )
-    
     return await upload_functions.create_course_upload(db, upload_data, current_user.id, file)
 
 
@@ -100,10 +96,8 @@ async def get_all_course_uploads(
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
-    """Get all course uploads with details (Admin only)"""
     if current_user.role not in [UserRole.ADMIN]:
-        raise HTTPException(status_code=403, detail="Only admins can view all uploads")
-    
+        raise HTTPException(403, "Only admins can view all uploads")
     skip = (pagination.page - 1) * pagination.size
     return upload_functions.get_all_course_uploads_with_details(db, skip, pagination.size)
 
@@ -115,20 +109,11 @@ async def get_course_uploads(
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
-    """Get uploads for a specific course with role-based access control"""
-    # Verify course exists
-    course = await course_functions.get_course_by_id(db, course_id)
-    
-    # Admin can see all uploads regardless of access_role
-    if current_user.role == UserRole.ADMIN:
-        skip = (pagination.page - 1) * pagination.size
-        return upload_functions.get_uploads_by_course(db, course_id, skip, pagination.size)
-    
-    # For non-admin users, filter by their role
+    await course_functions.get_course_by_id(db, course_id)
     skip = (pagination.page - 1) * pagination.size
-    return upload_functions.get_accessible_uploads_for_user(
-        db, course_id, current_user.role, skip, pagination.size
-    )
+    if current_user.role == UserRole.ADMIN:
+        return upload_functions.get_uploads_by_course(db, course_id, skip, pagination.size)
+    return upload_functions.get_accessible_uploads_for_user(db, course_id, current_user.role, skip, pagination.size)
 
 
 @router.get("/course/{course_id}/materials/", response_model=list[CourseUploadWithDetails])
@@ -138,25 +123,16 @@ async def get_course_materials(
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
-    """Get course materials for a specific course (accessible to all enrolled users)"""
-    # Verify course exists
     course = await course_functions.get_course_by_id(db, course_id)
-    
-    # Wait, can view timeline?
-    can_view = False
-    if current_user.role == UserRole.ADMIN:
-        can_view = True
-    elif current_user.role == UserRole.FACULTY and course.instructor_id == current_user.id:
-        can_view = True
-    elif current_user.role == UserRole.STUDENT and course_functions.can_view_course_timeline(db, current_user.id, course):
-        can_view = True
-        
+
+    can_view = (
+        current_user.role == UserRole.ADMIN
+        or (current_user.role == UserRole.FACULTY and course.instructor_id == current_user.id)
+        or (current_user.role == UserRole.STUDENT and course_functions.can_view_course_timeline(db, current_user.id, course))
+    )
     if not can_view:
-        raise HTTPException(
-            status_code=403,
-            detail="You must be enrolled in this course to view materials"
-        )
-    
+        raise HTTPException(403, "You must be enrolled in this course to view materials")
+
     skip = (pagination.page - 1) * pagination.size
     return upload_functions.get_course_materials(db, course_id, skip, pagination.size)
 
@@ -167,7 +143,6 @@ async def get_my_uploads(
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
-    """Get current user's uploads"""
     skip = (pagination.page - 1) * pagination.size
     return upload_functions.get_uploads_by_uploader(db, current_user.id, skip, pagination.size)
 
@@ -179,11 +154,8 @@ async def get_user_uploads(
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
-    """Get uploads by a specific user (Admin only or own uploads)"""
-    # Users can only view their own uploads, or admins can view anyone's
     if current_user.role != UserRole.ADMIN and current_user.id != user_id:
-        raise HTTPException(status_code=403, detail="Can only view your own uploads")
-    
+        raise HTTPException(403, "Can only view your own uploads")
     skip = (pagination.page - 1) * pagination.size
     return upload_functions.get_uploads_by_uploader(db, user_id, skip, pagination.size)
 
@@ -194,24 +166,16 @@ async def get_course_upload_by_id(
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
-    """Get a specific course upload by ID with role-based access control"""
     upload = await upload_functions.get_course_upload_with_details(db, upload_id)
-    
-    # Admin can access any upload
     if current_user.role == UserRole.ADMIN:
         return upload
-    
-    # Check if user has access based on upload's access_role
     if upload.access_role == UserRole.STUDENT:
-        # Everyone can view student-level uploads
         return upload
-    elif upload.access_role in [UserRole.FACULTY, UserRole.ADMIN]:
-        # Only faculty and admin can view faculty/admin-level uploads
+    if upload.access_role in [UserRole.FACULTY, UserRole.ADMIN]:
         if current_user.role not in [UserRole.FACULTY, UserRole.ADMIN]:
-            raise HTTPException(status_code=403, detail="You don't have permission to access this upload")
+            raise HTTPException(403, "You don't have permission to access this upload")
         return upload
-    
-    raise HTTPException(status_code=403, detail="Access denied")
+    raise HTTPException(403, "Access denied")
 
 
 @router.get("/{upload_id}/download/", response_class=FileResponse)
@@ -220,34 +184,83 @@ async def download_course_upload(
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
-    """Download a course upload file with role-based access control"""
     upload = await upload_functions.get_course_upload_with_details(db, upload_id)
-    
-    # Check access rights (verify enrollment or same-subject authorized viewing)
-    if current_user.role != UserRole.ADMIN:
-        # Load course to check enrollment/timeline access
-        course = await course_functions.get_course_by_id(db, upload.course_id)
-        
-        # Instructor of the course can always download
-        if current_user.role == UserRole.FACULTY and course.instructor_id == current_user.id:
-            pass # Authorized
-        elif current_user.role == UserRole.STUDENT:
-            if not course_functions.can_view_course_timeline(db, current_user.id, course):
-                raise HTTPException(status_code=403, detail="You must be enrolled in this course or studying the same subject to download materials")
-        else:
-            # Other faculty/guests
-            if upload.access_role not in [UserRole.STUDENT]:
-                raise HTTPException(status_code=403, detail="You don't have permission to access this upload")
-    
-    # Check if file exists
-    file_path = Path(upload.location)
-    if not file_path.exists():
-        raise HTTPException(status_code=404, detail="File not found on server")
-    
+    course = await course_functions.get_course_by_id(db, upload.course_id)
+    _check_download_access(current_user, upload, course, db)
+
+    file_path = get_storage().resolve(upload.location)
+    if not file_path or not file_path.exists():
+        raise HTTPException(404, "File not found on server")
+
+    return FileResponse(path=file_path, filename=upload.name, media_type="application/octet-stream")
+
+
+@router.get("/{upload_id}/stream/")
+async def stream_media(
+    upload_id: int,
+    request: Request,
+    token: str = Query(..., description="Bearer token for auth"),
+    db: Session = Depends(get_db),
+):
+    """
+    Authenticated media streaming with HTTP range-request support.
+    Token passed as query param so <video>/<audio>/<img> src works natively.
+    For cloud storage: swap LocalStorageProvider → provider that returns a signed-URL
+    redirect here without changing any other code.
+    """
+    current_user = await auth_functions.verify_token(token=token, db=db)
+
+    upload = await upload_functions.get_course_upload_with_details(db, upload_id)
+    course = await course_functions.get_course_by_id(db, upload.course_id)
+    _check_download_access(current_user, upload, course, db)
+
+    storage = get_storage()
+    file_path = storage.resolve(upload.location)
+    if not file_path or not file_path.exists():
+        raise HTTPException(404, "File not found on server")
+
+    mime = get_mime_type(upload.name)
+    file_size = file_path.stat().st_size
+    range_header = request.headers.get("range")
+
+    if range_header:
+        try:
+            unit, ranges = range_header.split("=")
+            start_str, end_str = ranges.split("-")
+            start = int(start_str)
+            end = int(end_str) if end_str else file_size - 1
+        except (ValueError, AttributeError):
+            raise HTTPException(416, "Invalid Range header")
+
+        end = min(end, file_size - 1)
+        chunk_size = end - start + 1
+
+        def iter_range():
+            with open(file_path, "rb") as f:
+                f.seek(start)
+                remaining = chunk_size
+                while remaining > 0:
+                    data = f.read(min(65536, remaining))
+                    if not data:
+                        break
+                    remaining -= len(data)
+                    yield data
+
+        return StreamingResponse(
+            iter_range(),
+            status_code=206,
+            media_type=mime,
+            headers={
+                "Content-Range": f"bytes {start}-{end}/{file_size}",
+                "Accept-Ranges": "bytes",
+                "Content-Length": str(chunk_size),
+            },
+        )
+
     return FileResponse(
         path=file_path,
-        filename=upload.name,
-        media_type='application/octet-stream'
+        media_type=mime,
+        headers={"Accept-Ranges": "bytes", "Content-Length": str(file_size)},
     )
 
 
@@ -262,13 +275,9 @@ async def update_course_upload(
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
-    """Update a course upload (Admin or upload owner only)"""
     db_upload = await upload_functions.get_course_upload_by_id(db, upload_id)
-    
-    # Only admin or the person who uploaded it can modify
     if current_user.role != UserRole.ADMIN and db_upload.uploader_id != current_user.id:
-        raise HTTPException(status_code=403, detail="Can only modify your own uploads")
-    
+        raise HTTPException(403, "Can only modify your own uploads")
     return await upload_functions.update_course_upload(db, upload_id, upload)
 
 
@@ -281,23 +290,10 @@ async def delete_course_upload(
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
-    """Delete a course upload (Admin, course instructor, or upload owner)"""
-    # Load upload with course relationship to check instructor
     db_upload = await upload_functions.get_course_upload_with_details(db, upload_id)
-    
-    # Admin can always delete
     if current_user.role == UserRole.ADMIN:
         return await upload_functions.delete_course_upload(db, upload_id)
-    
-    # Faculty can delete if they are the course instructor or the upload owner
     if current_user.role == UserRole.FACULTY:
-        # Check if faculty is the instructor of the course
-        if db_upload.course and db_upload.course.instructor_id == current_user.id:
+        if (db_upload.course and db_upload.course.instructor_id == current_user.id) or db_upload.uploader_id == current_user.id:
             return await upload_functions.delete_course_upload(db, upload_id)
-        
-        # Or if they uploaded it themselves
-        if db_upload.uploader_id == current_user.id:
-            return await upload_functions.delete_course_upload(db, upload_id)
-    
-    raise HTTPException(status_code=403, detail="Insufficient permissions to delete this upload")
-
+    raise HTTPException(403, "Insufficient permissions to delete this upload")

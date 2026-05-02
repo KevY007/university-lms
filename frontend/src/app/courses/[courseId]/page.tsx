@@ -36,6 +36,7 @@ import CreateAssignmentModal from "./_components/CreateAssignmentModal";
 import CreateQuizModal from "./_components/CreateQuizModal";
 import UploadMaterialModal from "./_components/UploadMaterialModal";
 import AIAssistantModal from "./_components/AIAssistantModal";
+import MediaGallery from "./_components/MediaGallery";
 
 interface WeekData {
   startDate: Date;
@@ -1047,6 +1048,19 @@ export default function CourseViewPage() {
         </div>
       </CardBox>
     )}
+
+      {/* Media Library */}
+      {isAuthorized && (
+        <CardBox className="mt-4">
+          <h2 className="text-xl font-semibold mb-4">Media Library</h2>
+          <MediaGallery
+            materials={courseMaterials}
+            userRole={user.role}
+            onUpload={() => setIsUploadMaterialModalActive(true)}
+            onDelete={loadAssignmentsAndQuizzes}
+          />
+        </CardBox>
+      )}
 
       {/* Modals */}
       {course && (

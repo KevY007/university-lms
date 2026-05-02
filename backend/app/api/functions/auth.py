@@ -78,11 +78,8 @@ async def refresh_access_token(db: Session, refresh_token: str):
         raise HTTPException(status_code=401, detail="Invalid refresh token")
 
 
-# get current users info
-async def get_current_user(
-    token: Annotated[str, Depends(oauth2_scheme)],
-    db: Annotated[Session, Depends(get_db)],
-):
+async def verify_token(token: str, db: Session):
+    """Verify a raw JWT string and return the user. Used by endpoints that accept token as query param."""
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Invalid authentication credentials",
@@ -90,7 +87,6 @@ async def get_current_user(
     )
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        # print(f"Payload =====> {payload}")
         current_email: str | None = payload.get("email")
         if current_email is None:
             raise credentials_exception
@@ -100,3 +96,11 @@ async def get_current_user(
         return user
     except JWTError:
         raise credentials_exception
+
+
+# get current users info
+async def get_current_user(
+    token: Annotated[str, Depends(oauth2_scheme)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    return await verify_token(token, db)
