@@ -3021,7 +3021,7 @@ export async function getFlaggedSubmissions(courseId: number): Promise<FlaggedSu
     return await response.json();
   } catch (error) {
     if (error instanceof ApiError) throw error;
-    
+
     // Handle network errors more specifically
     if (error instanceof TypeError && error.message.includes('fetch')) {
       throw new ApiError(
@@ -3032,8 +3032,67 @@ export async function getFlaggedSubmissions(courseId: number): Promise<FlaggedSu
         url
       );
     }
-    
+
     const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
     throw new ApiError(`Error: ${errorMessage}`, undefined, undefined, undefined, url);
   }
+}
+
+// ── Chat / AI Tutor ───────────────────────────────────────────────────────────
+
+export interface ChatSessionInfo {
+  id: number;
+  title: string;
+  created_at: string;
+  message_count: number;
+}
+
+export interface ChatMessageInfo {
+  id: number;
+  role: 'user' | 'assistant';
+  content: string;
+  created_at: string;
+}
+
+function chatHeaders(): HeadersInit {
+  const token = getAuthToken();
+  return { 'accept': 'application/json', 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` };
+}
+
+export async function fetchChatSessions(courseId: number): Promise<ChatSessionInfo[]> {
+  const url = `${API_BASE_URL}/chat/sessions/${courseId}/`;
+  const res = await fetch(url, { headers: chatHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function createChatSession(courseId: number): Promise<{ session_id: number; title: string }> {
+  const url = `${API_BASE_URL}/chat/sessions/${courseId}/`;
+  const res = await fetch(url, { method: 'POST', headers: chatHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function fetchChatMessages(courseId: number, sessionId: number): Promise<ChatMessageInfo[]> {
+  const url = `${API_BASE_URL}/chat/sessions/${courseId}/${sessionId}/messages/`;
+  const res = await fetch(url, { headers: chatHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function sendChatMessage(
+  courseId: number,
+  sessionId: number,
+  content: string,
+): Promise<{ user_message: ChatMessageInfo; assistant_message: ChatMessageInfo }> {
+  const url = `${API_BASE_URL}/chat/sessions/${courseId}/${sessionId}/messages/`;
+  const res = await fetch(url, { method: 'POST', headers: chatHeaders(), body: JSON.stringify({ content }) });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function deleteChatSession(courseId: number, sessionId: number): Promise<void> {
+  const url = `${API_BASE_URL}/chat/sessions/${courseId}/${sessionId}/`;
+  const res = await fetch(url, { method: 'DELETE', headers: chatHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
 }

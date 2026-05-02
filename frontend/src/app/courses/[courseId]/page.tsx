@@ -37,6 +37,7 @@ import CreateQuizModal from "./_components/CreateQuizModal";
 import UploadMaterialModal from "./_components/UploadMaterialModal";
 import AIAssistantModal from "./_components/AIAssistantModal";
 import MediaGallery from "./_components/MediaGallery";
+import AIChatPanel from "./_components/AIChatPanel";
 
 interface WeekData {
   startDate: Date;
@@ -1156,6 +1157,11 @@ export default function CourseViewPage() {
           </CardBoxModal>
 
         </>
+      )}
+
+      {/* AI Learning Tutor — students and enrolled users only */}
+      {user && (user.role === "Student" || isEnrolled) && (
+        <AIChatPanel courseId={courseId} courseName={course?.name ?? ""} />
       )}
     </SectionMain>
   );

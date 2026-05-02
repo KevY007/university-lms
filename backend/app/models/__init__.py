@@ -6,11 +6,12 @@ from .assignment import Assignment, AssignmentSubmission
 from .quiz import Quiz, QuizQuestion, QuizOption, QuizSubmission, QuizSubmissionAnswer
 from .handwriting_forensics import HandwritingBaselineSample, PlagiarismCheck, WriterVerificationResult, ForensicsSettings
 from .semester_config import SemesterConfig
+from .chat import ChatSession, ChatMessage
 
 __all__ = [
-    "User", 
-    "Course", 
-    "RegisteredCourse", 
+    "User",
+    "Course",
+    "RegisteredCourse",
     "CourseUpload",
     "Assignment",
     "AssignmentSubmission",
@@ -24,4 +25,6 @@ __all__ = [
     "WriterVerificationResult",
     "ForensicsSettings",
     "SemesterConfig",
+    "ChatSession",
+    "ChatMessage",
 ]
