@@ -441,3 +441,89 @@ async def get_quiz_plagiarism_report(
         "flagged_pairs": flagged_pairs,
     }
 
+
+# ── Assessment Attempt History ─────────────────────────────────────────────────
+
+@router.get("/history/my-attempts/")
+async def get_my_assessment_history(
+    db: Session = Depends(get_db),
+    current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
+) -> List[Dict[str, Any]]:
+    """
+    Returns chronological attempt log for the authenticated student:
+    - All quiz submissions with timestamp, score, attempt #, feedback
+    - All assignment submissions with timestamp, grade, feedback
+    Sorted newest first.
+    """
+    from app.models.quiz import Quiz, QuizSubmission as QS
+    from app.models.assignment import Assignment, AssignmentSubmission as AS
+    from app.models.course import Course as CourseModel
+
+    if current_user.role != UserRole.STUDENT:
+        raise HTTPException(status_code=403, detail="Students only")
+
+    history: List[Dict[str, Any]] = []
+
+    # Quiz submissions
+    quiz_subs = (
+        db.query(QS)
+        .join(Quiz, QS.quiz_id == Quiz.id)
+        .join(CourseModel, Quiz.course_id == CourseModel.id)
+        .filter(QS.student_id == current_user.id)
+        .all()
+    )
+    for sub in quiz_subs:
+        quiz = db.query(Quiz).filter(Quiz.id == sub.quiz_id).first()
+        course = db.query(CourseModel).filter(CourseModel.id == quiz.course_id).first() if quiz else None
+        pct = None
+        if sub.total_score is not None and quiz and quiz.total_marks:
+            pct = round(float(sub.total_score) / float(quiz.total_marks) * 100, 1)
+        history.append({
+            "type": "quiz",
+            "assessment_id": sub.quiz_id,
+            "submission_id": sub.id,
+            "title": quiz.title if quiz else "Unknown Quiz",
+            "course_name": course.name if course else "Unknown Course",
+            "course_id": quiz.course_id if quiz else None,
+            "attempt_number": 1,
+            "submitted_at": sub.submission_time.isoformat(),
+            "score": float(sub.total_score) if sub.total_score is not None else None,
+            "total_marks": float(quiz.total_marks) if quiz else None,
+            "score_pct": pct,
+            "graded": sub.total_score is not None,
+            "feedback": sub.feedback,
+        })
+
+    # Assignment submissions
+    assign_subs = (
+        db.query(AS)
+        .join(Assignment, AS.assignment_id == Assignment.id)
+        .join(CourseModel, Assignment.course_id == CourseModel.id)
+        .filter(AS.student_id == current_user.id)
+        .all()
+    )
+    for sub in assign_subs:
+        assignment = db.query(Assignment).filter(Assignment.id == sub.assignment_id).first()
+        course = db.query(CourseModel).filter(CourseModel.id == assignment.course_id).first() if assignment else None
+        pct = None
+        if sub.grade is not None and assignment and assignment.total_marks:
+            pct = round(float(sub.grade) / float(assignment.total_marks) * 100, 1)
+        history.append({
+            "type": "assignment",
+            "assessment_id": sub.assignment_id,
+            "submission_id": sub.id,
+            "title": assignment.title if assignment else "Unknown Assignment",
+            "course_name": course.name if course else "Unknown Course",
+            "course_id": assignment.course_id if assignment else None,
+            "attempt_number": 1,
+            "submitted_at": sub.submission_time.isoformat(),
+            "score": float(sub.grade) if sub.grade is not None else None,
+            "total_marks": float(assignment.total_marks) if assignment else None,
+            "score_pct": pct,
+            "graded": sub.grade is not None,
+            "feedback": sub.feedback,
+        })
+
+    history.sort(key=lambda x: x["submitted_at"], reverse=True)
+    return history
+

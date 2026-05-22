@@ -4167,3 +4167,28 @@ export async function fetchMyPerformanceSummary(): Promise<StudentPerformanceSum
   if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
   return res.json();
 }
+
+// ── Assessment Attempt History ────────────────────────────────────────────────
+
+export interface AssessmentAttemptItem {
+  type: 'quiz' | 'assignment';
+  assessment_id: number;
+  submission_id: number;
+  title: string;
+  course_name: string;
+  course_id: number | null;
+  attempt_number: number;
+  submitted_at: string;
+  score: number | null;
+  total_marks: number | null;
+  score_pct: number | null;
+  graded: boolean;
+  feedback: string | null;
+}
+
+export async function fetchMyAssessmentHistory(): Promise<AssessmentAttemptItem[]> {
+  const url = `${API_BASE_URL}/quizzes/history/my-attempts/`;
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}

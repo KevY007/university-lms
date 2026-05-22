@@ -30,7 +30,7 @@ import {
   Filler,
 } from "chart.js";
 import { Line } from "react-chartjs-2";
-import { fetchUser, User, fetchMyCourses, fetchCourses, fetchActiveCourses, Course, RegisteredCourse, UsersResponse, fetchUsers, fetchAllRegisteredCourses, fetchCourseStudents, fetchAllAssignmentsByCourse, fetchAllQuizzesByCourse, getStudentSubmissionForAssignment, getStudentSubmissionForQuiz, fetchAssignmentSubmissions, fetchQuizSubmissions, fetchCurrentSemester, SemesterConfig, fetchMyPerformanceSummary, StudentPerformanceSummary } from "@/lib/api";
+import { fetchUser, User, fetchMyCourses, fetchCourses, fetchActiveCourses, Course, RegisteredCourse, UsersResponse, fetchUsers, fetchAllRegisteredCourses, fetchCourseStudents, fetchAllAssignmentsByCourse, fetchAllQuizzesByCourse, getStudentSubmissionForAssignment, getStudentSubmissionForQuiz, fetchAssignmentSubmissions, fetchQuizSubmissions, fetchCurrentSemester, SemesterConfig, fetchMyPerformanceSummary, StudentPerformanceSummary, fetchMyAssessmentHistory, AssessmentAttemptItem } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useDispatch } from "react-redux";
 import { setUser } from "../_stores/mainSlice";
@@ -58,6 +58,7 @@ export default function DashboardPage() {
   const [registrationsCount, setRegistrationsCount] = useState(0);
   const [semConfig, setSemConfig] = useState<SemesterConfig | null>(null);
   const [perfSummary, setPerfSummary] = useState<StudentPerformanceSummary | null>(null);
+  const [assessmentHistory, setAssessmentHistory] = useState<AssessmentAttemptItem[]>([]);
   const router = useRouter();
   const dispatch = useDispatch();
   const currentDay = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date().getDay()];
@@ -125,8 +126,12 @@ export default function DashboardPage() {
 
             // Fetch student performance summary for the chart
             try {
-              const perf = await fetchMyPerformanceSummary();
+              const [perf, history] = await Promise.all([
+                fetchMyPerformanceSummary(),
+                fetchMyAssessmentHistory(),
+              ]);
               setPerfSummary(perf);
+              setAssessmentHistory(history);
             } catch (err) {
               // Non-critical — chart just won't show
             }
@@ -563,6 +568,46 @@ export default function DashboardPage() {
             <div className="flex gap-4 mt-3 text-xs text-gray-500 dark:text-slate-400">
               <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-green-500 inline-block" /> Quiz</span>
               <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-yellow-500 inline-block" /> Assignment</span>
+            </div>
+          </CardBox>
+        )}
+
+        {assessmentHistory.length > 0 && (
+          <CardBox className="mb-6">
+            <h2 className="text-xl font-semibold mb-4">Assessment History</h2>
+            <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+              {assessmentHistory.slice(0, 20).map((item) => (
+                <div key={`${item.type}-${item.submission_id}`}
+                  className="flex items-center justify-between p-3 rounded-lg border dark:border-slate-700 bg-white dark:bg-slate-800">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className={`shrink-0 px-2 py-0.5 rounded text-[10px] font-semibold uppercase ${
+                      item.type === "quiz"
+                        ? "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300"
+                        : "bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300"
+                    }`}>{item.type}</span>
+                    <div className="min-w-0">
+                      <p className="font-medium text-sm truncate">{item.title}</p>
+                      <p className="text-xs text-gray-500 dark:text-slate-400 truncate">{item.course_name}</p>
+                    </div>
+                  </div>
+                  <div className="shrink-0 text-right ml-4">
+                    {item.graded ? (
+                      <p className={`font-bold text-sm ${
+                        (item.score_pct ?? 0) >= 80 ? "text-green-600 dark:text-green-400"
+                          : (item.score_pct ?? 0) >= 60 ? "text-yellow-600 dark:text-yellow-400"
+                          : "text-red-500 dark:text-red-400"
+                      }`}>
+                        {item.score_pct !== null ? `${item.score_pct}%` : "—"}
+                      </p>
+                    ) : (
+                      <p className="text-xs text-gray-400 dark:text-slate-500">Pending grade</p>
+                    )}
+                    <p className="text-[10px] text-gray-400 dark:text-slate-500">
+                      {new Date(item.submitted_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                    </p>
+                  </div>
+                </div>
+              ))}
             </div>
           </CardBox>
         )}
