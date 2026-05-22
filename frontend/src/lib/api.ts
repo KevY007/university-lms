@@ -4128,3 +4128,42 @@ export async function adminWeeklyFeedbackAiScan(): Promise<{ detail: string; upd
   if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
   return res.json();
 }
+
+// ── Student Performance Summary ───────────────────────────────────────────────
+
+export interface StudentPerformanceTrendItem {
+  course: string;
+  title: string;
+  type: 'assignment' | 'quiz';
+  date: string;
+  score_pct: number;
+}
+
+export interface StudentCourseSummary {
+  course_id: number;
+  course_name: string;
+  semester: string | null;
+  year: number | null;
+  is_active: boolean;
+  total_assessments: number;
+  attempted: number;
+  graded: number;
+  avg_score_pct: number | null;
+}
+
+export interface StudentPerformanceSummary {
+  total_enrolled: number;
+  total_assessments: number;
+  attempted: number;
+  graded: number;
+  overall_avg_pct: number | null;
+  courses: StudentCourseSummary[];
+  trend: StudentPerformanceTrendItem[];
+}
+
+export async function fetchMyPerformanceSummary(): Promise<StudentPerformanceSummary> {
+  const url = `${API_BASE_URL}/courses/student-performance/me/`;
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}

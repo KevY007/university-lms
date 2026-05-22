@@ -1,3 +1,4 @@
+import json
 from datetime import datetime
 from fastapi import HTTPException
 from sqlalchemy.orm import Session, joinedload
@@ -144,6 +145,17 @@ def create_course(db: Session, course: CourseCreate):
         semester = semester or config.current_semester
         year = year or config.current_year
     
+    # Clash detection before inserting
+    check_schedule_clash(
+        db,
+        semester=semester,
+        year=year,
+        schedule_days=course.schedule_days,
+        schedule_time=course.schedule_time,
+        room_number=course.room_number,
+        instructor_id=course.instructor_id,
+    )
+
     new_course = CourseModel(
         name=course.name,
         instructor_id=course.instructor_id,
@@ -215,16 +227,28 @@ def get_current_semester_courses_with_instructor(db: Session, skip: int, limit: 
 
 async def update_course(db: Session, course_id: int, course: CourseUpdate):
     db_course = await get_course_by_id(db, course_id)
-    
+
     if course.instructor_id is not None:
         instructor = db.query(UserModel).filter(UserModel.id == course.instructor_id).first()
         if instructor is None:
             raise HTTPException(status_code=404, detail="Instructor not found")
-    
+
     updated_data = course.model_dump(exclude_unset=True)
     for key, value in updated_data.items():
         setattr(db_course, key, value)
-    
+
+    # Clash check using merged state (after applying updates)
+    check_schedule_clash(
+        db,
+        semester=db_course.semester,
+        year=db_course.year,
+        schedule_days=db_course.schedule_days,
+        schedule_time=db_course.schedule_time,
+        room_number=db_course.room_number,
+        instructor_id=db_course.instructor_id,
+        exclude_course_id=course_id,
+    )
+
     db.add(db_course)
     db.commit()
     db.refresh(db_course)
@@ -259,6 +283,133 @@ def get_courses_by_name(db: Session, course_name: str):
         .order_by(CourseModel.year.desc(), CourseModel.semester.desc())
         .all()
     )
+
+
+# ── Schedule Clash Detection ──────────────────────────────────────
+
+def _parse_time_range(schedule_time: str) -> tuple[int, int] | None:
+    """Parse "HH:MM-HH:MM" → (start_minutes, end_minutes). None if unparseable."""
+    try:
+        parts = schedule_time.strip().split("-")
+        if len(parts) != 2:
+            return None
+        start_h, start_m = map(int, parts[0].strip().split(":"))
+        end_h, end_m = map(int, parts[1].strip().split(":"))
+        return (start_h * 60 + start_m, end_h * 60 + end_m)
+    except Exception:
+        return None
+
+
+def _parse_days(schedule_days: str) -> set[str]:
+    """Parse JSON day string e.g. '["Mon","Wed"]' → {"Mon","Wed"}."""
+    try:
+        days = json.loads(schedule_days)
+        return {d.strip() for d in days if isinstance(d, str)}
+    except Exception:
+        return set()
+
+
+def _times_overlap(r1: tuple[int, int], r2: tuple[int, int]) -> bool:
+    """True if two [start, end) ranges overlap. Adjacent slots do NOT clash."""
+    return r1[0] < r2[1] and r2[0] < r1[1]
+
+
+def check_schedule_clash(
+    db: Session,
+    semester: str,
+    year: int,
+    schedule_days: str | None,
+    schedule_time: str | None,
+    room_number: str | None,
+    instructor_id: int,
+    exclude_course_id: int | None = None,
+) -> None:
+    """
+    Raise HTTP 400 if room or instructor is double-booked in the same semester.
+    Called on course create and update.
+    """
+    if not schedule_days or not schedule_time:
+        return
+
+    new_days = _parse_days(schedule_days)
+    new_time = _parse_time_range(schedule_time)
+    if not new_days or not new_time:
+        return
+
+    query = db.query(CourseModel).filter(
+        CourseModel.semester == semester,
+        CourseModel.year == year,
+        CourseModel.schedule_days.isnot(None),
+        CourseModel.schedule_time.isnot(None),
+    )
+    if exclude_course_id is not None:
+        query = query.filter(CourseModel.id != exclude_course_id)
+
+    for c in query.all():
+        c_days = _parse_days(c.schedule_days)
+        c_time = _parse_time_range(c.schedule_time)
+        if not c_days or not c_time:
+            continue
+        shared_days = new_days.intersection(c_days)
+        if not shared_days:
+            continue
+        if not _times_overlap(new_time, c_time):
+            continue
+        # Clash found
+        days_str = ", ".join(sorted(shared_days))
+        if room_number and c.room_number and room_number.strip().lower() == c.room_number.strip().lower():
+            raise HTTPException(
+                status_code=400,
+                detail=f"Room clash: '{room_number}' is already booked for '{c.name}' on {days_str} at {c.schedule_time} ({semester} {year})",
+            )
+        if instructor_id == c.instructor_id:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Instructor clash: instructor is already teaching '{c.name}' on {days_str} at {c.schedule_time} ({semester} {year})",
+            )
+
+
+def check_student_schedule_clash(db: Session, user_id: int, new_course: CourseModel) -> None:
+    """Raise HTTP 400 if student's existing registrations clash with new_course schedule."""
+    if not new_course.schedule_days or not new_course.schedule_time:
+        return
+    if not new_course.semester or not new_course.year:
+        return
+
+    new_days = _parse_days(new_course.schedule_days)
+    new_time = _parse_time_range(new_course.schedule_time)
+    if not new_days or not new_time:
+        return
+
+    existing_courses = (
+        db.query(CourseModel)
+        .join(RegisteredCourseModel, RegisteredCourseModel.course_id == CourseModel.id)
+        .filter(
+            RegisteredCourseModel.user_id == user_id,
+            CourseModel.semester == new_course.semester,
+            CourseModel.year == new_course.year,
+            CourseModel.id != new_course.id,
+            CourseModel.schedule_days.isnot(None),
+            CourseModel.schedule_time.isnot(None),
+        )
+        .all()
+    )
+
+    for c in existing_courses:
+        c_days = _parse_days(c.schedule_days)
+        c_time = _parse_time_range(c.schedule_time)
+        if not c_days or not c_time:
+            continue
+        shared_days = new_days.intersection(c_days)
+        if not shared_days:
+            continue
+        if not _times_overlap(new_time, c_time):
+            continue
+        days_str = ", ".join(sorted(shared_days))
+        raise HTTPException(
+            status_code=400,
+            detail=f"Schedule clash: '{new_course.name}' conflicts with your enrolled course '{c.name}' on {days_str} at {c.schedule_time}",
+        )
 
 
 # ── Registration / Enrollment ──────────────────────────────────────
@@ -402,10 +553,13 @@ def self_register_for_course(db: Session, user_id: int, course_id: int):
     
     # Check seats
     _check_seats(db, course)
-    
+
     # Check prerequisites
     _check_prerequisites(db, user_id, course)
-    
+
+    # Check student schedule clash
+    check_student_schedule_clash(db, user_id, course)
+
     new_registration = RegisteredCourseModel(
         user_id=user_id,
         course_id=course_id,

@@ -9,6 +9,7 @@ import {
   mdiFileDocument,
   mdiCalendarClock,
   mdiCalendarSync,
+  mdiTrophy,
 } from "@mdi/js";
 import Icon from "../_components/Icon";
 import SectionMain from "../_components/Section/Main";
@@ -16,10 +17,25 @@ import SectionTitleLineWithButton from "../_components/Section/TitleLineWithButt
 import CardBoxWidget from "../_components/CardBox/Widget";
 import CardBox from "../_components/CardBox";
 import { useEffect, useState } from "react";
-import { fetchUser, User, fetchMyCourses, fetchCourses, fetchActiveCourses, Course, RegisteredCourse, UsersResponse, fetchUsers, fetchAllRegisteredCourses, fetchCourseStudents, fetchAllAssignmentsByCourse, fetchAllQuizzesByCourse, getStudentSubmissionForAssignment, getStudentSubmissionForQuiz, fetchAssignmentSubmissions, fetchQuizSubmissions, fetchCurrentSemester, SemesterConfig } from "@/lib/api";
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  BarElement,
+  Title,
+  Tooltip,
+  Legend,
+  Filler,
+} from "chart.js";
+import { Line } from "react-chartjs-2";
+import { fetchUser, User, fetchMyCourses, fetchCourses, fetchActiveCourses, Course, RegisteredCourse, UsersResponse, fetchUsers, fetchAllRegisteredCourses, fetchCourseStudents, fetchAllAssignmentsByCourse, fetchAllQuizzesByCourse, getStudentSubmissionForAssignment, getStudentSubmissionForQuiz, fetchAssignmentSubmissions, fetchQuizSubmissions, fetchCurrentSemester, SemesterConfig, fetchMyPerformanceSummary, StudentPerformanceSummary } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useDispatch } from "react-redux";
 import { setUser } from "../_stores/mainSlice";
+
+ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, Title, Tooltip, Legend, Filler);
 
 export default function DashboardPage() {
   const getScheduleDays = (daysJson?: string) => {
@@ -41,6 +57,7 @@ export default function DashboardPage() {
   const [coursesCount, setCoursesCount] = useState({ active: 0, inactive: 0 });
   const [registrationsCount, setRegistrationsCount] = useState(0);
   const [semConfig, setSemConfig] = useState<SemesterConfig | null>(null);
+  const [perfSummary, setPerfSummary] = useState<StudentPerformanceSummary | null>(null);
   const router = useRouter();
   const dispatch = useDispatch();
   const currentDay = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date().getDay()];
@@ -105,6 +122,14 @@ export default function DashboardPage() {
               }
             }
             setCoursePendingCounts(pendingCounts);
+
+            // Fetch student performance summary for the chart
+            try {
+              const perf = await fetchMyPerformanceSummary();
+              setPerfSummary(perf);
+            } catch (err) {
+              // Non-critical — chart just won't show
+            }
           } else if (userData.role === "Faculty") {
             // For faculty, fetch courses they teach
             const coursesResponse = await fetchCourses(1, 100);
@@ -459,6 +484,88 @@ export default function DashboardPage() {
             </div>
           </CardBox>
         </div>
+
+        {/* Performance Analytics */}
+        {perfSummary && (
+          <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-4">
+            <div className="p-4 rounded-xl bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 text-center">
+              <div className="text-3xl font-bold text-blue-600 dark:text-blue-400">
+                {perfSummary.overall_avg_pct !== null ? `${perfSummary.overall_avg_pct}%` : "—"}
+              </div>
+              <div className="text-sm text-gray-600 dark:text-slate-300 mt-1">Overall Average</div>
+            </div>
+            <div className="p-4 rounded-xl bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 text-center">
+              <div className="text-3xl font-bold text-green-600 dark:text-green-400">{perfSummary.attempted}</div>
+              <div className="text-sm text-gray-600 dark:text-slate-300 mt-1">Assessments Attempted</div>
+            </div>
+            <div className="p-4 rounded-xl bg-purple-50 dark:bg-purple-900/20 border border-purple-200 dark:border-purple-800 text-center">
+              <div className="text-3xl font-bold text-purple-600 dark:text-purple-400">{perfSummary.graded}</div>
+              <div className="text-sm text-gray-600 dark:text-slate-300 mt-1">Graded</div>
+            </div>
+            <div className="p-4 rounded-xl bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800 text-center">
+              <div className="text-3xl font-bold text-orange-600 dark:text-orange-400">{perfSummary.total_assessments}</div>
+              <div className="text-sm text-gray-600 dark:text-slate-300 mt-1">Total Assessments</div>
+            </div>
+          </div>
+        )}
+
+        {perfSummary && perfSummary.trend.length > 0 && (
+          <CardBox className="mb-6">
+            <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
+              <span className="p-2 bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 rounded-lg">
+                <Icon path={mdiTrophy} w="w-5" h="h-5" size={20} />
+              </span>
+              Performance Trend
+            </h2>
+            <Line
+              data={{
+                labels: perfSummary.trend.map((t) => {
+                  const d = new Date(t.date);
+                  return `${t.title.slice(0, 12)}${t.title.length > 12 ? "…" : ""} (${d.toLocaleDateString("en-US", { month: "short", day: "numeric" })})`;
+                }),
+                datasets: [
+                  {
+                    label: "Score %",
+                    data: perfSummary.trend.map((t) => t.score_pct),
+                    borderColor: "#6366f1",
+                    backgroundColor: "rgba(99,102,241,0.1)",
+                    pointBackgroundColor: perfSummary.trend.map((t) =>
+                      t.type === "quiz" ? "#10b981" : "#f59e0b"
+                    ),
+                    pointRadius: 5,
+                    tension: 0.3,
+                    fill: true,
+                  },
+                ],
+              }}
+              options={{
+                responsive: true,
+                plugins: {
+                  legend: { display: false },
+                  tooltip: {
+                    callbacks: {
+                      afterLabel: (ctx) => {
+                        const item = perfSummary.trend[ctx.dataIndex];
+                        return `${item.type === "quiz" ? "Quiz" : "Assignment"} · ${item.course}`;
+                      },
+                    },
+                  },
+                },
+                scales: {
+                  y: {
+                    min: 0,
+                    max: 100,
+                    ticks: { callback: (v) => `${v}%` },
+                  },
+                },
+              }}
+            />
+            <div className="flex gap-4 mt-3 text-xs text-gray-500 dark:text-slate-400">
+              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-green-500 inline-block" /> Quiz</span>
+              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-yellow-500 inline-block" /> Assignment</span>
+            </div>
+          </CardBox>
+        )}
 
         <CardBox>
           <div className="space-y-4">

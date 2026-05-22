@@ -919,6 +919,20 @@ export default function CoursesPage() {
   // STUDENT VIEW
   // ════════════════════════════════════════════════════════════════
   if (user.role === "Student") {
+    const activeMyCourses = allMyCourses.filter(rc => rc.course?.is_active === true);
+    const inactiveMyCourses = allMyCourses.filter(rc => rc.course?.is_active === false);
+
+    // Group inactive by semester/year for history view
+    const historyBySemester: Record<string, RegisteredCourse[]> = {};
+    inactiveMyCourses.forEach(rc => {
+      const key = rc.course?.semester && rc.course?.year
+        ? `${rc.course.semester} ${rc.course.year}`
+        : "Unknown";
+      if (!historyBySemester[key]) historyBySemester[key] = [];
+      historyBySemester[key].push(rc);
+    });
+    const historySemesterKeys = Object.keys(historyBySemester).sort((a, b) => b.localeCompare(a));
+
     return (
       <SectionMain>
         <SectionTitleLineWithButton icon={getIcon()} title={getTitle()} main />
@@ -928,32 +942,180 @@ export default function CoursesPage() {
 
         <CardBox>
           <div className="space-y-4">
-            <h2 className="text-xl font-semibold mb-4">Enrolled Courses</h2>
-            {myCourses.length === 0 ? (
-              <p className="text-gray-600 dark:text-slate-400">You are not enrolled in any active courses.</p>
-            ) : (
-              <div className="space-y-3">
-                {myCourses.map((rc) => (
-                  <div key={rc.id} className="p-4 border rounded-lg dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700">
-                    <div className="flex justify-between items-start">
-                      <div className="flex-1 cursor-pointer" onClick={() => rc.course && (window.location.href = `/courses/${rc.course.id}`)}>
-                        <h3 className="font-semibold text-lg hover:text-blue-600 dark:hover:text-blue-400">{rc.course?.name || "Unknown Course"}</h3>
-                        {rc.course?.instructor && (
-                          <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
-                            Instructor: {rc.course.instructor.first_name} {rc.course.instructor.last_name}
-                          </p>
-                        )}
-                        {rc.course && <CourseInfoBadges course={rc.course} />}
+            {/* Tabs */}
+            <div className="flex border-b dark:border-slate-700 mb-4 overflow-x-auto">
+              {[
+                { id: "my-courses", label: `Active Courses (${activeMyCourses.length})` },
+                { id: "inactive", label: `Inactive Courses (${inactiveMyCourses.length})` },
+                { id: "history", label: `Semester History (${historySemesterKeys.length} sems)` },
+                { id: "available", label: `Register (${availableCourses.length})` },
+              ].map(tab => (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`px-4 py-2 text-sm font-semibold whitespace-nowrap ${
+                    activeTab === tab.id
+                      ? "border-b-2 border-blue-500 text-blue-600 dark:text-blue-400"
+                      : "text-gray-600 dark:text-slate-400 hover:text-gray-800 dark:hover:text-slate-200"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Active Courses */}
+            {activeTab === "my-courses" && (
+              <>
+                {activeMyCourses.length === 0 ? (
+                  <p className="text-gray-600 dark:text-slate-400 py-4">No active course enrollments.</p>
+                ) : (
+                  <div className="space-y-3">
+                    {activeMyCourses.map((rc) => (
+                      <div key={rc.id} className="p-4 border rounded-lg dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700 cursor-pointer"
+                        onClick={() => rc.course_id && (window.location.href = `/courses/${rc.course_id}`)}>
+                        <div className="flex justify-between items-start">
+                          <div className="flex-1">
+                            <h3 className="font-semibold text-lg hover:text-blue-600 dark:hover:text-blue-400">{rc.course?.name || "Unknown"}</h3>
+                            {rc.course?.instructor && (
+                              <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
+                                Instructor: {rc.course.instructor.first_name} {rc.course.instructor.last_name}
+                              </p>
+                            )}
+                            {rc.course && <CourseInfoBadges course={rc.course} />}
+                          </div>
+                          <span className="ml-4 px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">Active</span>
+                        </div>
                       </div>
-                      <div className="text-right ml-4">
-                        <span className="px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
-                          Enrolled
-                        </span>
-                      </div>
-                    </div>
+                    ))}
                   </div>
-                ))}
-              </div>
+                )}
+              </>
+            )}
+
+            {/* Inactive Courses */}
+            {activeTab === "inactive" && (
+              <>
+                {inactiveMyCourses.length === 0 ? (
+                  <p className="text-gray-600 dark:text-slate-400 py-4">No inactive/past course enrollments.</p>
+                ) : (
+                  <div className="space-y-3">
+                    {inactiveMyCourses.map((rc) => (
+                      <div key={rc.id} className="p-4 border rounded-lg dark:border-slate-700 opacity-80">
+                        <div className="flex justify-between items-start">
+                          <div className="flex-1">
+                            <h3 className="font-semibold text-lg">{rc.course?.name || "Unknown"}</h3>
+                            {rc.course?.instructor && (
+                              <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
+                                Instructor: {rc.course.instructor.first_name} {rc.course.instructor.last_name}
+                              </p>
+                            )}
+                            {rc.course && (
+                              <div className="flex flex-wrap gap-2 mt-2">
+                                {rc.course.semester && rc.course.year && (
+                                  <span className="px-2 py-0.5 rounded-full text-xs bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300">
+                                    {rc.course.semester} {rc.course.year}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                          <span className="ml-4 px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-700 dark:bg-slate-700 dark:text-slate-300">Completed</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* Semester History */}
+            {activeTab === "history" && (
+              <>
+                {historySemesterKeys.length === 0 ? (
+                  <p className="text-gray-600 dark:text-slate-400 py-4">No past semester history yet.</p>
+                ) : (
+                  <div className="space-y-6">
+                    {historySemesterKeys.map(sem => (
+                      <div key={sem}>
+                        <h3 className="text-base font-bold text-gray-700 dark:text-slate-300 mb-2 flex items-center gap-2">
+                          <span className="px-2 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 text-sm">{sem}</span>
+                        </h3>
+                        <div className="space-y-2 pl-3 border-l-2 border-indigo-200 dark:border-indigo-800">
+                          {historyBySemester[sem].map(rc => (
+                            <div key={rc.id} className="p-3 border rounded-lg dark:border-slate-700 bg-white dark:bg-slate-800">
+                              <div className="flex justify-between items-center">
+                                <div>
+                                  <p className="font-semibold">{rc.course?.name || "Unknown"}</p>
+                                  {rc.course?.instructor && (
+                                    <p className="text-xs text-gray-500 dark:text-slate-400">
+                                      {rc.course.instructor.first_name} {rc.course.instructor.last_name}
+                                    </p>
+                                  )}
+                                </div>
+                                <span className="px-2 py-0.5 rounded-full text-xs bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-slate-300">Completed</span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* Available to Register */}
+            {activeTab === "available" && (
+              <>
+                {availableCourses.length === 0 ? (
+                  <p className="text-gray-600 dark:text-slate-400 py-4">No courses available for registration this semester.</p>
+                ) : (
+                  <div className="space-y-3">
+                    {availableCourses.map((course) => (
+                      <div key={course.id} className="p-4 border rounded-lg dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700">
+                        <div className="flex justify-between items-start">
+                          <div className="flex-1">
+                            <h3 className="font-semibold text-lg">{course.name}</h3>
+                            {course.instructor && (
+                              <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
+                                Instructor: {course.instructor.first_name} {course.instructor.last_name}
+                              </p>
+                            )}
+                            <CourseInfoBadges course={course} />
+                          </div>
+                          <button
+                            className={`ml-4 px-3 py-1.5 rounded text-sm font-semibold transition-colors ${
+                              isFull(course)
+                                ? "bg-gray-200 text-gray-500 cursor-not-allowed dark:bg-slate-700 dark:text-slate-400"
+                                : "bg-blue-600 text-white hover:bg-blue-700"
+                            }`}
+                            disabled={isFull(course)}
+                            onClick={async () => {
+                              try {
+                                setError(null);
+                                await selfRegisterForCourse(course.id);
+                                setSuccessMsg(`Enrolled in ${course.name}!`);
+                                // Refresh
+                                const registeredCourses = await fetchMyCourses(1, 100);
+                                setAllMyCourses(registeredCourses);
+                                const enrolledIds = registeredCourses.map(rc => rc.course_id);
+                                const csResponse = await fetchCurrentSemesterCourses(1, 100);
+                                setAvailableCourses(csResponse.items.filter(c => !enrolledIds.includes(c.id)));
+                                setTimeout(() => setSuccessMsg(null), 3000);
+                              } catch (err) {
+                                setError(err instanceof ApiError ? err.message : "Registration failed");
+                              }
+                            }}
+                          >
+                            {isFull(course) ? "Full" : "Register"}
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
             )}
           </div>
         </CardBox>
