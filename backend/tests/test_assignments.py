@@ -215,6 +215,10 @@ def test_get_assignments_by_course(client, test_db, auth_headers):
     test_db.add_all([assignment1, assignment2])
     test_db.commit()
 
+    from app.models.registered_course import RegisteredCourse
+    test_db.add(RegisteredCourse(user_id=user.id, course_id=course.id))
+    test_db.commit()
+
     response = client.get(f"/assignments/course/{course.id}", headers=auth_headers)
 
     assert response.status_code == 200
@@ -244,6 +248,10 @@ def test_get_assignment_by_id(client, test_db, auth_headers):
         total_marks=100
     )
     test_db.add(assignment)
+    test_db.commit()
+
+    from app.models.registered_course import RegisteredCourse
+    test_db.add(RegisteredCourse(user_id=user.id, course_id=course.id))
     test_db.commit()
 
     response = client.get(f"/assignments/{assignment.id}/", headers=auth_headers)

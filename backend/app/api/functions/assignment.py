@@ -243,7 +243,10 @@ async def create_assignment_submission(
         raise HTTPException(status_code=403, detail="You must be enrolled in this course to submit assignments")
     
     # Check if assignment is locked
-    if assignment.lock_after_deadline and datetime.now(timezone.utc) > assignment.deadline:
+    deadline = assignment.deadline
+    if deadline.tzinfo is None:
+        deadline = deadline.replace(tzinfo=timezone.utc)
+    if assignment.lock_after_deadline and datetime.now(timezone.utc) > deadline:
         raise HTTPException(
             status_code=400, 
             detail="Assignment deadline has passed and submissions are locked"

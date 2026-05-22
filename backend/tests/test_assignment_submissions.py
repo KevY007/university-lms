@@ -43,6 +43,10 @@ def test_create_submission_success(client, test_db, auth_headers):
     test_db.add(assignment)
     test_db.commit()
 
+    from app.models.registered_course import RegisteredCourse
+    test_db.add(RegisteredCourse(user_id=user.id, course_id=course.id))
+    test_db.commit()
+
     upload = CourseUpload(
         course_id=course.id,
         uploader_id=user.id,
@@ -99,6 +103,10 @@ def test_create_submission_resubmission(client, test_db, auth_headers):
         total_marks=100
     )
     test_db.add(assignment)
+    test_db.commit()
+
+    from app.models.registered_course import RegisteredCourse
+    test_db.add(RegisteredCourse(user_id=user.id, course_id=course.id))
     test_db.commit()
 
     upload1 = CourseUpload(
@@ -178,6 +186,10 @@ def test_create_submission_after_deadline_locked(client, test_db, auth_headers):
         lock_after_deadline=True
     )
     test_db.add(assignment)
+    test_db.commit()
+
+    from app.models.registered_course import RegisteredCourse
+    test_db.add(RegisteredCourse(user_id=user.id, course_id=course.id))
     test_db.commit()
 
     upload = CourseUpload(
