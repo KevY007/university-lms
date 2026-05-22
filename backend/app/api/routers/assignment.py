@@ -494,7 +494,7 @@ async def grade_assignment_submission(
     )
 
 
-@router.get("/submissions/assignment/{assignment_id}/student/{student_id}/", response_model=AssignmentSubmissionWithDetails)
+@router.get("/submissions/assignment/{assignment_id}/student/{student_id}/", response_model=Optional[AssignmentSubmissionWithDetails])
 async def get_student_submission_for_assignment(
     assignment_id: int,
     student_id: int,
@@ -526,10 +526,7 @@ async def get_student_submission_for_assignment(
     
     if submission:
         return await assignment_functions.get_assignment_submission_with_details(db, submission.id)
-    raise HTTPException(
-        status_code=404,
-        detail="No submission found for this assignment"
-    )
+    return None  # 200 with null body — avoids browser console 404 noise for unsubmitted checks
 
 
 @router.delete("/submissions/{submission_id}/")

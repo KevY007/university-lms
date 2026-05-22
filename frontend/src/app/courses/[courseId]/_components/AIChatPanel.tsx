@@ -32,17 +32,28 @@ import {
 interface Props {
   courseId: number;
   courseName: string;
+  userRole?: "Student" | "Faculty" | "Admin";
 }
 
 type View = "sessions" | "chat";
 
-const QUICK_PROMPTS = [
+const STUDENT_QUICK_PROMPTS = [
   { icon: mdiLightbulbOutline, label: "Explain a concept", text: "Can you explain a key concept from this course?" },
   { icon: mdiCardTextOutline, label: "Make flashcards", text: "Make flashcards on an important topic" },
   { icon: mdiHelpCircleOutline, label: "Quiz me", text: "Quiz me on recent course material" },
 ];
 
-export default function AIChatPanel({ courseId, courseName }: Props) {
+const TEACHER_QUICK_PROMPTS = [
+  { icon: mdiLightbulbOutline, label: "Explain topic", text: "Explain this topic at expert depth so I can teach it confidently:" },
+  { icon: mdiCardTextOutline, label: "Lesson plan", text: "Suggest a lesson plan structure for teaching this topic:" },
+  { icon: mdiHelpCircleOutline, label: "Common misconceptions", text: "What are the most common student misconceptions about this topic and how should I address them?" },
+  { icon: mdiStar, label: "Teaching analogies", text: "Give me effective real-world analogies and examples I can use in class to explain:" },
+];
+
+export default function AIChatPanel({ courseId, courseName, userRole = "Student" }: Props) {
+  const isTeacher = userRole === "Faculty" || userRole === "Admin";
+  const QUICK_PROMPTS = isTeacher ? TEACHER_QUICK_PROMPTS : STUDENT_QUICK_PROMPTS;
+  const botLabel = isTeacher ? "Teaching Coach" : "AI Tutor";
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<View>("sessions");
   const [sessions, setSessions] = useState<ChatSessionInfo[]>([]);
@@ -96,31 +107,42 @@ export default function AIChatPanel({ courseId, courseName }: Props) {
     }
   }
 
-  async function startNewSession() {
+  function startNewSession() {
+    // No API call yet — session is created lazily on first message send
+    setActiveSession(null);
+    setMessages([]);
     setError(null);
-    try {
-      const { session_id, title } = await createChatSession(courseId);
-      const newSession: ChatSessionInfo = {
-        id: session_id,
-        title,
-        created_at: new Date().toISOString(),
-        message_count: 0,
-      };
-      setSessions((prev) => [newSession, ...prev]);
-      setActiveSession(newSession);
-      setMessages([]);
-      setView("chat");
-    } catch (e: any) {
-      setError(e.message || "Failed to create session");
-    }
+    setInput("");
+    setView("chat");
   }
 
   async function handleSend() {
-    if (!input.trim() || !activeSession || sending) return;
+    if (!input.trim() || sending) return;
     const text = input.trim();
     setInput("");
     setSending(true);
     setError(null);
+
+    // Lazy session creation: if no session exists yet, create one now
+    let session = activeSession;
+    if (!session) {
+      try {
+        const { session_id, title } = await createChatSession(courseId);
+        session = {
+          id: session_id,
+          title,
+          created_at: new Date().toISOString(),
+          message_count: 0,
+        };
+        setActiveSession(session);
+        setSessions((prev) => [session!, ...prev]);
+      } catch (e: any) {
+        setError(e.message || "Failed to create conversation");
+        setSending(false);
+        setInput(text); // restore input so user doesn't lose their message
+        return;
+      }
+    }
 
     const optimisticUser: ChatMessageInfo = {
       id: Date.now(),
@@ -131,7 +153,7 @@ export default function AIChatPanel({ courseId, courseName }: Props) {
     setMessages((prev) => [...prev, optimisticUser]);
 
     try {
-      const { user_message, assistant_message } = await sendChatMessage(courseId, activeSession.id, text);
+      const { user_message, assistant_message } = await sendChatMessage(courseId, session.id, text);
       setMessages((prev) => [
         ...prev.filter((m) => m.id !== optimisticUser.id),
         user_message,
@@ -139,7 +161,7 @@ export default function AIChatPanel({ courseId, courseName }: Props) {
       ]);
       setSessions((prev) =>
         prev.map((s) =>
-          s.id === activeSession.id
+          s.id === session!.id
             ? { ...s, message_count: s.message_count + 2, title: s.message_count === 0 ? text.slice(0, 60) : s.title }
             : s
         )
@@ -212,7 +234,8 @@ export default function AIChatPanel({ courseId, courseName }: Props) {
     setActiveSession(null);
     setMessages([]);
     setError(null);
-    loadSessions();
+    // Only reload if we actually have a real session (draft with no messages needs no reload)
+    if (activeSession) loadSessions();
   }
 
   function formatTime(iso: string) {
@@ -231,11 +254,16 @@ export default function AIChatPanel({ courseId, courseName }: Props) {
 
   return (
     <>
-      {/* Floating toggle button */}
+      {/* Toggle button — hidden on mobile when panel is open (header has close btn) */}
       <button
         onClick={() => setOpen((o) => !o)}
         title="AI Learning Tutor"
-        className="fixed bottom-24 right-5 z-50 group flex items-center gap-2.5 text-white rounded-full px-4 py-3 shadow-2xl transition-all duration-300 font-semibold text-sm"
+        className={[
+          "fixed z-50 flex items-center gap-2 sm:gap-2.5 text-white rounded-full px-3 py-2.5 sm:px-4 sm:py-3",
+          "shadow-2xl transition-all duration-300 font-semibold text-sm",
+          "bottom-6 right-4 sm:bottom-24 sm:right-5",
+          open ? "hidden sm:flex" : "flex",
+        ].join(" ")}
         style={{
           background: open
             ? "linear-gradient(135deg, #1d4ed8, #7c3aed)"
@@ -243,27 +271,36 @@ export default function AIChatPanel({ courseId, courseName }: Props) {
           boxShadow: open
             ? "0 0 0 4px rgba(99,102,241,0.25), 0 20px 40px rgba(79,70,229,0.4)"
             : "0 8px 30px rgba(37,99,235,0.45)",
-          transform: open ? "scale(1.05)" : "scale(1)",
         }}
       >
-        <span
-          className="transition-transform duration-300"
-          style={{ display: "inline-flex", transform: open ? "rotate(20deg)" : "rotate(0deg)" }}
-        >
+        <span style={{ display: "inline-flex", transform: open ? "rotate(20deg)" : "rotate(0deg)", transition: "transform 0.3s" }}>
           <Icon path={mdiRobotHappy} size="1.2rem" />
         </span>
-        <span className="hidden sm:inline">{open ? "Close Tutor" : "AI Tutor"}</span>
+        <span className="hidden sm:inline">{open ? `Close ${botLabel}` : botLabel}</span>
         {!open && (
           <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-emerald-400 border-2 border-white animate-pulse" />
         )}
       </button>
 
+      {/* Mobile backdrop */}
+      {open && (
+        <div
+          className="fixed inset-0 z-40 bg-black/50 sm:hidden"
+          onClick={() => setOpen(false)}
+        />
+      )}
+
       {/* Panel */}
       {open && (
         <div
-          className="fixed bottom-44 right-5 z-50 w-[400px] max-w-[calc(100vw-1.25rem)] h-[580px] max-h-[calc(100vh-11rem)] flex flex-col overflow-hidden"
+          className={[
+            "fixed z-50 flex flex-col overflow-hidden",
+            // mobile: true full-screen modal
+            "inset-0 rounded-none",
+            // sm+: floating card anchored bottom-right with rounded corners
+            "sm:inset-auto sm:rounded-[20px] sm:bottom-[5.5rem] sm:right-5 sm:w-[400px] sm:h-[580px] sm:max-h-[calc(100vh-8rem)]",
+          ].join(" ")}
           style={{
-            borderRadius: "20px",
             background: "linear-gradient(180deg, #f8faff 0%, #ffffff 100%)",
             boxShadow: "0 32px 80px rgba(37,99,235,0.18), 0 8px 24px rgba(0,0,0,0.12)",
             border: "1px solid rgba(99,102,241,0.15)",
@@ -271,10 +308,9 @@ export default function AIChatPanel({ courseId, courseName }: Props) {
         >
           {/* Header */}
           <div
-            className="shrink-0 px-4 py-3.5 flex items-center justify-between"
+            className="shrink-0 px-3 sm:px-4 py-2.5 sm:py-3.5 flex items-center justify-between rounded-t-none sm:rounded-t-[20px]"
             style={{
               background: "linear-gradient(135deg, #2563eb 0%, #4f46e5 60%, #7c3aed 100%)",
-              borderRadius: "20px 20px 0 0",
             }}
           >
             <div className="flex items-center gap-3">
@@ -299,13 +335,13 @@ export default function AIChatPanel({ courseId, courseName }: Props) {
               </div>
               <div>
                 <div className="font-bold text-white text-sm leading-tight flex items-center gap-1.5">
-                  UniWise Tutor
+                  UniWise {botLabel}
                   <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-semibold bg-emerald-400/30 text-emerald-100 border border-emerald-300/30">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse" />
                     Live
                   </span>
                 </div>
-                <div className="text-indigo-200 text-[11px] leading-tight truncate max-w-[160px] sm:max-w-[240px]">{courseName}</div>
+                <div className="text-indigo-200 text-[11px] leading-tight truncate max-w-[140px] xs:max-w-[180px] sm:max-w-[240px]">{courseName}</div>
               </div>
             </div>
             <button
@@ -415,47 +451,47 @@ export default function AIChatPanel({ courseId, courseName }: Props) {
           {view === "chat" && (
             <div className="flex flex-col flex-1 overflow-hidden" style={{ background: "#f5f7ff" }}>
               {/* Messages */}
-              <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4" style={{ scrollbarWidth: "thin" }}>
+              <div className="flex-1 overflow-y-auto px-3 sm:px-4 py-3 sm:py-4 space-y-3 sm:space-y-4" style={{ scrollbarWidth: "thin" }}>
                 {loadingMessages ? (
                   <div className="flex flex-col items-center justify-center h-40 gap-3 text-indigo-400">
                     <Icon path={mdiLoading} size="1.8rem" className="animate-spin" />
                     <span className="text-xs font-medium">Loading messages…</span>
                   </div>
                 ) : messages.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center h-full text-center px-2 pb-4">
+                  <div className="flex flex-col items-center justify-center h-full text-center px-1 sm:px-2 pb-2 sm:pb-4">
                     {/* Bot welcome card */}
                     <div
-                      className="w-full rounded-2xl p-4 mb-4 text-left"
+                      className="w-full rounded-2xl p-3 sm:p-4 mb-3 sm:mb-4 text-left"
                       style={{
                         background: "linear-gradient(135deg, #2563eb 0%, #4f46e5 100%)",
                         boxShadow: "0 8px 24px rgba(79,70,229,0.25)",
                       }}
                     >
-                      <div className="flex items-center gap-2.5 mb-2">
-                        <div className="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center">
-                          <Icon path={mdiRobotHappy} size="1rem" className="text-white" />
+                      <div className="flex items-center gap-2 sm:gap-2.5 mb-1.5 sm:mb-2">
+                        <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+                          <Icon path={mdiRobotHappy} size="0.9rem" className="text-white" />
                         </div>
-                        <div>
-                          <p className="text-white font-bold text-sm">UniWise Tutor</p>
-                          <p className="text-indigo-200 text-[10px]">AI Learning Assistant</p>
+                        <div className="min-w-0">
+                          <p className="text-white font-bold text-xs sm:text-sm truncate">UniWise {botLabel}</p>
+                          <p className="text-indigo-200 text-[9px] sm:text-[10px]">{isTeacher ? "Teaching Assistant" : "AI Learning Assistant"}</p>
                         </div>
-                        <span className="ml-auto">
+                        <span className="ml-auto shrink-0">
                           <Icon path={mdiStar} size="0.9rem" className="text-yellow-300" />
                         </span>
                       </div>
-                      <p className="text-white/90 text-xs leading-relaxed">
-                        Hello! 👋 I&apos;m here to help you master <strong className="text-white">{courseName}</strong>. Ask me anything — in English, Urdu, or Roman Urdu!
+                      <p className="text-white/90 text-[11px] sm:text-xs leading-relaxed">
+                        Hello! 👋 I&apos;m here to help with <strong className="text-white">{courseName}</strong>. Ask anything — English, Urdu, or Roman Urdu!
                       </p>
                     </div>
 
                     {/* Quick prompts */}
-                    <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Quick start</p>
-                    <div className="w-full space-y-2">
+                    <p className="text-[10px] sm:text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2 sm:mb-3">Quick start</p>
+                    <div className="w-full space-y-1.5 sm:space-y-2">
                       {QUICK_PROMPTS.map((p) => (
                         <button
                           key={p.label}
                           onClick={() => setInput(p.text)}
-                          className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-all duration-150 group"
+                          className="w-full flex items-center gap-2 sm:gap-3 px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-left transition-all duration-150 group"
                           style={{
                             background: "white",
                             border: "1px solid rgba(99,102,241,0.18)",
@@ -471,13 +507,13 @@ export default function AIChatPanel({ courseId, courseName }: Props) {
                           }}
                         >
                           <span
-                            className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+                            className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0"
                             style={{ background: "linear-gradient(135deg, #ede9fe, #dbeafe)" }}
                           >
-                            <Icon path={p.icon} size="0.85rem" className="text-indigo-500" />
+                            <Icon path={p.icon} size="0.8rem" className="text-indigo-500" />
                           </span>
-                          <span className="text-sm font-medium text-gray-700">{p.label}</span>
-                          <span className="ml-auto text-indigo-400 opacity-0 group-hover:opacity-100 transition-opacity text-xs">→</span>
+                          <span className="text-xs sm:text-sm font-medium text-gray-700 truncate">{p.label}</span>
+                          <span className="ml-auto text-indigo-400 opacity-0 group-hover:opacity-100 transition-opacity text-xs shrink-0">→</span>
                         </button>
                       ))}
                     </div>
@@ -499,7 +535,7 @@ export default function AIChatPanel({ courseId, courseName }: Props) {
                       )}
                       <div className={`flex flex-col gap-1 max-w-[80%] min-w-0 overflow-hidden ${msg.role === "user" ? "items-end" : "items-start"}`}>
                         <div
-                          className="px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words overflow-hidden"
+                          className="px-3 sm:px-3.5 py-2 sm:py-2.5 text-xs sm:text-sm leading-relaxed whitespace-pre-wrap break-words overflow-hidden"
                           style={
                             msg.role === "user"
                               ? {
@@ -607,7 +643,7 @@ export default function AIChatPanel({ courseId, courseName }: Props) {
                     placeholder={
                       recording ? "Listening…" :
                       transcribing ? "Transcribing…" :
-                      "Ask me anything… (Urdu / English / Roman Urdu)"
+                      "Ask anything… (Urdu / English / Roman Urdu)"
                     }
                     disabled={sending || transcribing}
                     className="flex-1 resize-none bg-transparent text-sm text-gray-800 placeholder-gray-400 outline-none max-h-28 overflow-y-auto"
@@ -648,7 +684,7 @@ export default function AIChatPanel({ courseId, courseName }: Props) {
                   </button>
                 </div>
 
-                <p className="text-[10px] text-gray-400 mt-1.5 text-center">
+                <p className="text-[10px] text-gray-400 mt-1 sm:mt-1.5 text-center hidden sm:block">
                   Enter to send · Shift+Enter for new line · 🎤 Urdu / English / Roman Urdu
                 </p>
               </div>

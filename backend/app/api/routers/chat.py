@@ -219,6 +219,7 @@ async def send_message(
             history=history,
             course_name=course_name,
             upload_ids_and_paths=upload_ids_and_paths,
+            user_role=current_user.role.value,
         )
     except Exception as e:
         db.rollback()

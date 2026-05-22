@@ -1285,9 +1285,13 @@ export default function CourseViewPage() {
         </>
       )}
 
-      {/* AI Learning Tutor — students and enrolled users only */}
-      {user && (user.role === "Student" || isEnrolled) && (
-        <AIChatPanel courseId={courseId} courseName={course?.name ?? ""} />
+      {/* AI Chat — tutor for students, teaching coach for faculty/admin */}
+      {user && (
+        <AIChatPanel
+          courseId={courseId}
+          courseName={course?.name ?? ""}
+          userRole={user.role as "Student" | "Faculty" | "Admin"}
+        />
       )}
     </SectionMain>
   );

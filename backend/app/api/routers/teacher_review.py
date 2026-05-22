@@ -422,7 +422,7 @@ async def get_my_profile(
     )
 
 
-@router.get("/reviews/my-courses/{course_id}/", response_model=CourseRatingSummary)
+@router.get("/reviews/my-courses/{course_id}/", response_model=Optional[CourseRatingSummary])
 async def get_my_course_reviews(
     course_id: int,
     db: Session = Depends(get_db),
@@ -439,9 +439,7 @@ async def get_my_course_reviews(
         raise HTTPException(403, "Not your course")
 
     summary = _build_course_summary(db, course.instructor_id, course_id)
-    if not summary:
-        raise HTTPException(404, "No reviews found for this course")
-    return summary
+    return summary  # None → 200 with null body when no reviews yet
 
 
 @router.post("/reviews/disputes/", response_model=DisputeResponse)

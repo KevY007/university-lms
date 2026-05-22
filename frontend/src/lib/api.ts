@@ -37,10 +37,6 @@ async function getErrorDetails(response: Response, url: string): Promise<{ messa
     const contentType = response.headers.get('content-type');
     if (contentType && contentType.includes('application/json')) {
       errorBody = await response.json();
-      
-      // Log full error details for debugging
-      console.error('API Error Details:', errorBody);
-      
       if (errorBody.detail) {
         // Handle both string and array detail formats
         if (typeof errorBody.detail === 'string') {
@@ -71,17 +67,6 @@ async function getErrorDetails(response: Response, url: string): Promise<{ messa
     // If we can't parse the error, use the status text
     console.warn('Failed to parse error response:', parseError);
   }
-
-  // Log detailed error information for debugging (especially helpful for Safari)
-  // Only log to console, don't show popup
-  console.error('API Error Details:', {
-    url,
-    status: response.status,
-    statusText: response.statusText,
-    headers: Object.fromEntries(response.headers.entries()),
-    body: errorBody,
-    message: errorMessage,
-  });
 
   return { message: errorMessage, body: errorBody };
 }
@@ -1898,8 +1883,8 @@ export async function getStudentSubmissionForAssignment(assignmentId: number, st
       throw new ApiError(message || 'Failed to fetch submission', response.status, response.statusText, body, url);
     }
 
-    const submission: AssignmentSubmission = await response.json();
-    return submission;
+    const data = await response.json();
+    return data ?? null; // backend returns null (200) when no submission exists
   } catch (error) {
     if (error instanceof ApiError) {
       throw error;
@@ -2472,8 +2457,8 @@ export async function getStudentSubmissionForQuiz(quizId: number, studentId: num
       throw new ApiError(message || 'Failed to fetch submission', response.status, response.statusText, body, url);
     }
 
-    const submission: QuizSubmission = await response.json();
-    return submission;
+    const data = await response.json();
+    return data ?? null; // backend returns null (200) when no submission exists
   } catch (error) {
     if (error instanceof ApiError) {
       throw error;
@@ -3904,11 +3889,16 @@ export async function fetchMyTeacherProfile(): Promise<TeacherProfile> {
   return res.json();
 }
 
-export async function fetchMyCourseReviews(courseId: number): Promise<CourseRatingSummary> {
+export async function fetchMyCourseReviews(courseId: number): Promise<CourseRatingSummary | null> {
   const url = `${API_BASE_URL}/reviews/my-courses/${courseId}/`;
   const res = await fetch(url, { headers: authHeaders() });
-  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
-  return res.json();
+  if (!res.ok) {
+    if (res.status === 404) return null; // no reviews yet
+    const { message } = await getErrorDetails(res, url);
+    throw new ApiError(message, res.status, res.statusText, undefined, url);
+  }
+  const data = await res.json();
+  return data ?? null;
 }
 
 export async function fileDispute(reviewId: number, reason: string, defenseText?: string): Promise<DisputeResponse> {

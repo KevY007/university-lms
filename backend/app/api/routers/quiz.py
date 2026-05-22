@@ -1,4 +1,4 @@
-from typing import Annotated, List, Dict, Any
+from typing import Annotated, List, Dict, Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 
@@ -322,7 +322,7 @@ async def grade_quiz_submission(
     )
 
 
-@router.get("/submissions/quiz/{quiz_id}/student/{student_id}/", response_model=QuizSubmissionWithDetails)
+@router.get("/submissions/quiz/{quiz_id}/student/{student_id}/", response_model=Optional[QuizSubmissionWithDetails])
 async def get_student_submission_for_quiz(
     quiz_id: int,
     student_id: int,
@@ -354,10 +354,7 @@ async def get_student_submission_for_quiz(
     
     if submission:
         return await quiz_functions.get_quiz_submission_with_details(db, submission.id)
-    raise HTTPException(
-        status_code=404,
-        detail="No submission found for this quiz"
-    )
+    return None  # 200 with null body — avoids browser console 404 noise for unsubmitted checks
 
 
 @router.get("/{quiz_id}/plagiarism-report/")
