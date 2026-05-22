@@ -955,6 +955,7 @@ export async function selfRegisterForCourse(courseId: number): Promise<{ msg: st
 export interface SemesterConfig {
   current_semester: string;
   current_year: number;
+  is_self_registration_open: boolean;
 }
 
 export async function fetchCurrentSemester(): Promise<SemesterConfig> {

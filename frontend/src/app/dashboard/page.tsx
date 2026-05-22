@@ -381,7 +381,7 @@ export default function DashboardPage() {
                               ID: {registeredCourse.course_id} {registeredCourse.course?.room_number ? `· ${registeredCourse.course.room_number}` : ""}
                             </p>
                             <p className="text-sm text-gray-500 dark:text-slate-400 mt-0.5">
-                              {getScheduleDays(registeredCourse.course?.schedule_days)} · {registeredCourse.course?.schedule_time || "No Time"}
+                              {getScheduleDays(registeredCourse.course?.schedule_days ?? undefined)} · {registeredCourse.course?.schedule_time || "No Time"}
                             </p>
                           </div>
                         </div>
@@ -809,7 +809,7 @@ export default function DashboardPage() {
                               ID: {course.id} {course.room_number ? `· ${course.room_number}` : ""}
                             </p>
                             <p className="text-sm text-gray-500 dark:text-slate-400 mt-0.5">
-                            {getScheduleDays(course.schedule_days)} · {course.schedule_time || "No Time"}
+                            {getScheduleDays(course.schedule_days ?? undefined)} · {course.schedule_time || "No Time"}
                           </p>
                           </div>
                         </div>
