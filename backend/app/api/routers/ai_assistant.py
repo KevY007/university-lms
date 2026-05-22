@@ -249,11 +249,8 @@ def _parse_exam_response(raw_text: str) -> dict[str, Any]:
     }
 
 
-def _generate_exam_from_pdfs(pdf_paths: list[str], request: ExamGenerationRequest, course_name: str) -> dict[str, Any]:
-    from langchain_community.document_loaders import PyPDFLoader
-    from langchain_text_splitters import RecursiveCharacterTextSplitter
-    from langchain_huggingface import HuggingFaceEmbeddings
-    from langchain_chroma import Chroma
+def _generate_exam_from_pdfs(upload_ids_and_paths: list[tuple], request: ExamGenerationRequest, course_name: str) -> dict[str, Any]:
+    from app.utils.embedding_store import load_course_retriever
     from langchain_groq import ChatGroq
     import os
 
@@ -261,18 +258,10 @@ def _generate_exam_from_pdfs(pdf_paths: list[str], request: ExamGenerationReques
     if not groq_api_key:
         raise ValueError("GROQ_API_KEY not found in environment variables")
 
-    docs = []
-    for pdf_path in pdf_paths:
-        docs.extend(PyPDFLoader(pdf_path).load())
-
-    if not docs:
+    retriever = load_course_retriever(upload_ids_and_paths, k=10)
+    if not retriever:
         raise ValueError("No content found in selected PDFs")
 
-    splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200)
-    chunks = splitter.split_documents(docs)
-    embeddings = HuggingFaceEmbeddings(model_name="sentence-transformers/all-mpnet-base-v2")
-    vectorstore = Chroma.from_documents(documents=chunks, embedding=embeddings, persist_directory=None)
-    retriever = vectorstore.as_retriever(search_kwargs={"k": 10})
     context_docs = retriever.invoke(request.topic or "the course material")
     context_text = "\n\n".join([doc.page_content for doc in context_docs])
 
@@ -448,7 +437,8 @@ async def generate_quiz(
             difficulty=request.difficulty,
             question_type=request.question_type,
             emphasize=request.emphasize,
-            topic=request.topic
+            topic=request.topic,
+            upload_id=request.course_upload_id,
         )
         
         print(f"\n{'='*60}")
@@ -490,7 +480,14 @@ async def generate_quiz(
         
         created_quiz = quiz_functions.create_quiz(db, quiz_create, current_user.id)
         print(f"[API] Quiz saved to database with ID: {created_quiz.id}")
-        
+
+        from app.utils.audit import log_audit
+        log_audit(
+            user_id=current_user.id, user_email=current_user.email, user_role=str(current_user.role),
+            action="GENERATE", resource_type="QUIZ", resource_id=created_quiz.id,
+            resource_name=request.quiz_name, course_id=upload.course_id,
+            details={"num_questions": result["total_questions"], "difficulty": request.difficulty, "source_upload_id": request.course_upload_id},
+        )
         return QuizGenerationResponse(**result)
     
     except FileNotFoundError as e:
@@ -573,7 +570,7 @@ async def generate_assignment(
         
         # Generate assignment using AI
         generator = AssignmentGenerator()
-        generator.load_pdf(str(pdf_path))
+        generator.load_pdf(str(pdf_path), upload_id=request.course_upload_id)
         
         result = generator.generate_assignment(
             num_questions=request.num_questions,
@@ -713,6 +710,13 @@ async def generate_assignment(
         except Exception as e:
             print(f"[API WARNING] Failed to delete temporary files: {str(e)}")
         
+        from app.utils.audit import log_audit
+        log_audit(
+            user_id=current_user.id, user_email=current_user.email, user_role=str(current_user.role),
+            action="GENERATE", resource_type="ASSIGNMENT", resource_id=created_assignment.id,
+            resource_name=request.assignment_name, course_id=course.id,
+            details={"num_questions": len(result["questions"]), "difficulty": request.difficulty, "source_upload_id": request.course_upload_id},
+        )
         return AssignmentGenerationResponse(
             assignment_id=created_assignment.id,
             questions=questions_response,
@@ -768,7 +772,7 @@ async def generate_exam(
         raise HTTPException(status_code=400, detail="Select at least one exam section to generate")
 
     uploads = []
-    pdf_paths: list[str] = []
+    upload_ids_and_paths: list[tuple] = []
     course = None
 
     from app.api.functions import course as course_functions
@@ -792,7 +796,7 @@ async def generate_exam(
             raise HTTPException(status_code=400, detail="All selected PDFs must belong to the same course")
 
         uploads.append(upload)
-        pdf_paths.append(str(path))
+        upload_ids_and_paths.append((upload_id, str(path)))
         print(f"[API] Using PDF source: {upload.name} ({path})")
 
     temp_dir = Path(tempfile.mkdtemp(prefix="exam_gen_"))
@@ -802,7 +806,7 @@ async def generate_exam(
 
     try:
         print("[API] Generating exam content with AI...")
-        generated = _generate_exam_from_pdfs(pdf_paths, request, course.name)
+        generated = _generate_exam_from_pdfs(upload_ids_and_paths, request, course.name)
         parsed = generated["parsed"]
         marking_parts = _split_marking_key(parsed.get("marking_key_text", ""))
         print(

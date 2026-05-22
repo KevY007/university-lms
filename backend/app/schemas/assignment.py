@@ -15,6 +15,7 @@ class AssignmentBase(BaseModel):
     requires_handwriting: bool = False
     requires_typed_plagiarism: bool = False
     is_coding_assignment: bool = False
+    difficulty: Optional[str] = 'Medium'
 
 
 class AssignmentCreate(AssignmentBase):
@@ -31,6 +32,7 @@ class AssignmentUpdate(BaseModel):
     requires_handwriting: Optional[bool] = None
     requires_typed_plagiarism: Optional[bool] = None
     is_coding_assignment: Optional[bool] = None
+    difficulty: Optional[str] = None
 
 
 class Assignment(AssignmentBase):

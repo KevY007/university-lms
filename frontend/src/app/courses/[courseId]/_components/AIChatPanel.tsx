@@ -9,6 +9,12 @@ import {
   mdiChevronLeft,
   mdiMessageTextOutline,
   mdiLoading,
+  mdiMicrophone,
+  mdiStop,
+  mdiStar,
+  mdiLightbulbOutline,
+  mdiCardTextOutline,
+  mdiHelpCircleOutline,
 } from "@mdi/js";
 import Icon from "../../../_components/Icon";
 import { useEffect, useRef, useState } from "react";
@@ -17,9 +23,10 @@ import {
   ChatSessionInfo,
   createChatSession,
   deleteChatSession,
-  fetchChatMessages,
+  fetchAIChatMessages,
   fetchChatSessions,
   sendChatMessage,
+  transcribeAudio,
 } from "@/lib/api";
 
 interface Props {
@@ -28,6 +35,12 @@ interface Props {
 }
 
 type View = "sessions" | "chat";
+
+const QUICK_PROMPTS = [
+  { icon: mdiLightbulbOutline, label: "Explain a concept", text: "Can you explain a key concept from this course?" },
+  { icon: mdiCardTextOutline, label: "Make flashcards", text: "Make flashcards on an important topic" },
+  { icon: mdiHelpCircleOutline, label: "Quiz me", text: "Quiz me on recent course material" },
+];
 
 export default function AIChatPanel({ courseId, courseName }: Props) {
   const [open, setOpen] = useState(false);
@@ -40,8 +53,12 @@ export default function AIChatPanel({ courseId, courseName }: Props) {
   const [loadingSessions, setLoadingSessions] = useState(false);
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
 
   useEffect(() => {
     if (open) loadSessions();
@@ -70,7 +87,7 @@ export default function AIChatPanel({ courseId, courseName }: Props) {
     setLoadingMessages(true);
     setError(null);
     try {
-      const msgs = await fetchChatMessages(courseId, session.id);
+      const msgs = await fetchAIChatMessages(courseId, session.id);
       setMessages(msgs);
     } catch (e: any) {
       setError(e.message || "Failed to load messages");
@@ -147,6 +164,42 @@ export default function AIChatPanel({ courseId, courseName }: Props) {
     }
   }
 
+  async function handleMicClick() {
+    if (recording) {
+      mediaRecorderRef.current?.stop();
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+        ? "audio/webm;codecs=opus"
+        : "audio/webm";
+      const recorder = new MediaRecorder(stream, { mimeType });
+      audioChunksRef.current = [];
+      recorder.ondataavailable = (e) => { if (e.data.size > 0) audioChunksRef.current.push(e.data); };
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        setRecording(false);
+        setTranscribing(true);
+        try {
+          const blob = new Blob(audioChunksRef.current, { type: mimeType });
+          const transcript = await transcribeAudio(blob);
+          if (transcript) setInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
+        } catch {
+          setError("Voice transcription failed. Please try again.");
+        } finally {
+          setTranscribing(false);
+          inputRef.current?.focus();
+        }
+      };
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setRecording(true);
+    } catch {
+      setError("Microphone access denied. Please allow microphone in your browser settings.");
+    }
+  }
+
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
@@ -172,43 +225,101 @@ export default function AIChatPanel({ courseId, courseName }: Props) {
     });
   }
 
+  function formatMsgTime(iso: string) {
+    return new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
+  }
+
   return (
     <>
       {/* Floating toggle button */}
       <button
         onClick={() => setOpen((o) => !o)}
-        className="fixed bottom-6 right-6 z-50 flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white rounded-full px-4 py-3 shadow-lg transition-all duration-200 font-medium text-sm"
         title="AI Learning Tutor"
+        className="fixed bottom-24 right-5 z-50 group flex items-center gap-2.5 text-white rounded-full px-4 py-3 shadow-2xl transition-all duration-300 font-semibold text-sm"
+        style={{
+          background: open
+            ? "linear-gradient(135deg, #1d4ed8, #7c3aed)"
+            : "linear-gradient(135deg, #2563eb, #4f46e5)",
+          boxShadow: open
+            ? "0 0 0 4px rgba(99,102,241,0.25), 0 20px 40px rgba(79,70,229,0.4)"
+            : "0 8px 30px rgba(37,99,235,0.45)",
+          transform: open ? "scale(1.05)" : "scale(1)",
+        }}
       >
-        <Icon path={mdiRobotHappy} size="1.1rem" />
-        <span className="hidden sm:inline">AI Tutor</span>
+        <span
+          className="transition-transform duration-300"
+          style={{ display: "inline-flex", transform: open ? "rotate(20deg)" : "rotate(0deg)" }}
+        >
+          <Icon path={mdiRobotHappy} size="1.2rem" />
+        </span>
+        <span className="hidden sm:inline">{open ? "Close Tutor" : "AI Tutor"}</span>
+        {!open && (
+          <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-emerald-400 border-2 border-white animate-pulse" />
+        )}
       </button>
 
       {/* Panel */}
       {open && (
-        <div className="fixed bottom-20 right-6 z-50 w-[380px] max-w-[calc(100vw-1.5rem)] h-[580px] max-h-[calc(100vh-6rem)] bg-white dark:bg-slate-900 rounded-2xl shadow-2xl flex flex-col border border-gray-200 dark:border-slate-700 overflow-hidden">
+        <div
+          className="fixed bottom-44 right-5 z-50 w-[400px] max-w-[calc(100vw-1.25rem)] h-[580px] max-h-[calc(100vh-11rem)] flex flex-col overflow-hidden"
+          style={{
+            borderRadius: "20px",
+            background: "linear-gradient(180deg, #f8faff 0%, #ffffff 100%)",
+            boxShadow: "0 32px 80px rgba(37,99,235,0.18), 0 8px 24px rgba(0,0,0,0.12)",
+            border: "1px solid rgba(99,102,241,0.15)",
+          }}
+        >
           {/* Header */}
-          <div className="flex items-center justify-between px-4 py-3 bg-blue-600 text-white rounded-t-2xl shrink-0">
-            <div className="flex items-center gap-2">
+          <div
+            className="shrink-0 px-4 py-3.5 flex items-center justify-between"
+            style={{
+              background: "linear-gradient(135deg, #2563eb 0%, #4f46e5 60%, #7c3aed 100%)",
+              borderRadius: "20px 20px 0 0",
+            }}
+          >
+            <div className="flex items-center gap-3">
               {view === "chat" && (
-                <button onClick={backToSessions} className="p-1 hover:bg-blue-500 rounded transition-colors">
+                <button
+                  onClick={backToSessions}
+                  className="p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/15 transition-all"
+                >
                   <Icon path={mdiChevronLeft} size="1.1rem" />
                 </button>
               )}
-              <Icon path={mdiRobotHappy} size="1.1rem" />
+              {/* Bot avatar */}
+              <div
+                className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                style={{
+                  background: "rgba(255,255,255,0.2)",
+                  backdropFilter: "blur(8px)",
+                  border: "1px solid rgba(255,255,255,0.3)",
+                }}
+              >
+                <Icon path={mdiRobotHappy} size="1.1rem" className="text-white" />
+              </div>
               <div>
-                <div className="font-semibold text-sm leading-tight">AI Learning Tutor</div>
-                <div className="text-blue-200 text-[11px] leading-tight truncate max-w-[200px]">{courseName}</div>
+                <div className="font-bold text-white text-sm leading-tight flex items-center gap-1.5">
+                  UniWise Tutor
+                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-semibold bg-emerald-400/30 text-emerald-100 border border-emerald-300/30">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse" />
+                    Live
+                  </span>
+                </div>
+                <div className="text-indigo-200 text-[11px] leading-tight truncate max-w-[160px] sm:max-w-[240px]">{courseName}</div>
               </div>
             </div>
-            <button onClick={() => setOpen(false)} className="p-1 hover:bg-blue-500 rounded transition-colors">
+            <button
+              onClick={() => setOpen(false)}
+              className="p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/15 transition-all"
+            >
               <Icon path={mdiClose} size="1rem" />
             </button>
           </div>
 
           {/* Error banner */}
           {error && (
-            <div className="px-4 py-2 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 text-xs border-b border-red-200 dark:border-red-800 shrink-0">
+            <div className="px-4 py-2.5 bg-red-50 text-red-600 text-xs flex items-center gap-2 border-b border-red-100 shrink-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-red-500 shrink-0" />
               {error}
             </div>
           )}
@@ -216,55 +327,83 @@ export default function AIChatPanel({ courseId, courseName }: Props) {
           {/* Sessions view */}
           {view === "sessions" && (
             <div className="flex flex-col flex-1 overflow-hidden">
-              <div className="px-4 py-3 border-b border-gray-100 dark:border-slate-800 shrink-0">
+              {/* New chat button */}
+              <div className="px-4 py-3 shrink-0" style={{ borderBottom: "1px solid rgba(99,102,241,0.1)" }}>
                 <button
                   onClick={startNewSession}
-                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-blue-50 dark:bg-blue-900/30 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 rounded-xl border border-blue-200 dark:border-blue-700 transition-colors text-sm font-medium"
+                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all duration-200 text-white"
+                  style={{
+                    background: "linear-gradient(135deg, #2563eb, #4f46e5)",
+                    boxShadow: "0 4px 14px rgba(79,70,229,0.35)",
+                  }}
+                  onMouseOver={(e) => (e.currentTarget.style.transform = "translateY(-1px)")}
+                  onMouseOut={(e) => (e.currentTarget.style.transform = "translateY(0)")}
                 >
                   <Icon path={mdiPlus} size="1rem" />
-                  New Conversation
+                  Start New Conversation
                 </button>
               </div>
 
-              <div className="flex-1 overflow-y-auto">
+              {/* Session list */}
+              <div className="flex-1 overflow-y-auto py-2" style={{ scrollbarWidth: "thin" }}>
                 {loadingSessions ? (
-                  <div className="flex items-center justify-center h-32 text-gray-400">
-                    <Icon path={mdiLoading} size="1.5rem" className="animate-spin" />
+                  <div className="flex flex-col items-center justify-center h-40 gap-3 text-indigo-400">
+                    <Icon path={mdiLoading} size="1.8rem" className="animate-spin" />
+                    <span className="text-xs font-medium">Loading conversations…</span>
                   </div>
                 ) : sessions.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center h-48 text-center px-6">
-                    <Icon path={mdiMessageTextOutline} size="2rem" className="text-gray-300 dark:text-slate-600 mb-3" />
-                    <p className="text-sm text-gray-500 dark:text-slate-400 font-medium">No conversations yet</p>
-                    <p className="text-xs text-gray-400 dark:text-slate-500 mt-1">
-                      Start a new conversation to ask the AI tutor about course topics.
+                  <div className="flex flex-col items-center justify-center h-52 text-center px-6">
+                    <div
+                      className="w-14 h-14 rounded-2xl flex items-center justify-center mb-4"
+                      style={{ background: "linear-gradient(135deg, #ede9fe, #dbeafe)" }}
+                    >
+                      <Icon path={mdiMessageTextOutline} size="1.6rem" className="text-indigo-400" />
+                    </div>
+                    <p className="text-sm font-bold text-gray-700 mb-1">No conversations yet</p>
+                    <p className="text-xs text-gray-400 leading-relaxed">
+                      Start a conversation to get help with course concepts, flashcards, or quizzes.
                     </p>
                   </div>
                 ) : (
-                  <div className="divide-y divide-gray-100 dark:divide-slate-800">
+                  <div className="px-2 space-y-1">
                     {sessions.map((s) => (
-                      <button
+                      <div
                         key={s.id}
                         onClick={() => openSession(s)}
-                        className="w-full text-left px-4 py-3 hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors group"
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => e.key === "Enter" && openSession(s)}
+                        className="group flex items-center gap-3 px-3 py-3 rounded-xl cursor-pointer transition-all duration-150"
+                        style={{ border: "1px solid transparent" }}
+                        onMouseOver={(e) => {
+                          e.currentTarget.style.background = "rgba(99,102,241,0.06)";
+                          e.currentTarget.style.border = "1px solid rgba(99,102,241,0.15)";
+                        }}
+                        onMouseOut={(e) => {
+                          e.currentTarget.style.background = "transparent";
+                          e.currentTarget.style.border = "1px solid transparent";
+                        }}
                       >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium text-gray-800 dark:text-gray-100 truncate">
-                              {s.title}
-                            </p>
-                            <p className="text-xs text-gray-400 dark:text-slate-500 mt-0.5">
-                              {s.message_count} message{s.message_count !== 1 ? "s" : ""} · {formatTime(s.created_at)}
-                            </p>
-                          </div>
-                          <button
-                            onClick={(e) => handleDeleteSession(s.id, e)}
-                            className="opacity-0 group-hover:opacity-100 p-1 hover:bg-red-100 dark:hover:bg-red-900/30 text-red-500 rounded transition-all shrink-0"
-                            title="Delete conversation"
-                          >
-                            <Icon path={mdiDelete} size="0.9rem" />
-                          </button>
+                        <div
+                          className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 text-indigo-500"
+                          style={{ background: "linear-gradient(135deg, #ede9fe, #dbeafe)" }}
+                        >
+                          <Icon path={mdiMessageTextOutline} size="0.95rem" />
                         </div>
-                      </button>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-semibold text-gray-800 truncate">{s.title}</p>
+                          <p className="text-xs text-gray-400 mt-0.5">
+                            {s.message_count} msg{s.message_count !== 1 ? "s" : ""} · {formatTime(s.created_at)}
+                          </p>
+                        </div>
+                        <button
+                          onClick={(e) => handleDeleteSession(s.id, e)}
+                          className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-red-400 hover:text-red-600 hover:bg-red-50 transition-all shrink-0"
+                          title="Delete"
+                        >
+                          <Icon path={mdiDelete} size="0.85rem" />
+                        </button>
+                      </div>
                     ))}
                   </div>
                 )}
@@ -274,86 +413,243 @@ export default function AIChatPanel({ courseId, courseName }: Props) {
 
           {/* Chat view */}
           {view === "chat" && (
-            <div className="flex flex-col flex-1 overflow-hidden">
+            <div className="flex flex-col flex-1 overflow-hidden" style={{ background: "#f5f7ff" }}>
               {/* Messages */}
-              <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
+              <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4" style={{ scrollbarWidth: "thin" }}>
                 {loadingMessages ? (
-                  <div className="flex items-center justify-center h-32 text-gray-400">
-                    <Icon path={mdiLoading} size="1.5rem" className="animate-spin" />
+                  <div className="flex flex-col items-center justify-center h-40 gap-3 text-indigo-400">
+                    <Icon path={mdiLoading} size="1.8rem" className="animate-spin" />
+                    <span className="text-xs font-medium">Loading messages…</span>
                   </div>
                 ) : messages.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center h-full text-center px-4">
-                    <Icon path={mdiRobotHappy} size="2.5rem" className="text-blue-300 dark:text-blue-700 mb-3" />
-                    <p className="text-sm font-semibold text-gray-700 dark:text-gray-200">Ask me anything about the course</p>
-                    <p className="text-xs text-gray-400 dark:text-slate-500 mt-2 leading-relaxed">
-                      I can explain concepts, give examples, create flashcards, or quiz you on topics. I won&apos;t solve your assignments directly.
-                    </p>
-                    <div className="mt-4 flex flex-col gap-1.5 w-full">
-                      {["Explain a concept I missed", "Make flashcards on a topic", "Quiz me on recent material"].map((s) => (
+                  <div className="flex flex-col items-center justify-center h-full text-center px-2 pb-4">
+                    {/* Bot welcome card */}
+                    <div
+                      className="w-full rounded-2xl p-4 mb-4 text-left"
+                      style={{
+                        background: "linear-gradient(135deg, #2563eb 0%, #4f46e5 100%)",
+                        boxShadow: "0 8px 24px rgba(79,70,229,0.25)",
+                      }}
+                    >
+                      <div className="flex items-center gap-2.5 mb-2">
+                        <div className="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center">
+                          <Icon path={mdiRobotHappy} size="1rem" className="text-white" />
+                        </div>
+                        <div>
+                          <p className="text-white font-bold text-sm">UniWise Tutor</p>
+                          <p className="text-indigo-200 text-[10px]">AI Learning Assistant</p>
+                        </div>
+                        <span className="ml-auto">
+                          <Icon path={mdiStar} size="0.9rem" className="text-yellow-300" />
+                        </span>
+                      </div>
+                      <p className="text-white/90 text-xs leading-relaxed">
+                        Hello! 👋 I&apos;m here to help you master <strong className="text-white">{courseName}</strong>. Ask me anything — in English, Urdu, or Roman Urdu!
+                      </p>
+                    </div>
+
+                    {/* Quick prompts */}
+                    <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Quick start</p>
+                    <div className="w-full space-y-2">
+                      {QUICK_PROMPTS.map((p) => (
                         <button
-                          key={s}
-                          onClick={() => setInput(s)}
-                          className="text-xs px-3 py-2 border border-blue-200 dark:border-blue-700 text-blue-600 dark:text-blue-400 rounded-lg hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors text-left"
+                          key={p.label}
+                          onClick={() => setInput(p.text)}
+                          className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-all duration-150 group"
+                          style={{
+                            background: "white",
+                            border: "1px solid rgba(99,102,241,0.18)",
+                            boxShadow: "0 2px 8px rgba(99,102,241,0.06)",
+                          }}
+                          onMouseOver={(e) => {
+                            e.currentTarget.style.border = "1px solid rgba(99,102,241,0.4)";
+                            e.currentTarget.style.transform = "translateX(2px)";
+                          }}
+                          onMouseOut={(e) => {
+                            e.currentTarget.style.border = "1px solid rgba(99,102,241,0.18)";
+                            e.currentTarget.style.transform = "translateX(0)";
+                          }}
                         >
-                          {s}
+                          <span
+                            className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+                            style={{ background: "linear-gradient(135deg, #ede9fe, #dbeafe)" }}
+                          >
+                            <Icon path={p.icon} size="0.85rem" className="text-indigo-500" />
+                          </span>
+                          <span className="text-sm font-medium text-gray-700">{p.label}</span>
+                          <span className="ml-auto text-indigo-400 opacity-0 group-hover:opacity-100 transition-opacity text-xs">→</span>
                         </button>
                       ))}
                     </div>
                   </div>
                 ) : (
                   messages.map((msg) => (
-                    <div key={msg.id} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
-                      <div
-                        className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap ${
-                          msg.role === "user"
-                            ? "bg-blue-600 text-white rounded-br-sm"
-                            : "bg-gray-100 dark:bg-slate-800 text-gray-800 dark:text-gray-100 rounded-bl-sm"
-                        }`}
-                      >
-                        {msg.content}
+                    <div
+                      key={msg.id}
+                      className={`flex gap-2.5 ${msg.role === "user" ? "justify-end" : "justify-start"}`}
+                    >
+                      {/* Bot avatar */}
+                      {msg.role === "assistant" && (
+                        <div
+                          className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0 mt-1"
+                          style={{ background: "linear-gradient(135deg, #2563eb, #4f46e5)" }}
+                        >
+                          <Icon path={mdiRobotHappy} size="0.8rem" className="text-white" />
+                        </div>
+                      )}
+                      <div className={`flex flex-col gap-1 max-w-[80%] min-w-0 overflow-hidden ${msg.role === "user" ? "items-end" : "items-start"}`}>
+                        <div
+                          className="px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words overflow-hidden"
+                          style={
+                            msg.role === "user"
+                              ? {
+                                  background: "linear-gradient(135deg, #2563eb, #4f46e5)",
+                                  color: "white",
+                                  borderRadius: "18px 18px 4px 18px",
+                                  boxShadow: "0 4px 14px rgba(79,70,229,0.3)",
+                                }
+                              : {
+                                  background: "white",
+                                  color: "#1e293b",
+                                  borderRadius: "4px 18px 18px 18px",
+                                  boxShadow: "0 2px 8px rgba(0,0,0,0.07)",
+                                  border: "1px solid rgba(99,102,241,0.1)",
+                                }
+                          }
+                        >
+                          {msg.content}
+                        </div>
+                        <span className="text-[10px] text-gray-400 px-1">{formatMsgTime(msg.created_at)}</span>
                       </div>
+                      {/* User avatar */}
+                      {msg.role === "user" && (
+                        <div
+                          className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0 mt-1 text-xs font-bold text-white"
+                          style={{ background: "linear-gradient(135deg, #0ea5e9, #2563eb)" }}
+                        >
+                          U
+                        </div>
+                      )}
                     </div>
                   ))
                 )}
+
+                {/* Typing indicator */}
                 {sending && (
-                  <div className="flex justify-start">
-                    <div className="bg-gray-100 dark:bg-slate-800 rounded-2xl rounded-bl-sm px-4 py-3">
-                      <div className="flex gap-1 items-center">
-                        <span className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: "0ms" }} />
-                        <span className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: "150ms" }} />
-                        <span className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: "300ms" }} />
-                      </div>
+                  <div className="flex gap-2.5 justify-start">
+                    <div
+                      className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0"
+                      style={{ background: "linear-gradient(135deg, #2563eb, #4f46e5)" }}
+                    >
+                      <Icon path={mdiRobotHappy} size="0.8rem" className="text-white" />
+                    </div>
+                    <div
+                      className="px-4 py-3 flex items-center gap-1.5"
+                      style={{
+                        background: "white",
+                        borderRadius: "4px 18px 18px 18px",
+                        boxShadow: "0 2px 8px rgba(0,0,0,0.07)",
+                        border: "1px solid rgba(99,102,241,0.1)",
+                      }}
+                    >
+                      <span className="w-2 h-2 rounded-full bg-indigo-400 animate-bounce" style={{ animationDelay: "0ms" }} />
+                      <span className="w-2 h-2 rounded-full bg-indigo-400 animate-bounce" style={{ animationDelay: "150ms" }} />
+                      <span className="w-2 h-2 rounded-full bg-indigo-400 animate-bounce" style={{ animationDelay: "300ms" }} />
                     </div>
                   </div>
                 )}
                 <div ref={bottomRef} />
               </div>
 
-              {/* Input */}
-              <div className="px-3 pb-3 pt-2 border-t border-gray-100 dark:border-slate-800 shrink-0">
-                <div className="flex items-end gap-2 bg-gray-50 dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 px-3 py-2">
+              {/* Input area */}
+              <div
+                className="shrink-0 px-3 pb-3 pt-2"
+                style={{ background: "white", borderTop: "1px solid rgba(99,102,241,0.1)" }}
+              >
+                {/* Recording / transcribing status */}
+                {(recording || transcribing) && (
+                  <div
+                    className="flex items-center gap-2 mb-2 px-3 py-1.5 rounded-lg"
+                    style={{
+                      background: recording ? "rgba(239,68,68,0.08)" : "rgba(79,70,229,0.08)",
+                      border: `1px solid ${recording ? "rgba(239,68,68,0.2)" : "rgba(79,70,229,0.2)"}`,
+                    }}
+                  >
+                    {recording ? (
+                      <>
+                        <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse shrink-0" />
+                        <span className="text-xs font-medium text-red-600">Recording — tap stop when done</span>
+                      </>
+                    ) : (
+                      <>
+                        <Icon path={mdiLoading} size="0.8rem" className="text-indigo-500 animate-spin shrink-0" />
+                        <span className="text-xs font-medium text-indigo-600">Transcribing your voice…</span>
+                      </>
+                    )}
+                  </div>
+                )}
+
+                {/* Input box */}
+                <div
+                  className="flex items-end gap-2 px-3 py-2 rounded-2xl transition-all"
+                  style={{
+                    background: "#f5f7ff",
+                    border: "1.5px solid rgba(99,102,241,0.2)",
+                    boxShadow: "0 2px 8px rgba(99,102,241,0.06)",
+                  }}
+                >
                   <textarea
                     ref={inputRef}
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
                     onKeyDown={handleKeyDown}
                     rows={1}
-                    placeholder="Ask about a course topic..."
-                    disabled={sending}
-                    className="flex-1 resize-none bg-transparent text-sm text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-slate-500 outline-none max-h-28 overflow-y-auto"
+                    placeholder={
+                      recording ? "Listening…" :
+                      transcribing ? "Transcribing…" :
+                      "Ask me anything… (Urdu / English / Roman Urdu)"
+                    }
+                    disabled={sending || transcribing}
+                    className="flex-1 resize-none bg-transparent text-sm text-gray-800 placeholder-gray-400 outline-none max-h-28 overflow-y-auto"
                     style={{ fieldSizing: "content" } as React.CSSProperties}
                   />
+
+                  {/* Mic button */}
+                  <button
+                    onClick={handleMicClick}
+                    disabled={sending || transcribing}
+                    title={recording ? "Stop recording" : "Speak (Urdu / English / Roman Urdu)"}
+                    className="shrink-0 w-8 h-8 rounded-xl flex items-center justify-center transition-all duration-200 disabled:opacity-40"
+                    style={
+                      recording
+                        ? { background: "#ef4444", color: "white", boxShadow: "0 0 0 4px rgba(239,68,68,0.2)" }
+                        : { background: "rgba(99,102,241,0.1)", color: "#4f46e5" }
+                    }
+                  >
+                    <Icon path={recording ? mdiStop : mdiMicrophone} size="0.9rem" />
+                  </button>
+
+                  {/* Send button */}
                   <button
                     onClick={handleSend}
-                    disabled={!input.trim() || sending}
-                    className="shrink-0 p-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-lg transition-colors"
+                    disabled={!input.trim() || sending || recording}
                     title="Send (Enter)"
+                    className="shrink-0 w-8 h-8 rounded-xl flex items-center justify-center text-white transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed"
+                    style={{
+                      background: input.trim() && !sending && !recording
+                        ? "linear-gradient(135deg, #2563eb, #4f46e5)"
+                        : "#cbd5e1",
+                      boxShadow: input.trim() && !sending && !recording
+                        ? "0 4px 12px rgba(79,70,229,0.35)"
+                        : "none",
+                    }}
                   >
-                    <Icon path={mdiSend} size="0.95rem" />
+                    <Icon path={mdiSend} size="0.9rem" />
                   </button>
                 </div>
-                <p className="text-[10px] text-gray-400 dark:text-slate-600 mt-1.5 text-center">
-                  Enter to send · Shift+Enter for new line
+
+                <p className="text-[10px] text-gray-400 mt-1.5 text-center">
+                  Enter to send · Shift+Enter for new line · 🎤 Urdu / English / Roman Urdu
                 </p>
               </div>
             </div>

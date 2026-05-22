@@ -10,10 +10,11 @@ import FooterBar from "./_components/FooterBar";
 import FormField from "../_components/FormField";
 import { Field, Form, Formik } from "formik";
 import { useRouter } from "next/navigation";
-import { isAuthenticated, fetchUser, User } from "@/lib/api";
+import { isAuthenticated, fetchUser, sessionPing, User } from "@/lib/api";
 import { getMenuAside, getMenuNavBar } from "./_lib/menuConfig";
 import { useAppDispatch } from "../_stores/hooks";
 import { setUser as setReduxUser } from "../_stores/mainSlice";
+import FloatingChatWidget from "../_components/FloatingChatWidget";
 
 type Props = {
   children: ReactNode;
@@ -56,6 +57,22 @@ export default function LayoutAuthenticated({ children }: Props) {
 
     checkAuth();
   }, [router, dispatch]);
+
+  // Session heartbeat — ping every 5 minutes while tab is active (students only)
+  useEffect(() => {
+    if (!isAuthorized || !user) return;
+
+    const ping = () => {
+      if (document.visibilityState === "visible") {
+        sessionPing(); // fire-and-forget; course_id unknown at layout level
+      }
+    };
+
+    // Ping immediately on mount, then every 5 minutes
+    ping();
+    const interval = setInterval(ping, 5 * 60 * 1000);
+    return () => clearInterval(interval);
+  }, [isAuthorized, user]);
 
   // Don't render anything until authenticated
   if (!isAuthorized || !user) {
@@ -121,6 +138,7 @@ export default function LayoutAuthenticated({ children }: Props) {
           onRouteChange={handleRouteChange}
         />
         {children}
+        <FloatingChatWidget />
         <FooterBar>
           The future of education
         </FooterBar>

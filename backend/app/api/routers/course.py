@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Any, Dict, List
 
 from fastapi import APIRouter, Depends, HTTPException
 
@@ -83,8 +83,16 @@ async def create_course(
     """Create a new course (Admin only)"""
     if current_user.role not in [UserRole.ADMIN]:
         raise HTTPException(status_code=403, detail="Insufficient permissions")
-    
-    return course_functions.create_course(db, course)
+
+    created = course_functions.create_course(db, course)
+    from app.utils.audit import log_audit
+    log_audit(
+        user_id=current_user.id, user_email=current_user.email, user_role=str(current_user.role),
+        action="CREATE", resource_type="COURSE", resource_id=created.id,
+        resource_name=created.name, course_id=created.id,
+        details={"name": created.name, "instructor_id": created.instructor_id},
+    )
+    return created
 
 
 @router.get("/", response_model=CoursesResponse)
@@ -189,7 +197,15 @@ async def update_course(
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
     """Update a course (Admin only)"""
-    return await course_functions.update_course(db, course_id, course)
+    updated = await course_functions.update_course(db, course_id, course)
+    from app.utils.audit import log_audit
+    log_audit(
+        user_id=current_user.id, user_email=current_user.email, user_role=str(current_user.role),
+        action="UPDATE", resource_type="COURSE", resource_id=course_id,
+        resource_name=getattr(updated, "name", None), course_id=course_id,
+        details=course.model_dump(exclude_none=True),
+    )
+    return updated
 
 
 @router.delete(
@@ -202,7 +218,13 @@ async def delete_course(
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
     """Delete a course (Admin only)"""
-    return await course_functions.delete_course(db, course_id)
+    result = await course_functions.delete_course(db, course_id)
+    from app.utils.audit import log_audit
+    log_audit(
+        user_id=current_user.id, user_email=current_user.email, user_role=str(current_user.role),
+        action="DELETE", resource_type="COURSE", resource_id=course_id, course_id=course_id,
+    )
+    return result
 
 
 # ── Registration / Enrollment ──────────────────────────────────────
@@ -229,8 +251,14 @@ async def self_register_for_course(
     """Student self-enrollment — checks seats + prerequisites"""
     if current_user.role not in [UserRole.STUDENT]:
         raise HTTPException(status_code=403, detail="Only students can self-register")
-    
+
     registration = course_functions.self_register_for_course(db, current_user.id, course_id)
+    from app.utils.audit import log_audit
+    log_audit(
+        user_id=current_user.id, user_email=current_user.email, user_role=str(current_user.role),
+        action="ENROLL", resource_type="COURSE", resource_id=course_id, course_id=course_id,
+        details={"registration_id": registration.id},
+    )
     return {"msg": "Successfully enrolled in course", "registration_id": registration.id}
 
 
@@ -333,3 +361,186 @@ async def unenroll_user_from_course(
 ):
     """Unenroll a user from a course (Admin only)"""
     return await course_functions.unregister_user_from_course(db, user_id, course_id)
+
+
+# ── Gradebook ────────────────────────────────────────────────────────
+
+@router.get("/{course_id}/gradebook/")
+async def get_gradebook(
+    course_id: int,
+    db: Session = Depends(get_db),
+    current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
+) -> Dict[str, Any]:
+    """
+    Returns grade matrix: students × assessments.
+    Faculty/Admin only.
+    """
+    from app.models.registered_course import RegisteredCourse
+    from app.models.user import User
+    from app.models.assignment import Assignment, AssignmentSubmission
+    from app.models.quiz import Quiz, QuizSubmission
+
+    if current_user.role not in [UserRole.FACULTY, UserRole.ADMIN]:
+        raise HTTPException(status_code=403, detail="Faculty/Admin only")
+
+    course = await course_functions.get_course_by_id(db, course_id)
+    if current_user.role == UserRole.FACULTY and course.instructor_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not your course")
+
+    # Students
+    enrolled = (
+        db.query(RegisteredCourse)
+        .filter(RegisteredCourse.course_id == course_id)
+        .all()
+    )
+    student_ids = [e.user_id for e in enrolled]
+    students = db.query(User).filter(User.id.in_(student_ids)).all()
+    student_map = {s.id: {"id": s.id, "name": f"{s.first_name or ''} {s.last_name or ''}".strip() or s.email, "email": s.email} for s in students}
+
+    # Assessments
+    assignments = db.query(Assignment).filter(Assignment.course_id == course_id).order_by(Assignment.deadline).all()
+    quizzes = db.query(Quiz).filter(Quiz.course_id == course_id).order_by(Quiz.deadline).all()
+
+    columns = (
+        [{"id": f"a_{a.id}", "type": "assignment", "title": a.title, "total_marks": float(a.total_marks), "difficulty": a.difficulty} for a in assignments] +
+        [{"id": f"q_{q.id}", "type": "quiz", "title": q.title, "total_marks": float(q.total_marks), "difficulty": q.difficulty} for q in quizzes]
+    )
+
+    # Build rows
+    rows = []
+    for sid in student_ids:
+        student_info = student_map.get(sid, {"id": sid, "name": "Unknown", "email": ""})
+        grades: Dict[str, Any] = {}
+
+        for a in assignments:
+            sub = db.query(AssignmentSubmission).filter(
+                AssignmentSubmission.assignment_id == a.id,
+                AssignmentSubmission.student_id == sid,
+            ).first()
+            grades[f"a_{a.id}"] = {
+                "submitted": sub is not None,
+                "score": float(sub.grade) if sub and sub.grade is not None else None,
+                "total": float(a.total_marks),
+                "pct": round(float(sub.grade) / float(a.total_marks) * 100, 1) if sub and sub.grade is not None else None,
+            }
+
+        for q in quizzes:
+            sub = db.query(QuizSubmission).filter(
+                QuizSubmission.quiz_id == q.id,
+                QuizSubmission.student_id == sid,
+            ).first()
+            grades[f"q_{q.id}"] = {
+                "submitted": sub is not None,
+                "score": float(sub.total_score) if sub and sub.total_score is not None else None,
+                "total": float(q.total_marks),
+                "pct": round(float(sub.total_score) / float(q.total_marks) * 100, 1) if sub and sub.total_score is not None else None,
+            }
+
+        # Overall average across graded items
+        graded = [v["pct"] for v in grades.values() if v["pct"] is not None]
+        overall = round(sum(graded) / len(graded), 1) if graded else None
+        rows.append({"student": student_info, "grades": grades, "overall_pct": overall})
+
+    return {"course_id": course_id, "columns": columns, "rows": rows}
+
+
+# ── Analytics ────────────────────────────────────────────────────────
+
+@router.get("/{course_id}/analytics/")
+async def get_course_analytics(
+    course_id: int,
+    db: Session = Depends(get_db),
+    current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
+) -> Dict[str, Any]:
+    """
+    Returns performance trends and coverage metrics for a course.
+    Accessible by enrolled students, faculty, and admin.
+    """
+    from app.models.registered_course import RegisteredCourse
+    from app.models.assignment import Assignment, AssignmentSubmission
+    from app.models.quiz import Quiz, QuizSubmission
+    from app.models.course_upload import CourseUpload
+
+    course = await course_functions.get_course_by_id(db, course_id)
+
+    # Auth check
+    if current_user.role == UserRole.STUDENT:
+        enrolled = db.query(RegisteredCourse).filter(
+            RegisteredCourse.course_id == course_id,
+            RegisteredCourse.user_id == current_user.id,
+        ).first()
+        if not enrolled:
+            raise HTTPException(status_code=403, detail="Not enrolled")
+    elif current_user.role == UserRole.FACULTY and course.instructor_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not your course")
+
+    enrolled_count = db.query(RegisteredCourse).filter(RegisteredCourse.course_id == course_id).count()
+
+    assignments = db.query(Assignment).filter(Assignment.course_id == course_id).order_by(Assignment.deadline).all()
+    quizzes = db.query(Quiz).filter(Quiz.course_id == course_id).order_by(Quiz.deadline).all()
+    materials = db.query(CourseUpload).filter(CourseUpload.course_id == course_id, CourseUpload.is_course_material == True).count()
+
+    # Per-assessment trend: average score % over time (chronological)
+    trend: List[Dict[str, Any]] = []
+    for a in assignments:
+        subs = db.query(AssignmentSubmission).filter(
+            AssignmentSubmission.assignment_id == a.id,
+            AssignmentSubmission.grade.isnot(None),
+        ).all()
+        scores = [float(s.grade) / float(a.total_marks) * 100 for s in subs]
+        trend.append({
+            "type": "assignment",
+            "id": a.id,
+            "title": a.title,
+            "deadline": a.deadline.isoformat(),
+            "difficulty": a.difficulty,
+            "total_marks": float(a.total_marks),
+            "submissions": len(db.query(AssignmentSubmission).filter(AssignmentSubmission.assignment_id == a.id).all()),
+            "graded": len(subs),
+            "avg_score_pct": round(sum(scores) / len(scores), 1) if scores else None,
+            "max_score_pct": round(max(scores), 1) if scores else None,
+            "min_score_pct": round(min(scores), 1) if scores else None,
+        })
+
+    for q in quizzes:
+        subs = db.query(QuizSubmission).filter(
+            QuizSubmission.quiz_id == q.id,
+            QuizSubmission.total_score.isnot(None),
+        ).all()
+        scores = [float(s.total_score) / float(q.total_marks) * 100 for s in subs]
+        trend.append({
+            "type": "quiz",
+            "id": q.id,
+            "title": q.title,
+            "deadline": q.deadline.isoformat(),
+            "difficulty": q.difficulty,
+            "total_marks": float(q.total_marks),
+            "submissions": len(db.query(QuizSubmission).filter(QuizSubmission.quiz_id == q.id).all()),
+            "graded": len(subs),
+            "avg_score_pct": round(sum(scores) / len(scores), 1) if scores else None,
+            "max_score_pct": round(max(scores), 1) if scores else None,
+            "min_score_pct": round(min(scores), 1) if scores else None,
+        })
+
+    # Sort chronologically
+    trend.sort(key=lambda x: x["deadline"])
+
+    # Completion rates
+    total_assessments = len(assignments) + len(quizzes)
+    total_possible_submissions = total_assessments * max(enrolled_count, 1)
+    actual_submissions = (
+        sum(len(db.query(AssignmentSubmission).filter(AssignmentSubmission.assignment_id == a.id).all()) for a in assignments) +
+        sum(len(db.query(QuizSubmission).filter(QuizSubmission.quiz_id == q.id).all()) for q in quizzes)
+    )
+    completion_rate = round(actual_submissions / total_possible_submissions * 100, 1) if total_possible_submissions > 0 else 0.0
+
+    return {
+        "course_id": course_id,
+        "enrolled_students": enrolled_count,
+        "total_assessments": total_assessments,
+        "total_assignments": len(assignments),
+        "total_quizzes": len(quizzes),
+        "course_materials_uploaded": materials,
+        "completion_rate_pct": completion_rate,
+        "trend": trend,
+    }

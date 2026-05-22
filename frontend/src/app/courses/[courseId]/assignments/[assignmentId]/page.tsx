@@ -509,7 +509,7 @@ export default function AssignmentDetailPage() {
               <a
                 href={`${API_BASE_URL}/course-uploads/${assignment.assignment_file?.id}/download/`}
                 download
-                className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors cursor-pointer"
+                className="inline-flex items-center max-w-full px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors cursor-pointer overflow-hidden"
                 onClick={async (e) => {
                   e.preventDefault();
                   try {
@@ -541,8 +541,8 @@ export default function AssignmentDetailPage() {
                   }
                 }}
               >
-                <Icon path={mdiDownload} size={0.8} className="mr-2" />
-                {assignment.assignment_file?.name}
+                <Icon path={mdiDownload} size={0.8} className="mr-2 shrink-0" />
+                <span className="truncate">{assignment.assignment_file?.name}</span>
               </a>
             </div>
           )}
@@ -582,16 +582,16 @@ export default function AssignmentDetailPage() {
                   <span className="text-green-600 text-xl">✓</span>
                   <span className="font-semibold text-lg">Submitted</span>
                 </div>
-                <div className="flex items-center justify-between">
-                  <p className="text-sm text-gray-600 dark:text-slate-400">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-sm text-gray-600 dark:text-slate-400 flex-1 min-w-0">
                     Submitted on: {formatDateTime(studentSubmission.submission_time)}
                   </p>
                   {(() => {
                     const timing = formatSubmissionTiming(studentSubmission.submission_time, assignment.deadline);
                     if (!timing) return null;
                     return (
-                      <span className={`px-2 py-1 text-xs rounded ${
-                        timing.isLate 
+                      <span className={`px-2 py-1 text-xs rounded shrink-0 whitespace-nowrap ${
+                        timing.isLate
                           ? "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
                           : "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
                       }`}>
@@ -606,18 +606,20 @@ export default function AssignmentDetailPage() {
               </div>
 
               {studentSubmission.upload && (
-                <div className="flex items-center justify-between p-4 border rounded-lg dark:border-slate-700">
-                  <div className="flex items-center space-x-2">
-                    <span className="text-blue-600">📄</span>
-                    <span>{studentSubmission.upload.name}</span>
+                <div className="flex items-center gap-3 p-4 border rounded-lg dark:border-slate-700 min-w-0">
+                  <div className="flex items-center gap-2 min-w-0 flex-1">
+                    <span className="text-blue-600 shrink-0">📄</span>
+                    <span className="truncate min-w-0">{studentSubmission.upload.name}</span>
                   </div>
-                  <Button
-                    icon={mdiDownload}
-                    label="Download"
-                    color="info"
-                    small
-                    onClick={() => downloadFile(studentSubmission.upload!.id, studentSubmission.upload!.name)}
-                  />
+                  <div className="shrink-0">
+                    <Button
+                      icon={mdiDownload}
+                      label="Download"
+                      color="info"
+                      small
+                      onClick={() => downloadFile(studentSubmission.upload!.id, studentSubmission.upload!.name)}
+                    />
+                  </div>
                 </div>
               )}
 
@@ -690,12 +692,12 @@ export default function AssignmentDetailPage() {
 
       {(user.role === "Faculty" || user.role === "Admin") && (
         <CardBox>
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <h3 className="font-semibold text-lg">Student Submissions</h3>
             {assignment.requires_handwriting && allSubmissions.length > 0 && (
               <Button
                 icon={mdiFingerprint}
-                label={analyzingAll ? "Analyzing..." : "Analyze All Submissions"}
+                label={analyzingAll ? "Analyzing..." : "Analyze All"}
                 color="info"
                 onClick={handleAnalyzeAll}
                 disabled={analyzingAll}
@@ -725,8 +727,8 @@ export default function AssignmentDetailPage() {
                     key={registration.id}
                     className="p-4 border rounded-lg dark:border-slate-700"
                   >
-                    <div className="flex items-center justify-between mb-2">
-                      <div className="flex items-center space-x-2 flex-1">
+                    <div className="flex flex-wrap items-start gap-2 mb-2">
+                      <div className="flex items-center gap-2 flex-1 min-w-0">
                         <button
                           onClick={() => {
                             if (submission) {
@@ -736,39 +738,39 @@ export default function AssignmentDetailPage() {
                               }));
                             }
                           }}
-                          className="flex items-center space-x-2 hover:opacity-70"
+                          className="flex items-center gap-2 hover:opacity-70 min-w-0"
                           disabled={!submission}
                         >
                           {submission && (
                             <Icon
                               path={isExpanded ? mdiChevronUp : mdiChevronDown}
                               size={20}
-                              className="text-gray-500"
+                              className="text-gray-500 shrink-0"
                             />
                           )}
-                          <div>
-                            <h4 className="font-semibold">
+                          <div className="min-w-0">
+                            <h4 className="font-semibold truncate">
                               {registration.user?.first_name} {registration.user?.last_name}
                             </h4>
-                            <p className="text-sm text-gray-500 dark:text-slate-400">
+                            <p className="text-sm text-gray-500 dark:text-slate-400 truncate">
                               {registration.user?.email}
                             </p>
                           </div>
                         </button>
                       </div>
                       {submission ? (
-                        <div className="flex items-center space-x-2">
-                          <span className="px-2 py-1 text-xs bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 rounded">
+                        <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+                          <span className="px-2 py-1 text-xs bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 rounded whitespace-nowrap">
                             Submitted
                           </span>
                           {submission.grade !== null && (
-                            <span className="font-semibold">
+                            <span className="font-semibold text-sm whitespace-nowrap">
                               {formatMarks(submission.grade)} / {formatMarks(assignment.total_marks)}
                             </span>
                           )}
                         </div>
                       ) : (
-                        <span className="px-2 py-1 text-xs bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200 rounded">
+                        <span className="px-2 py-1 text-xs bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200 rounded shrink-0 whitespace-nowrap">
                           Not Submitted
                         </span>
                       )}
@@ -776,8 +778,8 @@ export default function AssignmentDetailPage() {
 
                     {submission && isExpanded && (
                       <div className="mt-3 space-y-3">
-                      <div className="flex items-center justify-between">
-                        <p className="text-sm text-gray-600 dark:text-slate-400">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm text-gray-600 dark:text-slate-400 flex-1 min-w-0">
                           Submitted: {formatDateTime(submission.submission_time)}
                         </p>
                         {(() => {
@@ -808,18 +810,20 @@ export default function AssignmentDetailPage() {
                         })()}
                       </div>
                       {submission.upload && (
-                        <div className="flex items-center justify-between p-2 bg-gray-50 dark:bg-slate-800 rounded">
-                          <div className="flex items-center space-x-2">
-                            <span className="text-blue-600">📄</span>
-                            <span className="text-sm">{submission.upload.name}</span>
+                        <div className="flex items-center gap-3 p-2 bg-gray-50 dark:bg-slate-800 rounded min-w-0">
+                          <div className="flex items-center gap-2 min-w-0 flex-1">
+                            <span className="text-blue-600 shrink-0">📄</span>
+                            <span className="text-sm truncate min-w-0">{submission.upload.name}</span>
                           </div>
-                          <Button
-                            icon={mdiDownload}
-                            label="Download"
-                            color="info"
-                            small
-                            onClick={() => downloadFile(submission.upload!.id, submission.upload!.name)}
-                          />
+                          <div className="shrink-0">
+                            <Button
+                              icon={mdiDownload}
+                              label="Download"
+                              color="info"
+                              small
+                              onClick={() => downloadFile(submission.upload!.id, submission.upload!.name)}
+                            />
+                          </div>
                         </div>
                       )}
                       

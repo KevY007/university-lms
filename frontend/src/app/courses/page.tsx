@@ -32,6 +32,7 @@ import {
 import { Field, Formik } from "formik";
 import EnrollModalWithDrag from "./EnrollModalWithDrag";
 import UnenrollModalWithDrag from "./UnenrollModalWithDrag";
+import AISetupWizard from "./AISetupWizard";
 
 // ── Constants ────────────────────────────────────────────────────
 
@@ -156,6 +157,7 @@ export default function CoursesPage() {
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [aiWizardCourse, setAiWizardCourse] = useState<Course | null>(null);
 
   useEffect(() => {
     const loadData = async () => {
@@ -233,9 +235,10 @@ export default function CoursesPage() {
   const handleAddCourse = async (values: CreateCourseRequest) => {
     try {
       setError(null);
-      await createCourse(values);
+      const created = await createCourse(values);
       await reloadAdminCourses();
       setIsAddModalActive(false);
+      setAiWizardCourse(created);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to create course");
     }
@@ -379,7 +382,7 @@ export default function CoursesPage() {
 
         <div className="flex justify-end mb-4">
           <select
-            className="text-sm border rounded px-2 py-1 dark:bg-slate-800 dark:border-slate-600"
+            className="text-sm border rounded px-2 py-1 dark:bg-slate-800 dark:border-slate-600 max-w-full"
             value={semesterFilter}
             onChange={(e) => setSemesterFilter(e.target.value)}
           >
@@ -430,47 +433,56 @@ export default function CoursesPage() {
                     {adminFilteredCourses(true).map((course) => (
                       <div
                         key={course.id}
-                        className="p-4 border rounded-lg dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700"
+                        className="p-3 sm:p-4 border rounded-lg dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700"
                       >
-                        <div className="flex justify-between items-start">
-                          <div className="flex-1 cursor-pointer" onClick={() => window.location.href = `/courses/${course.id}`}>
-                            <h3 className="font-semibold text-lg hover:text-blue-600 dark:hover:text-blue-400">{course.name}</h3>
-                            {course.instructor && (
-                              <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
-                                Instructor: {course.instructor.first_name} {course.instructor.last_name} ({course.instructor.email})
-                              </p>
-                            )}
-                            <CourseInfoBadges course={course} />
-                          </div>
-                          <div className="flex items-center space-x-2 ml-4 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
-                            <Button icon={mdiAccountPlus} color="success" small label="Enroll"
-                              onClick={async () => {
-                                setSelectedCourseForEnroll(course);
-                                await loadCourseStudents(course.id);
-                                setEnrollModalActive(true);
-                              }}
-                            />
-                            <Button icon={mdiAccountMinus} color="warning" small label="Unenroll"
-                              onClick={async () => {
-                                setSelectedCourseForEnroll(course);
-                                await loadCourseStudents(course.id);
-                                setUnenrollModalActive(true);
-                              }}
-                            />
-                            <Button icon={mdiAccountGroup} color="info" small
-                              label={showStudents[course.id] ? "Hide" : "Students"}
-                              onClick={async () => {
-                                if (!showStudents[course.id]) await loadCourseStudents(course.id);
-                                setShowStudents(prev => ({ ...prev, [course.id]: !prev[course.id] }));
-                              }}
-                            />
-                            <Button icon={mdiPencil} color="info" small
-                              onClick={() => { setSelectedCourse(course); setIsEditModalActive(true); }}
-                            />
-                            <Button icon={mdiDelete} color="danger" small
-                              onClick={() => { setSelectedCourse(course); setIsDeleteModalActive(true); }}
-                            />
-                          </div>
+                        {/* Info row */}
+                        <div
+                          className="flex-1 cursor-pointer min-w-0"
+                          onClick={() => window.location.href = `/courses/${course.id}`}
+                        >
+                          <h3 className="font-semibold text-base sm:text-lg hover:text-blue-600 dark:hover:text-blue-400 truncate">
+                            {course.name}
+                          </h3>
+                          {course.instructor && (
+                            <p className="text-xs sm:text-sm text-gray-500 dark:text-slate-400 mt-0.5 truncate">
+                              {course.instructor.first_name} {course.instructor.last_name}
+                              <span className="hidden sm:inline"> ({course.instructor.email})</span>
+                            </p>
+                          )}
+                          <CourseInfoBadges course={course} />
+                        </div>
+                        {/* Action buttons — wrap on mobile */}
+                        <div
+                          className="flex flex-wrap gap-1.5 mt-2 pt-2 border-t dark:border-slate-700"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <Button icon={mdiAccountPlus} color="success" small label="Enroll"
+                            onClick={async () => {
+                              setSelectedCourseForEnroll(course);
+                              await loadCourseStudents(course.id);
+                              setEnrollModalActive(true);
+                            }}
+                          />
+                          <Button icon={mdiAccountMinus} color="warning" small label="Unenroll"
+                            onClick={async () => {
+                              setSelectedCourseForEnroll(course);
+                              await loadCourseStudents(course.id);
+                              setUnenrollModalActive(true);
+                            }}
+                          />
+                          <Button icon={mdiAccountGroup} color="info" small
+                            label={showStudents[course.id] ? "Hide" : "Students"}
+                            onClick={async () => {
+                              if (!showStudents[course.id]) await loadCourseStudents(course.id);
+                              setShowStudents(prev => ({ ...prev, [course.id]: !prev[course.id] }));
+                            }}
+                          />
+                          <Button icon={mdiPencil} color="info" small
+                            onClick={() => { setSelectedCourse(course); setIsEditModalActive(true); }}
+                          />
+                          <Button icon={mdiDelete} color="danger" small
+                            onClick={() => { setSelectedCourse(course); setIsDeleteModalActive(true); }}
+                          />
                         </div>
                         {/* Enrolled students expansion */}
                         {showStudents[course.id] && courseStudents[course.id] && (
@@ -481,8 +493,11 @@ export default function CoursesPage() {
                             ) : (
                               <div className="space-y-2">
                                 {courseStudents[course.id].map((reg) => (
-                                  <div key={reg.id} className="flex items-center justify-between text-sm">
-                                    <span>{reg.user?.first_name} {reg.user?.last_name} ({reg.user?.email}) - ID: {reg.user_id}</span>
+                                  <div key={reg.id} className="flex items-center justify-between gap-2 text-sm min-w-0">
+                                    <span className="truncate min-w-0 text-gray-700 dark:text-slate-300">
+                                      {reg.user?.first_name} {reg.user?.last_name}
+                                      <span className="hidden sm:inline text-gray-400"> ({reg.user?.email})</span>
+                                    </span>
                                     <Button icon={mdiAccountMinus} color="danger" small label="Unenroll"
                                       onClick={() => handleUnenrollUser(course.id, reg.user_id)}
                                     />
@@ -504,36 +519,36 @@ export default function CoursesPage() {
                 ) : (
                   <div className="space-y-3">
                     {courses.filter(c => !c.is_active).map((course) => (
-                      <div key={course.id} className="p-4 border rounded-lg dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700">
-                        <div className="flex justify-between items-start">
-                          <div className="flex-1">
-                            <h3 className="font-semibold text-lg">{course.name}</h3>
-                            {course.instructor && (
-                              <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
-                                Instructor: {course.instructor.first_name} {course.instructor.last_name}
-                              </p>
-                            )}
-                            <CourseInfoBadges course={course} />
-                          </div>
-                          <div className="flex items-center space-x-2 ml-4 flex-shrink-0">
-                            <Button icon={mdiPencil} color="info" small
-                              onClick={() => { setSelectedCourse(course); setIsEditModalActive(true); }}
-                            />
-                            <Button icon={mdiDelete} color="success" small label="Reactivate"
-                              onClick={async () => {
-                                try {
-                                  setError(null);
-                                  await updateCourse(course.id, { is_active: true });
-                                  await reloadAdminCourses();
-                                } catch (err) {
-                                  setError(err instanceof ApiError ? err.message : "Failed to reactivate");
-                                }
-                              }}
-                            />
-                            <span className="px-3 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">
+                      <div key={course.id} className="p-3 sm:p-4 border rounded-lg dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700">
+                        <div className="min-w-0">
+                          <div className="flex items-start justify-between gap-2">
+                            <h3 className="font-semibold text-base sm:text-lg truncate">{course.name}</h3>
+                            <span className="shrink-0 px-2 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">
                               Inactive
                             </span>
                           </div>
+                          {course.instructor && (
+                            <p className="text-xs sm:text-sm text-gray-500 dark:text-slate-400 mt-0.5 truncate">
+                              {course.instructor.first_name} {course.instructor.last_name}
+                            </p>
+                          )}
+                          <CourseInfoBadges course={course} />
+                        </div>
+                        <div className="flex flex-wrap gap-1.5 mt-2 pt-2 border-t dark:border-slate-700">
+                          <Button icon={mdiPencil} color="info" small
+                            onClick={() => { setSelectedCourse(course); setIsEditModalActive(true); }}
+                          />
+                          <Button icon={mdiDelete} color="success" small label="Reactivate"
+                            onClick={async () => {
+                              try {
+                                setError(null);
+                                await updateCourse(course.id, { is_active: true });
+                                await reloadAdminCourses();
+                              } catch (err) {
+                                setError(err instanceof ApiError ? err.message : "Failed to reactivate");
+                              }
+                            }}
+                          />
                         </div>
                       </div>
                     ))}
@@ -884,6 +899,16 @@ export default function CoursesPage() {
             }}
             onCancel={() => { setUnenrollModalActive(false); setSelectedCourseForEnroll(null); setError(null); }}
             error={error}
+          />
+        )}
+
+        {/* AI Setup Wizard — shown after course creation */}
+        {aiWizardCourse && (
+          <AISetupWizard
+            courseId={aiWizardCourse.id}
+            courseName={aiWizardCourse.name}
+            onDone={() => setAiWizardCourse(null)}
+            onSkip={() => setAiWizardCourse(null)}
           />
         )}
       </SectionMain>

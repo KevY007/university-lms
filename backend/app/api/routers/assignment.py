@@ -44,6 +44,7 @@ async def create_assignment(
     requires_handwriting: bool = Form(False),
     requires_typed_plagiarism: bool = Form(False),
     is_coding_assignment: bool = Form(False),
+    difficulty: Optional[str] = Form('Medium'),
     file: Optional[UploadFile] = File(default=None),
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
@@ -105,10 +106,19 @@ async def create_assignment(
         requires_handwriting=requires_handwriting,
         requires_typed_plagiarism=requires_typed_plagiarism,
         is_coding_assignment=is_coding_assignment,
+        difficulty=difficulty or 'Medium',
         assignment_file_id=assignment_file_id,
     )
 
-    return assignment_functions.create_assignment(db, assignment_data, current_user.id)
+    created = assignment_functions.create_assignment(db, assignment_data, current_user.id)
+    from app.utils.audit import log_audit
+    log_audit(
+        user_id=current_user.id, user_email=current_user.email, user_role=str(current_user.role),
+        action="CREATE", resource_type="ASSIGNMENT", resource_id=created.id,
+        resource_name=title, course_id=course_id,
+        details={"total_marks": str(total_marks), "difficulty": difficulty},
+    )
+    return created
 
 
 @router.get("/course/{course_id}/", response_model=list[AssignmentWithDetails])
@@ -169,6 +179,7 @@ async def update_assignment(
     requires_handwriting: Optional[bool] = Form(None),
     requires_typed_plagiarism: Optional[bool] = Form(None),
     is_coding_assignment: Optional[bool] = Form(None),
+    difficulty: Optional[str] = Form(None),
     file: Optional[UploadFile] = File(default=None),
     remove_file: bool = Form(False),
     db: Session = Depends(get_db),
@@ -242,6 +253,8 @@ async def update_assignment(
         update_dict['requires_typed_plagiarism'] = requires_typed_plagiarism
     if is_coding_assignment is not None:
         update_dict['is_coding_assignment'] = is_coding_assignment
+    if difficulty is not None:
+        update_dict['difficulty'] = difficulty
     if should_update_file:
         update_dict['assignment_file_id'] = file_id_to_set
     
@@ -272,7 +285,14 @@ async def delete_assignment(
             detail="You can only delete assignments for your own courses"
         )
     
-    return await assignment_functions.delete_assignment(db, assignment_id)
+    result = await assignment_functions.delete_assignment(db, assignment_id)
+    from app.utils.audit import log_audit
+    log_audit(
+        user_id=current_user.id, user_email=current_user.email, user_role=str(current_user.role),
+        action="DELETE", resource_type="ASSIGNMENT", resource_id=assignment_id,
+        resource_name=db_assignment.title, course_id=db_assignment.course_id,
+    )
+    return result
 
 
 # Submission endpoints
@@ -295,6 +315,14 @@ async def create_assignment_submission(
 
     # Get assignment to check if forensics required
     assignment = await assignment_functions.get_assignment_by_id(db, submission.assignment_id)
+
+    from app.utils.audit import log_audit
+    log_audit(
+        user_id=current_user.id, user_email=current_user.email, user_role=str(current_user.role),
+        action="SUBMIT", resource_type="ASSIGNMENT", resource_id=submission.assignment_id,
+        resource_name=assignment.title, course_id=assignment.course_id,
+        details={"submission_id": new_submission.id},
+    )
 
     # Queue forensic analysis as background task if required
     from app.core.database import SessionLocal

@@ -31,13 +31,21 @@ import {
   fetchCourseMaterials,
   deleteCourseUpload,
 } from "@/lib/api";
-import { ApiError, API_BASE_URL } from "@/lib/api";
+import { ApiError, API_BASE_URL, sessionPing } from "@/lib/api";
 import CreateAssignmentModal from "./_components/CreateAssignmentModal";
 import CreateQuizModal from "./_components/CreateQuizModal";
 import UploadMaterialModal from "./_components/UploadMaterialModal";
 import AIAssistantModal from "./_components/AIAssistantModal";
 import MediaGallery from "./_components/MediaGallery";
 import AIChatPanel from "./_components/AIChatPanel";
+import CLOPanel from "./_components/CLOPanel";
+import RoadmapPanel from "./_components/RoadmapPanel";
+import CourseAuditPanel from "./_components/CourseAuditPanel";
+import ReviewSubmitForm from "./_components/ReviewSubmitForm";
+import TeacherReviewDashboard from "./_components/TeacherReviewDashboard";
+import AdminReviewPanel from "./_components/AdminReviewPanel";
+import WeeklyFeedbackButton from "./_components/WeeklyFeedbackButton";
+import WeeklyFeedbackDashboard from "./_components/WeeklyFeedbackDashboard";
 
 interface WeekData {
   startDate: Date;
@@ -301,6 +309,17 @@ export default function CourseViewPage() {
       console.error("Failed to load assignments/quizzes/materials:", err);
     }
   };
+
+  // Course-scoped session ping — overrides layout-level generic ping with course context
+  useEffect(() => {
+    if (!courseId) return;
+    const ping = () => {
+      if (document.visibilityState === "visible") sessionPing(Number(courseId));
+    };
+    ping(); // immediate on mount
+    const interval = setInterval(ping, 5 * 60 * 1000);
+    return () => clearInterval(interval);
+  }, [courseId]);
 
   // Generate weeks layout
   useEffect(() => {
@@ -634,7 +653,7 @@ export default function CourseViewPage() {
               Enrolled Students ({enrolledStudents.length})
             </h2>
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 max-h-60 overflow-y-auto p-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 max-h-60 overflow-y-auto p-1">
             {enrolledStudents.length === 0 ? (
               <p className="text-sm text-gray-500 dark:text-slate-400 col-span-full py-4 text-center">No students enrolled</p>
             ) : (
@@ -656,13 +675,76 @@ export default function CourseViewPage() {
         </CardBox>
       )}
 
+      {/* Quick Links — Chatroom (all authorized), Gradebook & Analytics (Faculty/Admin) */}
+      {isAuthorized && (
+        <div className="flex gap-3 mb-4 flex-wrap">
+          <button
+            onClick={() => router.push(`/courses/${courseId}/chatroom`)}
+            className="flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white text-sm font-medium rounded-lg shadow"
+          >
+            💬 Course Chatroom
+          </button>
+          {(user?.role === "Faculty" || user?.role === "Admin") && (
+            <>
+              <button
+                onClick={() => router.push(`/courses/${courseId}/gradebook`)}
+                className="flex items-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-sm font-medium rounded-lg shadow"
+              >
+                📊 Gradebook
+              </button>
+              <button
+                onClick={() => router.push(`/courses/${courseId}/analytics`)}
+                className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg shadow"
+              >
+                📈 Analytics
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Course Activity Log — Faculty/Admin only */}
+      {isAuthorized && (user?.role === "Faculty" || user?.role === "Admin") && (
+        <CardBox className="mb-4">
+          <details>
+            <summary className="cursor-pointer font-semibold text-gray-700 px-1 py-1 select-none">
+              🛡 Course Activity Log
+            </summary>
+            <div className="mt-3">
+              <CourseAuditPanel courseId={courseId} />
+            </div>
+          </details>
+        </CardBox>
+      )}
+
+      {/* CLO Panel */}
+      {isAuthorized && (
+        <CardBox className="mb-4">
+          <CLOPanel courseId={courseId} isFaculty={user?.role === "Faculty" || user?.role === "Admin"} />
+        </CardBox>
+      )}
+
+      {/* Weekly Roadmap Panel */}
+      {isAuthorized && (
+        <CardBox className="mb-4">
+          <details>
+            <summary className="cursor-pointer font-semibold text-gray-700 dark:text-slate-200 px-1 py-1 select-none">
+              Weekly Teaching Roadmap
+            </summary>
+            <div className="mt-3">
+              <RoadmapPanel courseId={courseId} isFaculty={user?.role === "Faculty" || user?.role === "Admin"} />
+            </div>
+          </details>
+        </CardBox>
+      )}
+
       {/* Weekly Layout */}
       {isAuthorized ? (
         <CardBox>
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-xl font-semibold">Course Timeline</h2>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-4 gap-3">
+            <h2 className="text-xl font-semibold shrink-0">Course Timeline</h2>
             {user?.role === "Faculty" && (
-              <div className="flex space-x-2">
+              <div className="flex flex-wrap gap-2">
                 <Button
                   icon={mdiRobotHappy}
                   label="AI Assistant"
@@ -677,30 +759,26 @@ export default function CourseViewPage() {
                   small
                   onClick={() => setIsUploadMaterialModalActive(true)}
                 />
-                {user?.role === "Faculty" && (
-                  <>
-                    <Button
-                      icon={mdiPlus}
-                      label="New Assignment"
-                      color="info"
-                      small
-                      onClick={() => {
-                        setEditingAssignment(null);
-                        setIsCreateAssignmentModalActive(true);
-                      }}
-                    />
-                    <Button
-                      icon={mdiPlus}
-                      label="New Quiz"
-                      color="success"
-                      small
-                      onClick={() => {
-                        setEditingQuiz(null);
-                        setIsCreateQuizModalActive(true);
-                      }}
-                    />
-                  </>
-                )}
+                <Button
+                  icon={mdiPlus}
+                  label="New Assignment"
+                  color="info"
+                  small
+                  onClick={() => {
+                    setEditingAssignment(null);
+                    setIsCreateAssignmentModalActive(true);
+                  }}
+                />
+                <Button
+                  icon={mdiPlus}
+                  label="New Quiz"
+                  color="success"
+                  small
+                  onClick={() => {
+                    setEditingQuiz(null);
+                    setIsCreateQuizModalActive(true);
+                  }}
+                />
               </div>
             )}
           </div>
@@ -732,29 +810,29 @@ export default function CourseViewPage() {
                       key={assignment.id}
                       className="p-3 border rounded-lg dark:border-slate-700 bg-white dark:bg-slate-800 hover:shadow-md transition-shadow"
                     >
-                      <div className="flex items-start justify-between">
-                        <div className="flex-1">
-                          <Link 
+                      <div className="flex items-start gap-2">
+                        <div className="flex-1 min-w-0">
+                          <Link
                             href={`/courses/${courseId}/assignments/${assignment.id}`}
                             className="cursor-pointer"
                           >
-                          <div className="flex items-center space-x-2">
-                            <span className="text-blue-600 dark:text-blue-400">📄</span>
-                            <h4 className="font-semibold hover:text-blue-600 dark:hover:text-blue-400">{assignment.title}</h4>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-blue-600 dark:text-blue-400 shrink-0">📄</span>
+                            <h4 className="font-semibold hover:text-blue-600 dark:hover:text-blue-400 break-words">{assignment.title}</h4>
                             {isLocked(assignment) && (
-                              <span className="px-2 py-1 text-xs bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200 rounded">
+                              <span className="px-2 py-0.5 text-xs bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200 rounded whitespace-nowrap">
                                 Locked
                               </span>
                             )}
                             {user.role === "Student" && isSubmitted && (
-                              <span className="px-2 py-1 text-xs bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 rounded flex items-center">
+                              <span className="px-2 py-0.5 text-xs bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 rounded flex items-center whitespace-nowrap">
                                 <span className="mr-1">✓</span>
                                 {hasGrade ? `Graded (${formatMarks(submission.grade!)}/${formatMarks(assignment.total_marks)})` : "Submitted"}
                               </span>
                             )}
                             {user.role === "Student" && !isEnrolled && (
-                              <span className="px-2 py-1 text-xs bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300 rounded border border-gray-200 dark:border-gray-600 italic">
-                                Read Only (Not Enrolled)
+                              <span className="px-2 py-0.5 text-xs bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300 rounded border border-gray-200 dark:border-gray-600 italic whitespace-nowrap">
+                                Read Only
                               </span>
                             )}
                           </div>
@@ -765,11 +843,11 @@ export default function CourseViewPage() {
                           )}
                           </Link>
                           {assignment.assignment_file && (
-                            <div className="mt-2">
+                            <div className="mt-2 min-w-0">
                               <a
                                 href={`${API_BASE_URL}/course-uploads/${assignment.assignment_file.id}/download/`}
                                 download
-                                className="inline-flex items-center text-sm text-blue-600 dark:text-blue-400 hover:underline"
+                                className="inline-flex items-center text-sm text-blue-600 dark:text-blue-400 hover:underline max-w-full"
                                 onClick={async (e) => {
                                   e.preventDefault();
                                   try {
@@ -804,22 +882,22 @@ export default function CourseViewPage() {
                                   }
                                 }}
                               >
-                                <span className="mr-1">📎</span>
-                                {assignment.assignment_file.name}
+                                <span className="mr-1 shrink-0">📎</span>
+                                <span className="truncate">{assignment.assignment_file.name}</span>
                               </a>
                             </div>
                           )}
-                          <div className="flex items-center space-x-4 mt-2 text-xs text-gray-500 dark:text-slate-400">
-                            <span className="flex items-center">
+                          <div className="flex flex-wrap items-center gap-2 sm:gap-4 mt-2 text-xs text-gray-500 dark:text-slate-400">
+                            <span className="flex items-center whitespace-nowrap">
                               <span className="mr-1">⏰</span>
                               Due: {formatDateTime(assignment.deadline)}
                             </span>
-                            <span>Marks: {formatMarks(assignment.total_marks)}</span>
+                            <span className="whitespace-nowrap">Marks: {formatMarks(assignment.total_marks)}</span>
                           </div>
                         </div>
-                        <div className="ml-4">
+                        <div className="shrink-0">
                           {user.role === "Faculty" && (
-                            <div className="flex space-x-2">
+                            <div className="flex gap-1">
                               <Button
                                 icon={mdiPencil}
                                 color="info"
@@ -864,28 +942,28 @@ export default function CourseViewPage() {
                       key={quiz.id}
                       className="p-3 border rounded-lg dark:border-slate-700 bg-white dark:bg-slate-800 hover:shadow-md transition-shadow"
                     >
-                      <div className="flex items-start justify-between">
-                        <Link 
+                      <div className="flex items-start gap-2">
+                        <Link
                           href={`/courses/${courseId}/quizzes/${quiz.id}`}
-                          className="flex-1 cursor-pointer"
+                          className="flex-1 min-w-0 cursor-pointer"
                         >
-                          <div className="flex items-center space-x-2">
-                            <span className="text-green-600 dark:text-green-400">❓</span>
-                            <h4 className="font-semibold hover:text-green-600 dark:hover:text-green-400">{quiz.title}</h4>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-green-600 dark:text-green-400 shrink-0">❓</span>
+                            <h4 className="font-semibold hover:text-green-600 dark:hover:text-green-400 break-words">{quiz.title}</h4>
                             {isLocked(quiz) && (
-                              <span className="px-2 py-1 text-xs bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200 rounded">
+                              <span className="px-2 py-0.5 text-xs bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200 rounded whitespace-nowrap">
                                 Locked
                               </span>
                             )}
                             {user.role === "Student" && isSubmitted && (
-                              <span className="px-2 py-1 text-xs bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 rounded flex items-center">
+                              <span className="px-2 py-0.5 text-xs bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 rounded flex items-center whitespace-nowrap">
                                 <span className="mr-1">✓</span>
                                 {hasGrade ? `Graded (${formatMarks(submission.total_score!)}/${formatMarks(quiz.total_marks)})` : "Submitted"}
                               </span>
                             )}
                             {user.role === "Student" && !isEnrolled && (
-                              <span className="px-2 py-1 text-xs bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300 rounded border border-gray-200 dark:border-gray-600 italic">
-                                Read Only (Not Enrolled)
+                              <span className="px-2 py-0.5 text-xs bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300 rounded border border-gray-200 dark:border-gray-600 italic whitespace-nowrap">
+                                Read Only
                               </span>
                             )}
                           </div>
@@ -894,20 +972,20 @@ export default function CourseViewPage() {
                               {quiz.description}
                             </p>
                           )}
-                          <div className="flex items-center space-x-4 mt-2 text-xs text-gray-500 dark:text-slate-400">
-                            <span className="flex items-center">
+                          <div className="flex flex-wrap items-center gap-2 sm:gap-4 mt-2 text-xs text-gray-500 dark:text-slate-400">
+                            <span className="flex items-center whitespace-nowrap">
                               <span className="mr-1">⏰</span>
                               Due: {formatDateTime(quiz.deadline)}
                             </span>
-                            <span>Marks: {formatMarks(quiz.total_marks)}</span>
+                            <span className="whitespace-nowrap">Marks: {formatMarks(quiz.total_marks)}</span>
                             {quiz.time_limit_minutes && (
-                              <span>Time Limit: {quiz.time_limit_minutes} min</span>
+                              <span className="whitespace-nowrap">Time: {quiz.time_limit_minutes} min</span>
                             )}
                           </div>
                         </Link>
-                        <div className="ml-4">
+                        <div className="shrink-0">
                           {user.role === "Faculty" && (
-                            <div className="flex space-x-2">
+                            <div className="flex gap-1">
                               <Button
                                 icon={mdiPencil}
                                 color="info"
@@ -947,11 +1025,11 @@ export default function CourseViewPage() {
                       key={material.id}
                       className="p-3 border rounded-lg dark:border-slate-700 bg-white dark:bg-slate-800 hover:shadow-md transition-shadow"
                     >
-                      <div className="flex items-start justify-between">
-                        <div className="flex-1">
-                          <div className="flex items-center space-x-2">
-                            <span className="text-purple-600 dark:text-purple-400">📚</span>
-                            <h4 className="font-semibold">{material.name}</h4>
+                      <div className="flex items-start gap-2">
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="text-purple-600 dark:text-purple-400 shrink-0">📚</span>
+                            <h4 className="font-semibold truncate min-w-0">{material.name}</h4>
                           </div>
                           {material.material_date && (
                             <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
@@ -959,11 +1037,11 @@ export default function CourseViewPage() {
                             </p>
                           )}
                         </div>
-                        <div className="ml-4">
+                        <div className="shrink-0 flex items-center gap-1">
                           <a
                             href={`${API_BASE_URL}/course-uploads/${material.id}/download/`}
                             download
-                            className="inline-flex items-center px-3 py-1 text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline"
+                            className="inline-flex items-center px-2 sm:px-3 py-1 text-xs sm:text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap"
                             onClick={async (e) => {
                               e.preventDefault();
                               try {
@@ -973,9 +1051,9 @@ export default function CourseViewPage() {
                                   return;
                                 }
                                 const response = await fetch(`${API_BASE_URL}/course-uploads/${material.id}/download/`, {
-                                  headers: { 
+                                  headers: {
                                     'accept': 'application/octet-stream',
-                                    'Authorization': `Bearer ${token}` 
+                                    'Authorization': `Bearer ${token}`
                                   },
                                 });
                                 if (!response.ok) throw new Error("Failed to download");
@@ -993,7 +1071,7 @@ export default function CourseViewPage() {
                               }
                             }}
                           >
-                            Download
+                            ↓ Download
                           </a>
                           {(user.role === "Faculty" || user.role === "Admin") && (
                             <Button
@@ -1010,7 +1088,6 @@ export default function CourseViewPage() {
                                   }
                                 }
                               }}
-                              className="ml-2"
                             />
                           )}
                         </div>
@@ -1023,6 +1100,14 @@ export default function CourseViewPage() {
                     <p className="text-sm text-gray-400 dark:text-slate-500 italic">
                       No assignments, quizzes, or materials scheduled for this week.
                     </p>
+                  )}
+
+                  {/* Weekly feedback button — always present for enrolled students */}
+                  {user.role === "Student" && isEnrolled && (
+                    <WeeklyFeedbackButton
+                      courseId={courseId}
+                      weekStart={week.startDate}
+                    />
                   )}
                 </div>
               </div>
@@ -1057,9 +1142,50 @@ export default function CourseViewPage() {
           <MediaGallery
             materials={courseMaterials}
             userRole={user.role}
+            currentUserId={user.id}
             onUpload={() => setIsUploadMaterialModalActive(true)}
             onDelete={loadAssignmentsAndQuizzes}
           />
+        </CardBox>
+      )}
+
+      {/* Weekly Feedback Dashboard — Faculty + Admin */}
+      {isAuthorized && (user.role === "Faculty" || user.role === "Admin") && (
+        <CardBox className="mt-4">
+          <details>
+            <summary className="cursor-pointer font-semibold text-gray-700 dark:text-slate-200 px-1 py-1 select-none">
+              📊 Weekly Class Feedback Analytics
+            </summary>
+            <div className="mt-4">
+              <WeeklyFeedbackDashboard courseId={courseId} userRole={user.role} />
+            </div>
+          </details>
+        </CardBox>
+      )}
+
+      {/* Teacher Reviews Section */}
+      {isAuthorized && (
+        <CardBox className="mt-4">
+          {user.role === "Student" && isEnrolled && (
+            <>
+              <h2 className="text-lg font-semibold mb-3">⭐ Rate Your Instructor</h2>
+              <ReviewSubmitForm courseId={courseId} />
+            </>
+          )}
+
+          {user.role === "Faculty" && course.instructor_id === user.id && (
+            <>
+              <h2 className="text-lg font-semibold mb-3">⭐ Course Reviews (Anonymized)</h2>
+              <TeacherReviewDashboard courseId={courseId} />
+            </>
+          )}
+
+          {user.role === "Admin" && (
+            <>
+              <h2 className="text-lg font-semibold mb-3">🛡 Review Moderation</h2>
+              <AdminReviewPanel courseId={courseId} />
+            </>
+          )}
         </CardBox>
       )}
 

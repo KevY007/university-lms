@@ -44,6 +44,18 @@ async def login_for_access_token(
         data={"id": member.id, "email": member.email, "role": member.role},
         expires_delta=refresh_token_expires,
     )
+
+    from app.utils.audit import log_audit
+    log_audit(
+        user_id=member.id,
+        user_email=member.email,
+        user_role=str(member.role),
+        action="LOGIN",
+        resource_type="USER",
+        resource_id=member.id,
+        resource_name=member.email,
+    )
+
     return Token(
         access_token=access_token, refresh_token=refresh_token, token_type="bearer"
     )

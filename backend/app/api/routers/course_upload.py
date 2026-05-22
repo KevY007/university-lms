@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
 
 from sqlalchemy.orm import Session
@@ -45,6 +45,7 @@ def _check_download_access(current_user, upload, course, db: Session):
 
 @router.post("/", response_model=CourseUpload)
 async def create_course_upload(
+    background_tasks: BackgroundTasks,
     course_id: int = Form(...),
     access_role: str = Form("Student"),
     file: UploadFile = File(...),
@@ -63,8 +64,20 @@ async def create_course_upload(
 
     is_admin = current_user.role == UserRole.ADMIN
     is_instructor = current_user.role == UserRole.FACULTY and course.instructor_id == current_user.id
-    if not (is_admin or is_instructor):
-        raise HTTPException(403, "Only the course instructor or an admin can upload materials")
+
+    if is_course_material:
+        if not (is_admin or is_instructor):
+            raise HTTPException(403, "Only the course instructor or an admin can upload materials")
+    else:
+        # Non-material uploads (chatroom attachments, assignment submissions)
+        if not (is_admin or is_instructor):
+            if current_user.role == UserRole.FACULTY:
+                pass  # any faculty member can attach files
+            elif current_user.role == UserRole.STUDENT:
+                if not course_functions.can_view_course_timeline(db, current_user.id, course):
+                    raise HTTPException(403, "Must be enrolled in this course to upload files")
+            else:
+                raise HTTPException(403, "Access denied")
 
     try:
         role_enum = UserRole(access_role)
@@ -87,7 +100,23 @@ async def create_course_upload(
         is_course_material=is_course_material,
         material_date=parsed_material_date,
     )
-    return await upload_functions.create_course_upload(db, upload_data, current_user.id, file)
+    upload = await upload_functions.create_course_upload(db, upload_data, current_user.id, file)
+
+    # Build persistent embeddings for PDF course materials in background
+    if is_course_material and upload.name.lower().endswith(".pdf"):
+        resolved = get_storage().resolve(upload.location)
+        if resolved and resolved.exists():
+            from app.utils.embedding_store import build_and_save
+            background_tasks.add_task(build_and_save, upload.id, str(resolved))
+
+    from app.utils.audit import log_audit
+    log_audit(
+        user_id=current_user.id, user_email=current_user.email, user_role=str(current_user.role),
+        action="UPLOAD", resource_type="UPLOAD", resource_id=upload.id,
+        resource_name=upload.name, course_id=course_id,
+        details={"is_course_material": is_course_material, "access_role": access_role},
+    )
+    return upload
 
 
 @router.get("/", response_model=list[CourseUploadWithDetails])
@@ -291,9 +320,23 @@ async def delete_course_upload(
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
     db_upload = await upload_functions.get_course_upload_with_details(db, upload_id)
+    upload_name = db_upload.name
+    upload_course_id = db_upload.course_id
+
     if current_user.role == UserRole.ADMIN:
-        return await upload_functions.delete_course_upload(db, upload_id)
-    if current_user.role == UserRole.FACULTY:
+        result = await upload_functions.delete_course_upload(db, upload_id)
+    elif current_user.role == UserRole.FACULTY:
         if (db_upload.course and db_upload.course.instructor_id == current_user.id) or db_upload.uploader_id == current_user.id:
-            return await upload_functions.delete_course_upload(db, upload_id)
-    raise HTTPException(403, "Insufficient permissions to delete this upload")
+            result = await upload_functions.delete_course_upload(db, upload_id)
+        else:
+            raise HTTPException(403, "Insufficient permissions to delete this upload")
+    else:
+        raise HTTPException(403, "Insufficient permissions to delete this upload")
+
+    from app.utils.audit import log_audit
+    log_audit(
+        user_id=current_user.id, user_email=current_user.email, user_role=str(current_user.role),
+        action="DELETE", resource_type="UPLOAD", resource_id=upload_id,
+        resource_name=upload_name, course_id=upload_course_id,
+    )
+    return result

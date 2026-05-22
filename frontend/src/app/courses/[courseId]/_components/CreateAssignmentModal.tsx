@@ -35,6 +35,7 @@ export default function CreateAssignmentModal({
     requires_handwriting: boolean;
     requires_typed_plagiarism: boolean;
     is_coding_assignment: boolean;
+    difficulty: string;
   }) => {
     try {
       if (isEdit && assignment) {
@@ -49,7 +50,8 @@ export default function CreateAssignmentModal({
           values.requires_typed_plagiarism,
           values.is_coding_assignment,
           selectedFile || undefined,
-          removeFile
+          removeFile,
+          values.difficulty
         );
       } else {
         await createAssignmentWithFile(
@@ -62,7 +64,8 @@ export default function CreateAssignmentModal({
           values.requires_handwriting,
           values.requires_typed_plagiarism,
           values.is_coding_assignment,
-          selectedFile || undefined
+          selectedFile || undefined,
+          values.difficulty
         );
       }
 
@@ -87,6 +90,7 @@ export default function CreateAssignmentModal({
     requires_handwriting: assignment?.requires_handwriting ?? false,
     requires_typed_plagiarism: assignment?.requires_typed_plagiarism ?? false,
     is_coding_assignment: assignment?.is_coding_assignment ?? false,
+    difficulty: assignment?.difficulty || "Medium",
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -254,6 +258,25 @@ export default function CreateAssignmentModal({
                   >
                     <option value="false">No - Regular assignment</option>
                     <option value="true">Yes - Check .txt / .docx / .pdf for plagiarism</option>
+                  </select>
+                )}
+              </Field>
+            )}
+          </FormField>
+
+          <FormField label="Difficulty Level" labelFor="difficulty">
+            {({ className }) => (
+              <Field name="difficulty" id="difficulty">
+                {({ field }: any) => (
+                  <select
+                    {...field}
+                    className={className}
+                    value={values.difficulty}
+                    onChange={(e) => setFieldValue("difficulty", e.target.value)}
+                  >
+                    <option value="Easy">Easy — Recall & foundational understanding</option>
+                    <option value="Medium">Medium — Application & light analysis</option>
+                    <option value="Hard">Hard — Scenario-based & synthesis</option>
                   </select>
                 )}
               </Field>

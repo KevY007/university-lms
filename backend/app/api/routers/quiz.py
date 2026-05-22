@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, List, Dict, Any
 
 from fastapi import APIRouter, Depends, HTTPException
 
@@ -21,6 +21,7 @@ from app.schemas.quiz import (
     QuizSubmissionWithDetails,
     QuizSubmissionGrade,
 )
+from app.models.quiz import QuizSubmission as QuizSubmissionModel, QuizSubmissionAnswer
 from app.utils.constant.globals import UserRole
 
 router = APIRouter()
@@ -49,8 +50,16 @@ async def create_quiz(
             status_code=403,
             detail="Only faculty and admin can create quizzes"
         )
-    
-    return quiz_functions.create_quiz(db, quiz, current_user.id)
+
+    created = quiz_functions.create_quiz(db, quiz, current_user.id)
+    from app.utils.audit import log_audit
+    log_audit(
+        user_id=current_user.id, user_email=current_user.email, user_role=str(current_user.role),
+        action="CREATE", resource_type="QUIZ", resource_id=created.id,
+        resource_name=created.title, course_id=quiz.course_id,
+        details={"num_questions": len(quiz.questions), "total_marks": str(quiz.total_marks)},
+    )
+    return created
 
 
 @router.get("/course/{course_id}/", response_model=list[QuizWithDetails])
@@ -162,8 +171,15 @@ async def delete_quiz(
             status_code=403,
             detail="You can only delete quizzes for your own courses"
         )
-    
-    return await quiz_functions.delete_quiz(db, quiz_id)
+
+    result = await quiz_functions.delete_quiz(db, quiz_id)
+    from app.utils.audit import log_audit
+    log_audit(
+        user_id=current_user.id, user_email=current_user.email, user_role=str(current_user.role),
+        action="DELETE", resource_type="QUIZ", resource_id=quiz_id,
+        resource_name=db_quiz.title, course_id=db_quiz.course_id,
+    )
+    return result
 
 
 # Submission endpoints
@@ -179,8 +195,17 @@ async def create_quiz_submission(
             status_code=403,
             detail="Only students can submit quizzes"
         )
-    
-    return await quiz_functions.create_quiz_submission(db, submission, current_user.id)
+
+    result = await quiz_functions.create_quiz_submission(db, submission, current_user.id)
+    quiz_obj = await quiz_functions.get_quiz_by_id(db, submission.quiz_id)
+    from app.utils.audit import log_audit
+    log_audit(
+        user_id=current_user.id, user_email=current_user.email, user_role=str(current_user.role),
+        action="SUBMIT", resource_type="QUIZ", resource_id=submission.quiz_id,
+        resource_name=getattr(quiz_obj, "title", None), course_id=getattr(quiz_obj, "course_id", None),
+        details={"submission_id": result.id},
+    )
+    return result
 
 
 @router.get("/submissions/quiz/{quiz_id}/", response_model=list[QuizSubmissionWithDetails])
@@ -333,4 +358,89 @@ async def get_student_submission_for_quiz(
         status_code=404,
         detail="No submission found for this quiz"
     )
+
+
+@router.get("/{quiz_id}/plagiarism-report/")
+async def get_quiz_plagiarism_report(
+    quiz_id: int,
+    threshold: float = 0.80,
+    db: Session = Depends(get_db),
+    current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
+) -> Dict[str, Any]:
+    """
+    Collusion detection for MCQ quizzes.
+    Compares answer-selection vectors across all submissions.
+    Returns pairs with similarity >= threshold.
+    Faculty/Admin only.
+    """
+    if current_user.role not in [UserRole.FACULTY, UserRole.ADMIN]:
+        raise HTTPException(status_code=403, detail="Faculty/Admin only")
+
+    quiz = await quiz_functions.get_quiz_by_id(db, quiz_id)
+    course = await course_functions.get_course_by_id(db, quiz.course_id)
+    if current_user.role == UserRole.FACULTY and course.instructor_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not your course")
+
+    # Build answer vector per submission: {submission_id: {question_id: option_id}}
+    submissions = (
+        db.query(QuizSubmissionModel)
+        .filter(QuizSubmissionModel.quiz_id == quiz_id)
+        .all()
+    )
+    if len(submissions) < 2:
+        return {"quiz_id": quiz_id, "total_submissions": len(submissions), "flagged_pairs": [], "threshold": threshold}
+
+    # Gather all question IDs for this quiz
+    question_ids = sorted(set(
+        a.question_id
+        for sub in submissions
+        for a in db.query(QuizSubmissionAnswer)
+            .filter(QuizSubmissionAnswer.submission_id == sub.id)
+            .all()
+    ))
+
+    # Build vectors
+    vectors: Dict[int, List[int]] = {}  # submission_id -> [selected_option_id per question]
+    student_map: Dict[int, int] = {}    # submission_id -> student_id
+    for sub in submissions:
+        student_map[sub.id] = sub.student_id
+        answers = {
+            a.question_id: a.selected_option_id
+            for a in db.query(QuizSubmissionAnswer)
+                .filter(QuizSubmissionAnswer.submission_id == sub.id)
+                .all()
+        }
+        vectors[sub.id] = [answers.get(qid, 0) for qid in question_ids]
+
+    # Compute pairwise Jaccard similarity on selected options
+    sub_ids = list(vectors.keys())
+    flagged_pairs = []
+    for i in range(len(sub_ids)):
+        for j in range(i + 1, len(sub_ids)):
+            a, b = vectors[sub_ids[i]], vectors[sub_ids[j]]
+            n = len(a)
+            if n == 0:
+                continue
+            matches = sum(1 for x, y in zip(a, b) if x == y and x != 0)
+            answered = sum(1 for x, y in zip(a, b) if x != 0 and y != 0)
+            sim = matches / answered if answered > 0 else 0.0
+            if sim >= threshold:
+                flagged_pairs.append({
+                    "submission_a": sub_ids[i],
+                    "student_a": student_map[sub_ids[i]],
+                    "submission_b": sub_ids[j],
+                    "student_b": student_map[sub_ids[j]],
+                    "similarity": round(sim * 100, 1),
+                    "matching_answers": matches,
+                    "total_compared": answered,
+                })
+
+    flagged_pairs.sort(key=lambda x: x["similarity"], reverse=True)
+    return {
+        "quiz_id": quiz_id,
+        "total_submissions": len(submissions),
+        "total_questions": len(question_ids),
+        "threshold_pct": threshold * 100,
+        "flagged_pairs": flagged_pairs,
+    }
 

@@ -2,10 +2,11 @@
 AI Learning Tutor chat router.
 Students can have RAG-powered conversations about course content.
 """
+import os
 from pathlib import Path
 from typing import Annotated, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -83,16 +84,16 @@ def _require_course_access(db: Session, course_id: int, current_user) -> None:
         raise HTTPException(status_code=403, detail="You are not enrolled in this course")
 
 
-def _get_course_pdf_paths(db: Session, course_id: int) -> List[str]:
-    """Return absolute paths for all PDF materials in the course."""
+def _get_course_pdf_uploads(db: Session, course_id: int) -> list:
+    """Return list of (upload_id, pdf_path) for all PDF materials in the course."""
     materials = upload_functions.get_course_materials(db, course_id, skip=0, limit=200)
-    paths = []
+    result = []
     for m in materials:
         if m.name.lower().endswith(".pdf"):
             p = Path(m.location)
             if p.exists():
-                paths.append(str(p))
-    return paths
+                result.append((m.id, str(p)))
+    return result
 
 
 def _session_to_out(session: ChatSession) -> ChatSessionOut:
@@ -150,6 +151,12 @@ async def create_session(
     db.commit()
     db.refresh(session)
 
+    from app.utils.audit import log_audit
+    log_audit(
+        user_id=current_user.id, user_email=current_user.email, user_role=str(current_user.role),
+        action="CREATE", resource_type="CHAT_SESSION", resource_id=session.id,
+        resource_name=session.title, course_id=course_id,
+    )
     return NewSessionResponse(session_id=session.id, title=session.title)
 
 
@@ -203,7 +210,7 @@ async def send_message(
     # Get course info + PDFs
     course = db.query(CourseModel).filter_by(id=course_id).first()
     course_name = course.name if course else "this course"
-    pdf_paths = _get_course_pdf_paths(db, course_id)
+    upload_ids_and_paths = _get_course_pdf_uploads(db, course_id)
 
     # Generate AI response
     try:
@@ -211,7 +218,7 @@ async def send_message(
             user_message=body.content.strip(),
             history=history,
             course_name=course_name,
-            pdf_paths=pdf_paths,
+            upload_ids_and_paths=upload_ids_and_paths,
         )
     except Exception as e:
         db.rollback()
@@ -229,6 +236,13 @@ async def send_message(
     db.refresh(user_msg)
     db.refresh(assistant_msg)
 
+    from app.utils.audit import log_audit
+    log_audit(
+        user_id=current_user.id, user_email=current_user.email, user_role=str(current_user.role),
+        action="CHAT", resource_type="CHAT_SESSION", resource_id=session_id,
+        course_id=course_id,
+        details={"message_preview": body.content.strip()[:100]},
+    )
     return SendMessageResponse(
         user_message=_message_to_out(user_msg),
         assistant_message=_message_to_out(assistant_msg),
@@ -254,3 +268,47 @@ async def delete_session(
     db.delete(session)
     db.commit()
     return {"detail": "Session deleted"}
+
+
+class TranscribeResponse(BaseModel):
+    transcript: str
+
+
+@router.post("/transcribe/", response_model=TranscribeResponse)
+async def transcribe_audio(
+    audio: UploadFile = File(...),
+    current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
+):
+    """Transcribe spoken audio to text using Groq Whisper. Supports Urdu, English, Roman Urdu."""
+    api_key = os.environ.get("GROQ_API_KEY")
+    if not api_key:
+        raise HTTPException(status_code=500, detail="GROQ_API_KEY not configured")
+
+    allowed_types = {
+        "audio/webm", "audio/mp4", "audio/mpeg", "audio/mp3",
+        "audio/wav", "audio/ogg", "audio/flac", "audio/x-m4a",
+    }
+    content_type = (audio.content_type or "").split(";")[0].strip()
+    if content_type and content_type not in allowed_types:
+        raise HTTPException(status_code=400, detail=f"Unsupported audio format: {content_type}")
+
+    audio_bytes = await audio.read()
+    if len(audio_bytes) > 25 * 1024 * 1024:  # 25 MB Groq limit
+        raise HTTPException(status_code=400, detail="Audio file too large (max 25 MB)")
+    if len(audio_bytes) < 100:
+        raise HTTPException(status_code=400, detail="Audio file is empty or too short")
+
+    try:
+        from groq import Groq
+        client = Groq(api_key=api_key)
+        filename = audio.filename or "audio.webm"
+        transcription = client.audio.transcriptions.create(
+            file=(filename, audio_bytes, content_type or "audio/webm"),
+            model="whisper-large-v3-turbo",
+            response_format="text",
+            # No language param — auto-detect handles Urdu/English/Roman Urdu
+        )
+        text = transcription if isinstance(transcription, str) else transcription.text
+        return TranscribeResponse(transcript=text.strip())
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Transcription failed: {str(e)}")

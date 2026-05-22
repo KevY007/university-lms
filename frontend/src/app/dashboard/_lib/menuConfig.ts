@@ -8,7 +8,9 @@ import {
   mdiAccountCheck,
   mdiCalendar,
   mdiCog,
-  mdiBookPlus
+  mdiBookPlus,
+  mdiShieldAccount,
+  mdiStarCircle,
 } from "@mdi/js";
 import {
   mdiAccount,
@@ -67,6 +69,16 @@ export function getMenuAside(role: User['role']): MenuAsideItem[] {
         href: "/dashboard/admin/baseline-management",
         label: "Baseline Management",
         icon: mdiAccountCheck,
+      },
+      {
+        href: "/dashboard/admin/audit-logs",
+        label: "Audit Logs",
+        icon: mdiShieldAccount,
+      },
+      {
+        href: "/dashboard/admin/teacher-reviews",
+        label: "Teacher Reviews",
+        icon: mdiStarCircle,
       },
     ];
   } else if (role === "Faculty") {

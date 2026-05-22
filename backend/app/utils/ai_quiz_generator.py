@@ -8,86 +8,70 @@ from pathlib import Path
 from typing import List, Dict, Any
 from langchain_community.document_loaders import PyPDFLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_huggingface import HuggingFaceEmbeddings
-from langchain_chroma import Chroma
+try:
+    from langchain_chroma import Chroma
+except ImportError:
+    from langchain_community.vectorstores import Chroma
 from langchain_groq import ChatGroq
 from dotenv import load_dotenv
+
+# Handle import compatibility
+try:
+    from langchain_huggingface import HuggingFaceEmbeddings
+except ImportError:
+    try:
+        from langchain_community.embeddings import HuggingFaceEmbeddings
+    except ImportError:
+        # Fallback: use OpenAI embeddings if HuggingFace is not available
+        from langchain_openai import OpenAIEmbeddings as HuggingFaceEmbeddings
 
 load_dotenv()
 
 
 class QuizGenerator:
     """Generate multiple-choice quizzes from PDF documents using AI"""
-    
+
     def __init__(self):
-        """Initialize the quiz generator with embeddings and LLM"""
+        """Initialize the quiz generator with LLM (embeddings shared via embedding_store)"""
         print("[AI Quiz Generator] Initializing...")
-        # Check for Groq API key
         self.groq_api_key = os.environ.get("GROQ_API_KEY")
         if not self.groq_api_key:
             print("[AI Quiz Generator] ERROR: GROQ_API_KEY not found")
             raise ValueError("GROQ_API_KEY not found in environment variables")
-        
-        print("[AI Quiz Generator] Loading HuggingFace embeddings model...")
-        # Initialize embeddings model
-        self.embeddings = HuggingFaceEmbeddings(
-            model_name="sentence-transformers/all-mpnet-base-v2"
-        )
-        print("[AI Quiz Generator] Embeddings model loaded")
-        
+
         print("[AI Quiz Generator] Initializing Groq LLM...")
-        # Initialize LLM
         self.llm = ChatGroq(
             model="llama-3.3-70b-versatile",
             api_key=self.groq_api_key
         )
         print("[AI Quiz Generator] LLM initialized")
-        
-        self.vectorstore = None
+
         self.retriever = None
         print("[AI Quiz Generator] Initialization complete")
     
-    def load_pdf(self, pdf_path: str) -> None:
+    def load_pdf(self, pdf_path: str, upload_id: int = None) -> None:
         """
-        Load and process a PDF file into the vector database
-        
+        Load PDF via persistent embedding store (or in-memory fallback).
+
         Args:
-            pdf_path: Path to the PDF file
+            pdf_path: Path to the PDF file.
+            upload_id: CourseUpload DB id — used to look up / save persistent embeddings.
+                       If None, always builds in-memory.
         """
-        print(f"[AI Quiz Generator] Loading PDF: {pdf_path}")
+        from app.utils.embedding_store import load_retriever_or_build, _build_in_memory
+
+        print(f"[AI Quiz Generator] Loading PDF: {pdf_path} (upload_id={upload_id})")
         if not os.path.exists(pdf_path):
-            print(f"[AI Quiz Generator] ERROR: PDF file not found: {pdf_path}")
             raise FileNotFoundError(f"PDF file not found: {pdf_path}")
-        
-        # Load PDF
-        print("[AI Quiz Generator] Parsing PDF document...")
-        loader = PyPDFLoader(pdf_path)
-        documents = loader.load()
-        print(f"[AI Quiz Generator] Loaded {len(documents)} pages from PDF")
-        
-        # Split documents into chunks
-        print("[AI Quiz Generator] Splitting document into chunks...")
-        text_splitter = RecursiveCharacterTextSplitter(
-            chunk_size=1000, 
-            chunk_overlap=200
-        )
-        splits = text_splitter.split_documents(documents)
-        print(f"[AI Quiz Generator] Created {len(splits)} text chunks")
-        
-        # Create vector store from documents (in-memory to avoid file watching issues)
-        print("[AI Quiz Generator] Creating vector embeddings (this may take a moment)...")
-        self.vectorstore = Chroma.from_documents(
-            documents=splits,
-            embedding=self.embeddings,
-            persist_directory=None  # Use in-memory storage to avoid file watcher triggers
-        )
-        print("[AI Quiz Generator] Vector store created")
-        
-        # Create retriever
-        self.retriever = self.vectorstore.as_retriever(
-            search_kwargs={"k": 6}  # Retrieve top 6 relevant chunks
-        )
-        print("[AI Quiz Generator] PDF processing complete")
+
+        if upload_id is not None:
+            self.retriever = load_retriever_or_build(upload_id, pdf_path, k=6)
+        else:
+            self.retriever = _build_in_memory(pdf_path, k=6)
+
+        if self.retriever is None:
+            raise ValueError(f"Could not build retriever for {pdf_path}")
+        print("[AI Quiz Generator] PDF ready (embeddings loaded)")
     
     def generate_quiz(
         self, 
@@ -265,13 +249,7 @@ Quiz:"""
         return questions
     
     def cleanup(self):
-        """Clean up resources (vector store, etc.)"""
-        if self.vectorstore:
-            try:
-                self.vectorstore.delete_collection()
-            except:
-                pass
-            self.vectorstore = None
+        """Release retriever reference (persistent store not deleted)."""
         self.retriever = None
 
 
@@ -283,28 +261,13 @@ def generate_quiz_from_pdf(
     difficulty: str = "Medium",
     question_type: str = "Theoretical Based",
     emphasize: str = None,
-    topic: str = "the document"
+    topic: str = "the document",
+    upload_id: int = None,
 ) -> Dict[str, Any]:
-    """
-    Convenience function to generate a quiz from a PDF file
-    
-    Args:
-        pdf_path: Path to the PDF file
-        num_questions: Number of questions to generate
-        max_marks: Maximum marks for the quiz
-        course_name: Name of the course
-        difficulty: Difficulty level - "Easy", "Medium", or "Hard"
-        question_type: Question type - "Scenario Based" or "Theoretical Based"
-        emphasize: Optional emphasis/focus areas
-        topic: Topic description
-    
-    Returns:
-        Dictionary containing quiz data
-    """
+    """Convenience wrapper. upload_id enables persistent embedding cache."""
     generator = QuizGenerator()
     try:
-        generator.load_pdf(pdf_path)
-        result = generator.generate_quiz(num_questions, max_marks, course_name, difficulty, question_type, emphasize, topic)
-        return result
+        generator.load_pdf(pdf_path, upload_id=upload_id)
+        return generator.generate_quiz(num_questions, max_marks, course_name, difficulty, question_type, emphasize, topic)
     finally:
         generator.cleanup()
