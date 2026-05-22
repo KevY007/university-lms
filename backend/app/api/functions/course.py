@@ -1,8 +1,13 @@
 import json
+import threading
 from datetime import datetime
 from fastapi import HTTPException
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import func
+
+# Serialises the check-then-insert window so concurrent registrations can't
+# both pass the seat check before either commits.
+_seat_lock = threading.Lock()
 
 from app.models.course import Course as CourseModel
 from app.models.registered_course import RegisteredCourse as RegisteredCourseModel
@@ -415,9 +420,9 @@ def check_student_schedule_clash(db: Session, user_id: int, new_course: CourseMo
 # ── Registration / Enrollment ──────────────────────────────────────
 
 def _check_seats(db: Session, course: CourseModel):
-    """Raise 400 if course is full."""
+    """Raise 400 if course is full. max_seats=0 means no seats available."""
     enrolled = _get_enrolled_count(db, course.id)
-    if course.max_seats and enrolled >= course.max_seats:
+    if course.max_seats is not None and enrolled >= course.max_seats:
         raise HTTPException(
             status_code=400,
             detail=f"Course is full ({enrolled}/{course.max_seats} seats taken)"
@@ -550,23 +555,21 @@ def self_register_for_course(db: Session, user_id: int, course_id: int):
     )
     if existing:
         raise HTTPException(status_code=400, detail="Already enrolled in this course")
-    
-    # Check seats
-    _check_seats(db, course)
 
-    # Check prerequisites
+    # Check prerequisites and schedule outside the lock (read-only, no race risk)
     _check_prerequisites(db, user_id, course)
-
-    # Check student schedule clash
     check_student_schedule_clash(db, user_id, course)
 
-    new_registration = RegisteredCourseModel(
-        user_id=user_id,
-        course_id=course_id,
-    )
-    db.add(new_registration)
-    db.commit()
-    db.refresh(new_registration)
+    # Lock so seat check + insert is atomic (prevents TOCTOU race)
+    with _seat_lock:
+        _check_seats(db, course)
+        new_registration = RegisteredCourseModel(
+            user_id=user_id,
+            course_id=course_id,
+        )
+        db.add(new_registration)
+        db.commit()
+        db.refresh(new_registration)
     return new_registration
 
 def get_registered_courses_by_user(db: Session, user_id: int, skip: int, limit: int):

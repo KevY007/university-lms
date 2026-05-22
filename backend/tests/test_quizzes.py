@@ -148,6 +148,16 @@ def sample_quiz_data(test_course):
     }
 
 
+@pytest.fixture
+def student_enrollment(test_db, student_user, test_course):
+    """Enroll student_user in test_course so they can submit quizzes."""
+    from app.models.registered_course import RegisteredCourse
+    rc = RegisteredCourse(user_id=student_user.id, course_id=test_course.id)
+    test_db.add(rc)
+    test_db.commit()
+    return rc
+
+
 # Quiz Creation Tests
 @pytest.mark.unit
 def test_create_quiz_as_faculty(client, test_db, faculty_user, faculty_headers, sample_quiz_data):
@@ -305,7 +315,7 @@ def test_get_quiz_by_id(client, test_db, faculty_user, faculty_headers, test_cou
 
 
 @pytest.mark.unit
-def test_student_cannot_see_correct_answers(client, test_db, faculty_user, student_user, student_headers, test_course):
+def test_student_cannot_see_correct_answers(client, test_db, faculty_user, student_user, student_headers, test_course, student_enrollment):
     """Test that students cannot see correct answers in quiz questions."""
     from app.models.quiz import Quiz, QuizQuestion, QuizOption
 
@@ -487,7 +497,7 @@ def test_delete_quiz_as_student_fails(client, test_db, faculty_user, student_hea
 
 # Quiz Submission Tests
 @pytest.mark.unit
-def test_create_quiz_submission_as_student(client, test_db, faculty_user, student_user, student_headers, test_course):
+def test_create_quiz_submission_as_student(client, test_db, faculty_user, student_user, student_headers, test_course, student_enrollment):
     """Test quiz submission by student."""
     from app.models.quiz import Quiz, QuizQuestion, QuizOption
 
@@ -1051,7 +1061,7 @@ def test_create_quiz_for_nonexistent_course_fails(client, test_db, faculty_heade
 
 # Quiz Deadline and Locking Tests
 @pytest.mark.unit
-def test_submit_quiz_after_deadline_with_lock_fails(client, test_db, faculty_user, student_user, student_headers, test_course):
+def test_submit_quiz_after_deadline_with_lock_fails(client, test_db, faculty_user, student_user, student_headers, test_course, student_enrollment):
     """Test that submitting a quiz after deadline with lock_after_deadline=True fails."""
     from app.models.quiz import Quiz, QuizQuestion, QuizOption
 
@@ -1107,7 +1117,7 @@ def test_submit_quiz_after_deadline_with_lock_fails(client, test_db, faculty_use
 
 
 @pytest.mark.unit
-def test_submit_quiz_after_deadline_without_lock_succeeds(client, test_db, faculty_user, student_user, student_headers, test_course):
+def test_submit_quiz_after_deadline_without_lock_succeeds(client, test_db, faculty_user, student_user, student_headers, test_course, student_enrollment):
     """Test that submitting a quiz after deadline with lock_after_deadline=False succeeds."""
     from app.models.quiz import Quiz, QuizQuestion, QuizOption
 
@@ -1161,7 +1171,7 @@ def test_submit_quiz_after_deadline_without_lock_succeeds(client, test_db, facul
 
 
 @pytest.mark.unit
-def test_duplicate_submission_fails(client, test_db, faculty_user, student_user, student_headers, test_course):
+def test_duplicate_submission_fails(client, test_db, faculty_user, student_user, student_headers, test_course, student_enrollment):
     """Test that submitting a quiz twice fails."""
     from app.models.quiz import Quiz, QuizQuestion, QuizOption
 
@@ -1219,7 +1229,7 @@ def test_duplicate_submission_fails(client, test_db, faculty_user, student_user,
 
 
 @pytest.mark.unit
-def test_submit_quiz_with_missing_answers_fails(client, test_db, faculty_user, student_user, student_headers, test_course):
+def test_submit_quiz_with_missing_answers_fails(client, test_db, faculty_user, student_user, student_headers, test_course, student_enrollment):
     """Test that submitting a quiz without answering all questions fails."""
     from app.models.quiz import Quiz, QuizQuestion, QuizOption
 
@@ -1288,7 +1298,7 @@ def test_submit_quiz_with_missing_answers_fails(client, test_db, faculty_user, s
 
 
 @pytest.mark.unit
-def test_submit_quiz_with_invalid_question_id_fails(client, test_db, faculty_user, student_user, student_headers, test_course):
+def test_submit_quiz_with_invalid_question_id_fails(client, test_db, faculty_user, student_user, student_headers, test_course, student_enrollment):
     """Test that submitting a quiz with an invalid question ID fails."""
     from app.models.quiz import Quiz, QuizQuestion, QuizOption
 
@@ -1342,7 +1352,7 @@ def test_submit_quiz_with_invalid_question_id_fails(client, test_db, faculty_use
 
 
 @pytest.mark.unit
-def test_submit_quiz_with_invalid_option_id_fails(client, test_db, faculty_user, student_user, student_headers, test_course):
+def test_submit_quiz_with_invalid_option_id_fails(client, test_db, faculty_user, student_user, student_headers, test_course, student_enrollment):
     """Test that submitting a quiz with an invalid option ID fails."""
     from app.models.quiz import Quiz, QuizQuestion, QuizOption
 
@@ -1561,11 +1571,10 @@ def test_get_student_submission_for_nonexistent_quiz_fails(client, test_db, stud
 
 
 @pytest.mark.unit
-def test_get_student_submission_when_none_exists_fails(client, test_db, faculty_user, student_user, student_headers, test_course):
-    """Test that getting student submission when none exists returns 404."""
+def test_get_student_submission_when_none_exists_returns_null(client, test_db, faculty_user, student_user, student_headers, test_course, student_enrollment):
+    """No submission yet → endpoint returns 200 with null (not 404) to avoid frontend noise."""
     from app.models.quiz import Quiz
 
-    # Create quiz
     quiz = Quiz(
         course_id=test_course.id,
         created_by_id=faculty_user.id,
@@ -1577,18 +1586,17 @@ def test_get_student_submission_when_none_exists_fails(client, test_db, faculty_
     test_db.commit()
     test_db.refresh(quiz)
 
-    # Try to get submission that doesn't exist
     response = client.get(
         f"/quizzes/submissions/quiz/{quiz.id}/student/{student_user.id}/",
         headers=student_headers
     )
 
-    assert response.status_code == 404
-    assert "No submission found" in response.json()["detail"]
+    assert response.status_code == 200
+    assert response.json() is None
 
 
 @pytest.mark.unit
-def test_auto_grading_calculates_correct_score(client, test_db, faculty_user, student_user, student_headers, test_course):
+def test_auto_grading_calculates_correct_score(client, test_db, faculty_user, student_user, student_headers, test_course, student_enrollment):
     """Test that auto-grading correctly calculates the score."""
     from app.models.quiz import Quiz, QuizQuestion, QuizOption
 

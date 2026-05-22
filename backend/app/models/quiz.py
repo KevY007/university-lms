@@ -1,4 +1,4 @@
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Boolean, Numeric, Text, UniqueConstraint
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Boolean, Numeric, Text, UniqueConstraint, text
 from sqlalchemy.orm import relationship
 
 from app.core.database import Base
@@ -52,7 +52,7 @@ class QuizOption(ConcreteDataModel):
 
     question_id = Column(Integer, ForeignKey("quiz_questions.id"), nullable=False)
     option_text = Column(Text, nullable=False)
-    is_correct = Column(Boolean, default=False, nullable=False)
+    is_correct = Column(Boolean, default=False, server_default=text("0"), nullable=False)
     order = Column(Integer, nullable=False, default=0)
     
     # Relationships
