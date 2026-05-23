@@ -32,7 +32,6 @@ const imageHeight = "960";
 export const metadata: Metadata = {
   title,
   description,
-  icons: "/favicon.png",
   twitter: {
     card: "summary_large_image",
     title,
