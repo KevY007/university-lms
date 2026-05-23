@@ -18,6 +18,9 @@ import {
 } from "@mdi/js";
 import Icon from "../../../_components/Icon";
 import { useEffect, useRef, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import type { Components } from "react-markdown";
 import {
   ChatMessageInfo,
   ChatSessionInfo,
@@ -251,6 +254,38 @@ export default function AIChatPanel({ courseId, courseName, userRole = "Student"
   function formatMsgTime(iso: string) {
     return new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
   }
+
+  const markdownComponents: Components = {
+    strong: ({ children }) => <strong className="font-bold">{children}</strong>,
+    em: ({ children }) => <em className="italic">{children}</em>,
+    h1: ({ children }) => <h1 className="text-lg font-bold mt-3 mb-1.5">{children}</h1>,
+    h2: ({ children }) => <h2 className="text-base font-bold mt-2.5 mb-1">{children}</h2>,
+    h3: ({ children }) => <h3 className="text-sm font-bold mt-2 mb-1">{children}</h3>,
+    ul: ({ children }) => <ul className="list-disc pl-4 my-1 space-y-0.5">{children}</ul>,
+    ol: ({ children }) => <ol className="list-decimal pl-4 my-1 space-y-0.5">{children}</ol>,
+    li: ({ children }) => <li className="leading-relaxed">{children}</li>,
+    p: ({ children }) => <p className="mb-1.5 last:mb-0">{children}</p>,
+    code: ({ children, className }) => {
+      const isInline = !className;
+      if (isInline) {
+        return <code className="bg-indigo-50 text-indigo-700 px-1 py-0.5 rounded text-xs font-mono">{children}</code>;
+      }
+      return (
+        <pre className="bg-gray-900 text-gray-100 rounded-lg p-3 my-2 overflow-x-auto text-xs font-mono leading-relaxed">
+          <code>{children}</code>
+        </pre>
+      );
+    },
+    hr: () => <hr className="my-3 border-gray-200" />,
+    blockquote: ({ children }) => (
+      <blockquote className="border-l-3 border-indigo-300 pl-3 my-2 text-gray-600 italic">{children}</blockquote>
+    ),
+    a: ({ children, href }) => (
+      <a href={href} target="_blank" rel="noopener noreferrer" className="text-indigo-600 underline hover:text-indigo-800">
+        {children}
+      </a>
+    ),
+  };
 
   return (
     <>
@@ -535,7 +570,7 @@ export default function AIChatPanel({ courseId, courseName, userRole = "Student"
                       )}
                       <div className={`flex flex-col gap-1 max-w-[80%] min-w-0 overflow-hidden ${msg.role === "user" ? "items-end" : "items-start"}`}>
                         <div
-                          className="px-3 sm:px-3.5 py-2 sm:py-2.5 text-xs sm:text-sm leading-relaxed whitespace-pre-wrap break-words overflow-hidden"
+                          className={`px-3 sm:px-3.5 py-2 sm:py-2.5 text-xs sm:text-sm leading-relaxed break-words overflow-hidden ${msg.role === "user" ? "whitespace-pre-wrap" : ""}`}
                           style={
                             msg.role === "user"
                               ? {
@@ -553,7 +588,16 @@ export default function AIChatPanel({ courseId, courseName, userRole = "Student"
                                 }
                           }
                         >
-                          {msg.content}
+                          {msg.role === "assistant" ? (
+                            <ReactMarkdown
+                              remarkPlugins={[remarkGfm]}
+                              components={markdownComponents}
+                            >
+                              {msg.content}
+                            </ReactMarkdown>
+                          ) : (
+                            msg.content
+                          )}
                         </div>
                         <span className="text-[10px] text-gray-400 px-1">{formatMsgTime(msg.created_at)}</span>
                       </div>
