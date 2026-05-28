@@ -137,9 +137,9 @@ Required to unblock the Vercel build past a pre-existing `UserAvatar` prop typin
 
 `next` and `eslint-config-next` pinned to `^15.5.18` (latest patched 15.x). Older 15.x versions are rejected by Vercel for a published CVE; staying on 15.x avoids breaking changes from 16.x.
 
-### 3.11 `frontend/.env.production`
+### 3.11 Frontend env at build time
 
-`NEXT_PUBLIC_*` values are baked into the client bundle at build time. This file pins `NEXT_PUBLIC_API_URL=https://example-backend.hf.space` so every Vercel build wires the frontend to the right backend without depending on the Vercel dashboard.
+`NEXT_PUBLIC_*` values are baked into the client bundle at build time. `NEXT_PUBLIC_API_URL` is set as a Vercel project env var (Production + Preview + Development scopes) — see §4. No `.env.production` lives in the repo; the Vercel dashboard is the single source of truth.
 
 ---
 
@@ -343,5 +343,7 @@ curl -s -X POST "https://huggingface.co/api/spaces/<USER>/uniwise-backend/restar
 | `frontend/next.config.ts` | modified | Build-time TS/ESLint bypass. |
 | `frontend/package.json` + `package-lock.json` | modified | `next` pinned to `^15.5.18` (CVE patch). |
 | `frontend/.env.example` | new | Single required var with usage notes. |
-| `frontend/.env.production` | new | Build-time `NEXT_PUBLIC_API_URL`. |
+| `backend/start.sh` + `start.cmd` | rewrite | Local (no-Docker) backend startup via uv. |
+| `backend/migrate.sh` + `migrate.cmd` | rewrite | Apply alembic migrations locally. |
+| `start.sh` + `start.cmd` | rewrite | One-command launch of backend + frontend together. |
 | `DEPLOYMENT.md` | this file | The guide. |
