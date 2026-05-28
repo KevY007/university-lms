@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import os
+import shutil
 import tempfile
 from abc import ABC, abstractmethod
 from pathlib import Path
@@ -27,6 +28,12 @@ class StorageProvider(ABC):
     @abstractmethod
     async def save(self, file: UploadFile, course_id: int, upload_id: int) -> str:
         """Persist file and return the location string stored in DB."""
+
+    @abstractmethod
+    def save_path(self, local_path: Path, key: str, content_type: Optional[str] = None) -> str:
+        """Upload an already-on-disk file to *key* and return *key*.
+        Used by background pipelines (e.g. handwriting forensics) that
+        produce processed files locally and then need to persist them."""
 
     @abstractmethod
     def resolve(self, location: str) -> Optional[Path]:
@@ -59,6 +66,14 @@ class LocalStorageProvider(StorageProvider):
         abs_path.write_bytes(await file.read())
         await file.seek(0)
         return rel
+
+    def save_path(self, local_path: Path, key: str, content_type: Optional[str] = None) -> str:
+        dest = self._base / key
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        src = Path(local_path)
+        if dest.resolve() != src.resolve():
+            shutil.copy(src, dest)
+        return key
 
     def resolve(self, location: str) -> Optional[Path]:
         return self._base / location
@@ -104,6 +119,19 @@ class SupabaseStorageProvider(StorageProvider):
             headers={**self._headers, "Content-Type": mime, "x-upsert": "true"},
             data=data,
             timeout=60,
+        )
+        if r.status_code >= 400:
+            raise RuntimeError(f"Supabase upload failed [{r.status_code}]: {r.text}")
+        return key
+
+    def save_path(self, local_path: Path, key: str, content_type: Optional[str] = None) -> str:
+        data = Path(local_path).read_bytes()
+        mime = content_type or "application/octet-stream"
+        r = requests.post(
+            self._object_url(key),
+            headers={**self._headers, "Content-Type": mime, "x-upsert": "true"},
+            data=data,
+            timeout=120,
         )
         if r.status_code >= 400:
             raise RuntimeError(f"Supabase upload failed [{r.status_code}]: {r.text}")

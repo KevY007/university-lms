@@ -99,11 +99,27 @@ New behaviour:
 
 If the provider returns `None` (local mode, no cloud bucket configured) the old streaming path runs unchanged — so behavior is identical in local dev.
 
-### 3.7 `backend/app/api/functions/handwriting_forensics.py` — temp paths → `/tmp`
+### 3.7 `backend/app/api/functions/handwriting_forensics.py` — Supabase-backed
 
-**Why:** forensics code created `backend/data/temp/` and `backend/data/enhanced_temp/` for transient scratch during baseline quality assessment. Switched to `tempfile.gettempdir() / "uniwise-forensics" / ...` so it doesn't depend on a writable project tree and gets cleaned up by the OS.
+**Why:** every persistent file the forensics pipeline produced (enrolled baseline samples + their preprocessed-for-writer-ID variants) used to live under `backend/data/`. On HF Spaces' ephemeral disk those died on every cold start — every enrolled student would have had to re-photograph and re-submit their handwriting samples from scratch.
 
-> ⚠️ The persistent baseline directories (`data/handwriting_baselines/<student>/`, `data/preprocessed_baselines/<student>/`, `data/preprocessed_submissions/`) are **not** migrated to Supabase in this commit. On a free Space they will be lost on every cold start, so handwriting enrollment + verification works within a session but does not survive a restart. Migrating them needs a deeper refactor of the preprocessor (it expects directory globs and on-disk Path objects). Tracked as future work.
+What changed:
+- Transient scratch (`data/temp/`, `data/enhanced_temp/`) → `tempfile.gettempdir() / "uniwise-forensics" / ...`. Pure OS-managed cleanup.
+- **Persistent baselines** (`data/handwriting_baselines/<student>/sample_N.<ext>`) → Supabase Storage key `handwriting_baselines/<student>/sample_<N><ext>`.
+- **Persistent preprocessed baselines** (`data/preprocessed_baselines/<student>/sample_N_processed.jpg`) → Supabase Storage key `preprocessed_baselines/<student>/sample_<N>_processed.jpg`.
+- Submission preprocessing cache (`data/preprocessed_submissions/`) → `tempfile.gettempdir() / "uniwise-forensics" / "submissions_cache"`. Pure cache, regenerable from the original Supabase upload.
+- Enrollment flow: preprocess locally under `/tmp`, then `storage.save_path(local, key, content_type)` (new method on the provider).
+- Analysis flow: pull each baseline's `processed_path` storage key out of `HandwritingBaselineSample.embedding_vector_json`, then `storage.resolve(key)` to download → cache → return a local `Path` the preprocessor can read.
+- Delete flow: `storage.delete(key)` for both original + processed.
+- `get_baseline_sample_image_path()` and `get_comparison_data()` now return raw storage keys; the `/api/files/<key>` endpoint redirects to a signed Supabase URL.
+
+The legacy `data/`-prefixed strings in any older DB rows are tolerated — the code strips `data/` before using the value as a Supabase key.
+
+### 3.7.1 `backend/app/core/storage.py` — added `save_path()`
+
+**Why:** the forensics pipeline doesn't have a `UploadFile`; it produces processed files locally and then needs to persist them. Added `save_path(local_path, key, content_type)` to both providers:
+- `LocalStorageProvider.save_path` copies the file under `<backend>/<key>`.
+- `SupabaseStorageProvider.save_path` reads the bytes and `POST`s them to `/storage/v1/object/<bucket>/<key>` with `x-upsert: true`.
 
 ### 3.8 `backend/pyproject.toml` + `uv.lock` — new dependencies
 
