@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, Request, UploadFile
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 
 from sqlalchemy.orm import Session
 
@@ -217,7 +217,11 @@ async def download_course_upload(
     course = await course_functions.get_course_by_id(db, upload.course_id)
     _check_download_access(current_user, upload, course, db)
 
-    file_path = get_storage().resolve(upload.location)
+    storage = get_storage()
+    if signed_url := storage.get_signed_url(upload.location):
+        return RedirectResponse(url=signed_url, status_code=307)
+
+    file_path = storage.resolve(upload.location)
     if not file_path or not file_path.exists():
         raise HTTPException(404, "File not found on server")
 
@@ -244,6 +248,9 @@ async def stream_media(
     _check_download_access(current_user, upload, course, db)
 
     storage = get_storage()
+    if signed_url := storage.get_signed_url(upload.location):
+        return RedirectResponse(url=signed_url, status_code=307)
+
     file_path = storage.resolve(upload.location)
     if not file_path or not file_path.exists():
         raise HTTPException(404, "File not found on server")
