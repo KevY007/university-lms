@@ -1,24 +1,50 @@
 #!/usr/bin/env bash
 # UniWise full deploy: Supabase + Hugging Face Space + Vercel
-# Mirrors DEPLOYMENT.md exactly. Re-runnable.
+# Mirrors DEPLOYMENT.md. Re-runnable.
 #
-# Usage:
-#   bash share/deploy.sh
+# Default: prompts for every credential live. Press Enter to accept the value
+# shown in [brackets] (auto-loaded from keys/*.env when those files exist).
 #
-# Prereqs on the box running this:
+# Flags:
+#   --keys          Skip all prompts; use keys/*.env values verbatim.
+#
+# Prereqs:
 #   - git, curl, python3, openssl
-#   - vercel CLI installed and logged in (`vercel login`)
-#
-# This script prompts for every credential at runtime. Nothing is hard-coded.
+#   - Node + npm (Vercel CLI runs via `npx -y vercel@latest` if not installed)
+#   - `vercel login` already done once on this machine (script will prompt if not)
 
 set -euo pipefail
 
-REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "$0")" && pwd)"
+KEYS_DIR="${REPO_ROOT}/keys"
+NO_PROMPT=0
+[ "${1:-}" = "--keys" ] && NO_PROMPT=1
 
-# ── prompt helpers ──────────────────────────────────────────────────────────
+# ── helpers ────────────────────────────────────────────────────────────────
+load_env_file() {
+  local file=$1
+  [ -f "$file" ] || return 0
+  while IFS= read -r line || [ -n "$line" ]; do
+    [[ -z "$line" || "$line" =~ ^[[:space:]]*# ]] && continue
+    if [[ "$line" =~ ^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]]; then
+      local k="${BASH_REMATCH[1]}" v="${BASH_REMATCH[2]}"
+      if [[ "$v" =~ ^\"(.*)\"$ ]] || [[ "$v" =~ ^\'(.*)\'$ ]]; then
+        v="${BASH_REMATCH[1]}"
+      fi
+      printf -v "$k" '%s' "$v"
+      export "$k"
+    fi
+  done < "$file"
+}
+
 prompt() {
-  local var=$1 msg=$2 default=${3:-}
-  local val
+  # $1 var name, $2 message, $3 default (optional)
+  local var=$1 msg=$2 default=${3:-} val
+  if [ "$NO_PROMPT" -eq 1 ]; then
+    if [ -z "$default" ]; then echo "ERROR: --keys mode but $var has no value"; exit 1; fi
+    printf -v "$var" '%s' "$default"
+    return
+  fi
   if [ -n "$default" ]; then
     read -rp "  $msg [$default]: " val
     val=${val:-$default}
@@ -29,57 +55,125 @@ prompt() {
 }
 
 prompt_secret() {
-  local var=$1 msg=$2 val
-  read -srp "  $msg: " val
-  echo
+  # $1 var, $2 message, $3 default (shown masked as "*****" when present)
+  local var=$1 msg=$2 default=${3:-} val
+  if [ "$NO_PROMPT" -eq 1 ]; then
+    if [ -z "$default" ]; then echo "ERROR: --keys mode but $var has no value"; exit 1; fi
+    printf -v "$var" '%s' "$default"
+    return
+  fi
+  if [ -n "$default" ]; then
+    read -srp "  $msg [press Enter to use saved value]: " val; echo
+    val=${val:-$default}
+  else
+    read -srp "  $msg: " val; echo
+  fi
   printf -v "$var" '%s' "$val"
 }
 
+# ── auto-load defaults from keys/ (silently — used as prompt defaults) ─────
+load_env_file "${KEYS_DIR}/backend.env"
+load_env_file "${KEYS_DIR}/frontend.env"
+load_env_file "${KEYS_DIR}/deploy.env"
+
+# Save loaded values as defaults BEFORE prompting overwrites them.
+D_HF_USER="${HF_USER:-}"
+D_HF_TOKEN="${HF_TOKEN:-}"
+D_HF_SPACE_NAME="${HF_SPACE_NAME:-uniwise-backend}"
+D_VERCEL_PROJECT="${VERCEL_PROJECT:-uniwise}"
+D_DATABASE_URL="${DATABASE_URL:-}"
+D_SUPABASE_URL="${SUPABASE_URL:-}"
+D_SUPABASE_SERVICE_KEY="${SUPABASE_SERVICE_KEY:-}"
+D_SUPABASE_BUCKET="${SUPABASE_BUCKET:-files}"
+D_STORAGE_PROVIDER="${STORAGE_PROVIDER:-supabase}"
+D_USE_PGVECTOR="${USE_PGVECTOR:-true}"
+D_SECRET_KEY="${SECRET_KEY:-}"
+D_REFRESH_SECRET_KEY="${REFRESH_SECRET_KEY:-}"
+D_ALGORITHM="${ALGORITHM:-HS256}"
+D_ACCESS_TOKEN_EXPIRE_DAYS="${ACCESS_TOKEN_EXPIRE_DAYS:-30}"
+D_REFRESH_TOKEN_EXPIRE_DAYS="${REFRESH_TOKEN_EXPIRE_DAYS:-45}"
+D_GROQ_API_KEY="${GROQ_API_KEY:-}"
+D_GEMINI_API_KEY="${GEMINI_API_KEY:-}"
+D_ENVIRONMENT="${ENVIRONMENT:-production}"
+D_ALLOWED_ORIGINS="${ALLOWED_ORIGINS:-http://localhost:3000}"
+D_NEXT_PUBLIC_API_URL="${NEXT_PUBLIC_API_URL:-}"
+
 echo "=========================================="
-echo " UniWise deploy — Supabase + HF + Vercel"
+echo " UniWise deploy - Supabase + HF + Vercel"
 echo "=========================================="
+if [ "$NO_PROMPT" -eq 1 ]; then
+  echo "  --keys mode: using ${KEYS_DIR}/*.env without prompts"
+else
+  echo "  Prompts shown below. Press Enter to accept [bracketed defaults]."
+  echo "  Defaults are auto-loaded from ${KEYS_DIR}/*.env when present."
+fi
 echo
 
 echo "[Hugging Face]"
-prompt HF_USER "HF username"
-prompt HF_SPACE_NAME "HF Space name" "uniwise-backend"
-prompt_secret HF_TOKEN "HF write token (hf_...)"
+prompt        HF_USER       "HF username"                 "$D_HF_USER"
+prompt        HF_SPACE_NAME "HF Space name"               "$D_HF_SPACE_NAME"
+prompt_secret HF_TOKEN      "HF write token (hf_...)"     "$D_HF_TOKEN"
 
 echo
 echo "[Supabase]"
-prompt SB_PROJECT_REF "Project ref (e.g. mkaapksizwebhzckwyho)"
-prompt SB_REGION "Pooler region (e.g. eu-west-3, ap-south-1, eu-central-1)"
-prompt SB_POOL_AWS "Pooler aws prefix" "aws-0"
-prompt_secret SB_DB_PASS "Database password (raw — no URL encoding)"
-prompt_secret SB_SERVICE_KEY "service_role JWT"
-prompt SB_BUCKET "Storage bucket name (already created, public OFF)" "files"
+prompt_secret DATABASE_URL         "DATABASE_URL (postgresql://...pooler.supabase.com:5432/postgres)" "$D_DATABASE_URL"
+prompt        SUPABASE_URL         "SUPABASE_URL (https://<ref>.supabase.co)"                          "$D_SUPABASE_URL"
+prompt_secret SUPABASE_SERVICE_KEY "Supabase service_role JWT"                                         "$D_SUPABASE_SERVICE_KEY"
+prompt        SUPABASE_BUCKET      "Storage bucket name"                                               "$D_SUPABASE_BUCKET"
 
-# Refuse % in password — alembic configparser interprets it as interpolation.
-if [[ "$SB_DB_PASS" == *"%"* ]]; then
-  echo "ERROR: password contains '%' — alembic configparser will reject it."
-  echo "Reset the password in Supabase to one without '%' and retry."
-  exit 1
-fi
+case "$DATABASE_URL" in *"%"*)
+  echo "ERROR: DATABASE_URL contains '%' - alembic configparser will reject it."
+  exit 1 ;;
+esac
+
+echo
+echo "[Runtime / JWT]"
+prompt_secret SECRET_KEY                "JWT SECRET_KEY (32-byte hex)"          "$D_SECRET_KEY"
+prompt_secret REFRESH_SECRET_KEY        "JWT REFRESH_SECRET_KEY (32-byte hex)"  "$D_REFRESH_SECRET_KEY"
+prompt        ALGORITHM                 "JWT algorithm"                          "$D_ALGORITHM"
+prompt        ACCESS_TOKEN_EXPIRE_DAYS  "ACCESS_TOKEN_EXPIRE_DAYS"               "$D_ACCESS_TOKEN_EXPIRE_DAYS"
+prompt        REFRESH_TOKEN_EXPIRE_DAYS "REFRESH_TOKEN_EXPIRE_DAYS"              "$D_REFRESH_TOKEN_EXPIRE_DAYS"
+prompt        STORAGE_PROVIDER          "STORAGE_PROVIDER"                       "$D_STORAGE_PROVIDER"
+prompt        USE_PGVECTOR              "USE_PGVECTOR"                           "$D_USE_PGVECTOR"
+prompt        ENVIRONMENT               "ENVIRONMENT"                            "$D_ENVIRONMENT"
+
+# If user left SECRET_KEY blank entirely, mint fresh ones.
+if [ -z "${SECRET_KEY:-}" ];        then SECRET_KEY=$(openssl rand -hex 32);        echo "  (generated fresh SECRET_KEY)"; fi
+if [ -z "${REFRESH_SECRET_KEY:-}" ]; then REFRESH_SECRET_KEY=$(openssl rand -hex 32); echo "  (generated fresh REFRESH_SECRET_KEY)"; fi
 
 echo
 echo "[LLM providers]"
-prompt_secret GROQ_KEY "Groq API key (gsk_...)"
-prompt_secret GEMINI_KEY "Gemini API key (AIza... or AQ...)"
+prompt_secret GROQ_API_KEY   "Groq API key (gsk_...)"             "$D_GROQ_API_KEY"
+prompt_secret GEMINI_API_KEY "Gemini API key (AIza... or AQ...)"  "$D_GEMINI_API_KEY"
 
 echo
-echo "[Vercel]"
-prompt VERCEL_PROJECT "Vercel project name" "uniwise"
+echo "[Frontend / Vercel]"
+prompt VERCEL_PROJECT      "Vercel project name"                "$D_VERCEL_PROJECT"
+prompt NEXT_PUBLIC_API_URL "Backend URL for frontend (NEXT_PUBLIC_API_URL)" "${D_NEXT_PUBLIC_API_URL:-https://${HF_USER}-${HF_SPACE_NAME}.hf.space}"
 
-# JWT signing secrets: generated fresh on every deploy.
-SECRET_KEY=$(openssl rand -hex 32)
-REFRESH_SECRET_KEY=$(openssl rand -hex 32)
+# ALLOWED_ORIGINS is rebuilt post-deploy from Vercel aliases, but seed an initial value.
+ALLOWED_ORIGINS="$D_ALLOWED_ORIGINS"
 
-SB_HOST="${SB_POOL_AWS}-${SB_REGION}.pooler.supabase.com"
-DATABASE_URL="postgresql://postgres.${SB_PROJECT_REF}:${SB_DB_PASS}@${SB_HOST}:5432/postgres"
-SUPABASE_URL="https://${SB_PROJECT_REF}.supabase.co"
-API_URL="https://${HF_USER}-${HF_SPACE_NAME}.hf.space"
+API_URL="$NEXT_PUBLIC_API_URL"
 
-# ── HF helpers ──────────────────────────────────────────────────────────────
+# ── vercel CLI: use global if present, else npx (no install required) ──────
+if command -v vercel >/dev/null 2>&1; then
+  echo
+  echo "  vercel CLI found on PATH"
+  vercel_cmd() { vercel "$@"; }
+else
+  echo
+  echo "  vercel CLI not on PATH - using 'npx -y vercel@latest' (no install needed)"
+  vercel_cmd() { npx -y vercel@latest "$@"; }
+fi
+
+# Ensure user is logged in (cheap probe)
+if ! vercel_cmd whoami >/dev/null 2>&1; then
+  echo "  Not logged into Vercel. Launching 'vercel login'..."
+  vercel_cmd login
+fi
+
+# ── HF helpers ─────────────────────────────────────────────────────────────
 hf_create_space() {
   curl -s -X POST https://huggingface.co/api/repos/create \
     -H "Authorization: Bearer $HF_TOKEN" -H "Content-Type: application/json" \
@@ -87,9 +181,10 @@ hf_create_space() {
     | head -c 200; echo
 }
 hf_push_secret() {
-  curl -s -X POST "https://huggingface.co/api/spaces/${HF_USER}/${HF_SPACE_NAME}/secrets" \
-    -H "Authorization: Bearer $HF_TOKEN" -H "Content-Type: application/json" \
-    --data-raw "$1" > /dev/null
+  python3 -c "import json,sys; print(json.dumps({'key':sys.argv[1],'value':sys.argv[2]}))" "$1" "$2" \
+    | curl -s -X POST "https://huggingface.co/api/spaces/${HF_USER}/${HF_SPACE_NAME}/secrets" \
+        -H "Authorization: Bearer $HF_TOKEN" -H "Content-Type: application/json" \
+        --data-binary @- > /dev/null
 }
 hf_restart() {
   curl -s -X POST "https://huggingface.co/api/spaces/${HF_USER}/${HF_SPACE_NAME}/restart" \
@@ -98,24 +193,24 @@ hf_restart() {
 
 echo
 echo "==> 1/6  Create HF Space ${HF_USER}/${HF_SPACE_NAME}"
-hf_create_space || true   # 409 on re-run is fine
+hf_create_space || true
 
 echo "==> 2/6  Push HF Space secrets"
-hf_push_secret "{\"key\":\"DATABASE_URL\",\"value\":\"${DATABASE_URL}\"}"
-hf_push_secret "{\"key\":\"SUPABASE_URL\",\"value\":\"${SUPABASE_URL}\"}"
-hf_push_secret "{\"key\":\"SUPABASE_SERVICE_KEY\",\"value\":\"${SB_SERVICE_KEY}\"}"
-hf_push_secret "{\"key\":\"SUPABASE_BUCKET\",\"value\":\"${SB_BUCKET}\"}"
-hf_push_secret "{\"key\":\"STORAGE_PROVIDER\",\"value\":\"supabase\"}"
-hf_push_secret "{\"key\":\"USE_PGVECTOR\",\"value\":\"true\"}"
-hf_push_secret "{\"key\":\"SECRET_KEY\",\"value\":\"${SECRET_KEY}\"}"
-hf_push_secret "{\"key\":\"REFRESH_SECRET_KEY\",\"value\":\"${REFRESH_SECRET_KEY}\"}"
-hf_push_secret "{\"key\":\"ALGORITHM\",\"value\":\"HS256\"}"
-hf_push_secret "{\"key\":\"ACCESS_TOKEN_EXPIRE_DAYS\",\"value\":\"30\"}"
-hf_push_secret "{\"key\":\"REFRESH_TOKEN_EXPIRE_DAYS\",\"value\":\"45\"}"
-hf_push_secret "{\"key\":\"GROQ_API_KEY\",\"value\":\"${GROQ_KEY}\"}"
-hf_push_secret "{\"key\":\"GEMINI_API_KEY\",\"value\":\"${GEMINI_KEY}\"}"
-hf_push_secret "{\"key\":\"ENVIRONMENT\",\"value\":\"production\"}"
-hf_push_secret "{\"key\":\"ALLOWED_ORIGINS\",\"value\":\"http://localhost:3000\"}"
+hf_push_secret "DATABASE_URL"             "$DATABASE_URL"
+hf_push_secret "SUPABASE_URL"             "$SUPABASE_URL"
+hf_push_secret "SUPABASE_SERVICE_KEY"     "$SUPABASE_SERVICE_KEY"
+hf_push_secret "SUPABASE_BUCKET"          "$SUPABASE_BUCKET"
+hf_push_secret "STORAGE_PROVIDER"         "$STORAGE_PROVIDER"
+hf_push_secret "USE_PGVECTOR"             "$USE_PGVECTOR"
+hf_push_secret "SECRET_KEY"               "$SECRET_KEY"
+hf_push_secret "REFRESH_SECRET_KEY"       "$REFRESH_SECRET_KEY"
+hf_push_secret "ALGORITHM"                "$ALGORITHM"
+hf_push_secret "ACCESS_TOKEN_EXPIRE_DAYS" "$ACCESS_TOKEN_EXPIRE_DAYS"
+hf_push_secret "REFRESH_TOKEN_EXPIRE_DAYS" "$REFRESH_TOKEN_EXPIRE_DAYS"
+hf_push_secret "GROQ_API_KEY"             "$GROQ_API_KEY"
+hf_push_secret "GEMINI_API_KEY"           "$GEMINI_API_KEY"
+hf_push_secret "ENVIRONMENT"              "$ENVIRONMENT"
+hf_push_secret "ALLOWED_ORIGINS"          "$ALLOWED_ORIGINS"
 
 echo "==> 3/6  Push backend code to HF Space"
 SPACE_DIR="$(mktemp -d)/uniwise-space"
@@ -126,8 +221,12 @@ find . \
   -path './__pycache__' -prune -o \
   -path './data' -prune -o \
   -path './chroma_db' -prune -o \
+  -path './.pytest_cache' -prune -o \
+  -path './htmlcov' -prune -o \
   -name '*.pyc' -prune -o \
   -name '.env' -prune -o \
+  -name '.coverage' -prune -o \
+  -name 'coverage.xml' -prune -o \
   -type f -print | while read -r f; do
     rel="${f#./}"
     mkdir -p "$SPACE_DIR/$(dirname "$rel")"
@@ -135,7 +234,7 @@ find . \
   done
 cd "$SPACE_DIR"
 git config user.email "deploy@uniwise"
-git config user.name "deploy"
+git config user.name  "deploy"
 git add -A
 git commit -m "deploy" >/dev/null 2>&1 || echo "  (no changes to commit)"
 git push origin main 2>&1 | tail -3
@@ -143,25 +242,25 @@ git push origin main 2>&1 | tail -3
 echo "==> 4/6  Vercel frontend deploy (project: ${VERCEL_PROJECT})"
 cd "${REPO_ROOT}/frontend"
 rm -rf .vercel
-vercel link --yes --project "${VERCEL_PROJECT}" 2>&1 | tail -3
+vercel_cmd link --yes --project "${VERCEL_PROJECT}" 2>&1 | tail -3
 
-# Add NEXT_PUBLIC_API_URL to production + development scopes (preview asks for a branch — skip)
-for env in production development; do
-  # vercel env add prompts for value via stdin
-  echo "$API_URL" | vercel env add NEXT_PUBLIC_API_URL "$env" >/dev/null 2>&1 || true
+# Set NEXT_PUBLIC_API_URL on production + development (rm+add for idempotency).
+# Use --value flag to avoid stdin pipe / quote-stripping bugs.
+for scope in production development; do
+  vercel_cmd env rm NEXT_PUBLIC_API_URL "$scope" --yes >/dev/null 2>&1 || true
+  vercel_cmd env add NEXT_PUBLIC_API_URL "$scope" --value "$API_URL" --no-sensitive --yes >/dev/null
 done
 
-DEPLOY_OUT=$(vercel deploy --prod --yes 2>&1)
+DEPLOY_OUT=$(vercel_cmd deploy --prod --yes --force 2>&1)
 DEPLOY_URL=$(echo "$DEPLOY_OUT" | grep -Eo 'https://[a-z0-9-]+\.vercel\.app' | tail -1)
 echo "  Frontend deployment URL: $DEPLOY_URL"
 
 echo "==> 5/6  Collect Vercel aliases and wire CORS"
-sleep 5
-ALIASES=$(vercel alias ls 2>&1 | grep -Eo 'https://[a-z0-9-]+\.vercel\.app' | sort -u)
+ALIASES=$(vercel_cmd alias ls 2>&1 | grep -Eo 'https://[a-z0-9-]+\.vercel\.app' | sort -u)
 ORIGINS="http://localhost:3000"
-for a in $ALIASES;   do ORIGINS="${ORIGINS},${a}"; done
+for a in $ALIASES; do ORIGINS="${ORIGINS},${a}"; done
 [ -n "$DEPLOY_URL" ] && ORIGINS="${ORIGINS},${DEPLOY_URL}"
-hf_push_secret "{\"key\":\"ALLOWED_ORIGINS\",\"value\":\"${ORIGINS}\"}"
+hf_push_secret "ALLOWED_ORIGINS" "$ORIGINS"
 
 echo "==> 6/6  Restart HF Space"
 hf_restart
@@ -176,7 +275,4 @@ echo "  Frontend:       ${DEPLOY_URL}"
 echo "  HF logs:        https://huggingface.co/spaces/${HF_USER}/${HF_SPACE_NAME}?logs=container"
 echo "  Vercel project: https://vercel.com/dashboard"
 echo
-echo "First build takes 10–15 min (torch + transformers wheels)."
-echo "Poll stage:"
-echo "  curl -s https://huggingface.co/api/spaces/${HF_USER}/${HF_SPACE_NAME} \\"
-echo "    -H 'Authorization: Bearer <HF_TOKEN>' | python -c \"import sys,json; print(json.load(sys.stdin)['runtime']['stage'])\""
+echo "First build takes 10-15 min (torch + transformers wheels)."
