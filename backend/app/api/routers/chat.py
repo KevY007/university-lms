@@ -14,6 +14,7 @@ from app.api.functions import auth as auth_functions
 from app.api.functions import course as course_functions
 from app.api.functions import course_upload as upload_functions
 from app.core.dependencies import get_db
+from app.core.storage import get_storage
 from app.models.chat import ChatMessage, ChatSession
 from app.models.course import Course as CourseModel
 from app.utils.ai_chat import generate_chat_response
@@ -85,14 +86,23 @@ def _require_course_access(db: Session, course_id: int, current_user) -> None:
 
 
 def _get_course_pdf_uploads(db: Session, course_id: int) -> list:
-    """Return list of (upload_id, pdf_path) for all PDF materials in the course."""
+    """Return list of (upload_id, pdf_path) for all PDF materials in the course.
+
+    Resolves through the storage provider so Supabase-backed objects are
+    downloaded to a local temp cache before being passed to the RAG loader.
+    """
     materials = upload_functions.get_course_materials(db, course_id, skip=0, limit=200)
+    storage = get_storage()
     result = []
     for m in materials:
-        if m.name.lower().endswith(".pdf"):
-            p = Path(m.location)
-            if p.exists():
-                result.append((m.id, str(p)))
+        if not m.name.lower().endswith(".pdf"):
+            continue
+        key = (m.location or "").replace("\\", "/").lstrip("/")
+        if key.startswith("data/"):
+            key = key[len("data/"):]
+        p = storage.resolve(key)
+        if p and p.exists():
+            result.append((m.id, str(p)))
     return result
 
 

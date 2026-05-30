@@ -14,6 +14,7 @@ from app.schemas.assignment import (
     AssignmentCreate, AssignmentUpdate, AssignmentSubmissionCreate, AssignmentSubmissionGrade
 )
 from app.utils.constant.globals import UserRole
+from app.core.storage import get_storage
 from app.api.functions import forensic_analyzer
 
 logger = logging.getLogger(__name__)
@@ -133,20 +134,18 @@ async def delete_assignment(db: Session, assignment_id: int):
         AssignmentSubmissionModel.assignment_id == assignment_id
     ).all()
     
+    storage = get_storage()
     for submission in submissions:
         # Delete the associated upload file if it exists
         if submission.upload_id:
             upload = db.query(CourseUploadModel).filter(CourseUploadModel.id == submission.upload_id).first()
             if upload:
-                # Delete file from disk
-                from pathlib import Path
+                # Delete file via active storage provider (local or Supabase)
                 if upload.location:
-                    file_path = Path(upload.location)
-                    if file_path.exists():
-                        try:
-                            file_path.unlink()
-                        except Exception as e:
-                            print(f"Failed to delete file {upload.location}: {e}")
+                    try:
+                        storage.delete(upload.location)
+                    except Exception as e:
+                        logger.warning(f"Failed to delete file {upload.location}: {e}")
                 # Delete upload record
                 db.delete(upload)
         # Delete submission

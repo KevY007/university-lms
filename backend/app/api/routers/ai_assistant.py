@@ -17,7 +17,26 @@ from uuid import uuid4
 
 from app.core.dependencies import get_db
 from app.core.settings import config
+from app.core.storage import get_storage
 from app.utils.constant.globals import UserRole
+
+
+def _resolve_upload_path(location: str) -> Optional[Path]:
+    """Resolve a CourseUpload.location to a local Path through the active storage
+    provider, downloading from Supabase to local cache if needed.
+
+    Handles both formats: new keys (`course_uploads/X/Y.ext`) and legacy local
+    paths (`data/course_uploads/X/Y.ext`, possibly with backslashes).
+    """
+    if not location:
+        return None
+    key = location.replace("\\", "/").lstrip("/")
+    if key.startswith("data/"):
+        key = key[len("data/"):]
+    p = get_storage().resolve(key)
+    if p and p.exists():
+        return p
+    return None
 from app.models.course_upload import CourseUpload as CourseUploadModel
 from app.api.functions import auth as auth_functions
 from app.api.functions import course_upload as upload_functions
@@ -386,9 +405,9 @@ async def generate_quiz(
             detail="Only PDF files can be used for quiz generation"
         )
     
-    # Verify file exists
-    pdf_path = Path(upload.location)
-    if not pdf_path.exists():
+    # Verify file exists (resolves through storage provider, downloading from Supabase if needed)
+    pdf_path = _resolve_upload_path(upload.location)
+    if not pdf_path:
         raise HTTPException(
             status_code=404,
             detail="PDF file not found on server"
@@ -559,8 +578,8 @@ async def generate_assignment(
                 detail="Only PDF files can be used for assignment generation"
             )
         
-        pdf_path = Path(upload.location)
-        if not pdf_path.exists():
+        pdf_path = _resolve_upload_path(upload.location)
+        if not pdf_path:
             raise HTTPException(
                 status_code=404,
                 detail=f"PDF file not found at {upload.location}"
@@ -619,45 +638,38 @@ async def generate_assignment(
         )
         print(f"[API] Created solution DOCX: {solution_docx_path}")
         
-        # Upload assignment DOCX as course material
-        with open(assignment_docx_path, 'rb') as f:
-            assignment_file_content = f.read()
-        
-        # Save the DOCX file to the data directory structure using config
-        backend_dir = Path(__file__).parent.parent.parent.parent
-        upload_dir = backend_dir / config.get_course_upload_dir / str(course.id)
-        upload_dir.mkdir(parents=True, exist_ok=True)
-        
-        # Create the upload record first to get the ID
+        # Upload assignment DOCX as course material through the storage provider
+        # (Supabase Storage in production; local fs in dev).
         assignment_upload = CourseUploadCreate(
             course_id=course.id,
             name=f"{request.assignment_name or 'Assignment'}.docx",
             is_course_material=True
         )
-        
-        # Create upload record in database (without file location yet)
+
+        # Create upload record in database first to get the ID
         new_upload = CourseUploadModel(
             course_id=assignment_upload.course_id,
             uploader_id=current_user.id,
             upload_time=datetime.now(timezone.utc),
             access_role=assignment_upload.access_role,
             name=assignment_upload.name,
-            location="",  # Will be updated after file is saved
+            location="",  # Will be updated after file is uploaded
             is_course_material=assignment_upload.is_course_material,
             material_date=assignment_upload.material_date,
         )
         db.add(new_upload)
         db.commit()
         db.refresh(new_upload)
-        
-        # Now save the file using the upload ID
+
         file_extension = ".docx"
-        final_assignment_path = upload_dir / f"{new_upload.id}{file_extension}"
-        with open(final_assignment_path, 'wb') as f:
-            f.write(assignment_file_content)
-        
-        # Update the location in the database (relative path from backend directory)
-        new_upload.location = str(final_assignment_path.relative_to(backend_dir))
+        storage_key = f"course_uploads/{course.id}/{new_upload.id}{file_extension}"
+        stored_key = get_storage().save_path(
+            assignment_docx_path,
+            storage_key,
+            content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        )
+
+        new_upload.location = stored_key
         db.add(new_upload)
         db.commit()
         db.refresh(new_upload)
@@ -722,7 +734,7 @@ async def generate_assignment(
             questions=questions_response,
             total_questions=len(result['questions']),
             total_marks=request.max_marks,
-            file_path=str(final_assignment_path),
+            file_path=stored_key,
             solution_file_name=solution_file_name,
             solution_file_base64=solution_base64
         )
@@ -782,8 +794,8 @@ async def generate_exam(
             raise HTTPException(status_code=404, detail=f"Course material not found: {upload_id}")
         if not upload.name.lower().endswith(".pdf"):
             raise HTTPException(status_code=400, detail=f"Material {upload_id} is not a PDF")
-        path = Path(upload.location)
-        if not path.exists():
+        path = _resolve_upload_path(upload.location)
+        if not path:
             raise HTTPException(status_code=404, detail=f"PDF file not found at {upload.location}")
 
         if course is None:
