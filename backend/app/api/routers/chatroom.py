@@ -302,8 +302,8 @@ async def chatroom_ws(
                 await manager.broadcast(course_id, {
                     "type": "typing",
                     "data": {
-                        "user_id": user.id,
-                        "email": user.email,
+                        "user_id": conn.user_id,
+                        "email": conn.email,
                         "is_typing": bool(frame.get("is_typing", False)),
                     },
                 }, exclude=conn)
@@ -316,8 +316,8 @@ async def chatroom_ws(
                 parent_id = frame.get("parent_id")
                 msg = ChatRoomMessage(
                     course_id=course_id,
-                    sender_id=user.id,
-                    sender_email=user.email,
+                    sender_id=conn.user_id,
+                    sender_email=conn.email,
                     sender_role=role_str,
                     content=content,
                     message_type="text",
@@ -339,8 +339,8 @@ async def chatroom_ws(
                     continue
                 msg = ChatRoomMessage(
                     course_id=course_id,
-                    sender_id=user.id,
-                    sender_email=user.email,
+                    sender_id=conn.user_id,
+                    sender_email=conn.email,
                     sender_role=role_str,
                     content=content,
                     message_type="announcement",
@@ -363,8 +363,8 @@ async def chatroom_ws(
                     continue
                 msg = ChatRoomMessage(
                     course_id=course_id,
-                    sender_id=user.id,
-                    sender_email=user.email,
+                    sender_id=conn.user_id,
+                    sender_email=conn.email,
                     sender_role=role_str,
                     content=upload.name,
                     message_type="file",
@@ -382,13 +382,14 @@ async def chatroom_ws(
     except WebSocketDisconnect:
         pass
     except Exception as e:
-        logger.error(f"[ChatroomWS] Error for {user.email} in course {course_id}: {e}")
+        logger.error(f"[ChatroomWS] Error for {conn.email} in course {course_id}: {e}")
     finally:
         manager.disconnect(course_id, conn)
         db.close()
+        # Use snapshot from _Conn (user obj may be detached after db.close())
         await manager.broadcast(course_id, {
             "type": "user_left",
-            "data": {"user_id": user.id, "email": user.email,
+            "data": {"user_id": conn.user_id, "email": conn.email,
                      "online": manager.online_count(course_id)},
         })
 

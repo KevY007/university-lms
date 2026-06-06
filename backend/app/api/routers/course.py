@@ -603,6 +603,7 @@ async def get_my_performance_summary(
     from app.models.registered_course import RegisteredCourse
     from app.models.assignment import Assignment, AssignmentSubmission
     from app.models.quiz import Quiz, QuizSubmission
+    from app.models.course import Course as CourseModel
 
     if current_user.role != UserRole.STUDENT:
         raise HTTPException(status_code=403, detail="Students only")
