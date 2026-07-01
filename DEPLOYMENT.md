@@ -25,7 +25,7 @@ Supabase project (one project, three products)
  ├─ Postgres (DATABASE_URL via session pooler)
  │    ├─ application tables                          ← alembic-managed
  │    └─ langchain_pg_collection + …_embedding       ← pgvector, auto-created
- ├─ Storage bucket "uniwise-uploads"                 ← course materials, baselines
+ ├─ Storage bucket "files"                           ← course materials, baselines
  └─ pgvector extension                               ← enabled by alembic migration
         │
         │ DATABASE_URL, SUPABASE_URL, SUPABASE_SERVICE_KEY,
@@ -40,9 +40,9 @@ https://example-backend.hf.space
         ▲
         │ NEXT_PUBLIC_API_URL
         │
-vercel.com  ─ uniwise-frontend
+vercel.com  ─ uniwise
         ▼
-https://uniwise-frontend-chi.vercel.app
+https://example-frontend.vercel.app
 ```
 
 ---
@@ -152,7 +152,7 @@ Required to unblock the Vercel build past a pre-existing `UserAvatar` prop typin
 | `DATABASE_URL` | Supabase **session pooler** connection string (port 5432). |
 | `SUPABASE_URL` | `https://<project-ref>.supabase.co` — base URL for Storage REST. |
 | `SUPABASE_SERVICE_KEY` | `service_role` JWT. Bypasses RLS so the backend can read/write any object. Never expose to the browser. |
-| `SUPABASE_BUCKET` | `uniwise-uploads`. |
+| `SUPABASE_BUCKET` | `files`. |
 | `STORAGE_PROVIDER` | `supabase`. |
 | `USE_PGVECTOR` | `true`. |
 | `SECRET_KEY`, `REFRESH_SECRET_KEY`, `ALGORITHM`, `ACCESS_TOKEN_EXPIRE_DAYS`, `REFRESH_TOKEN_EXPIRE_DAYS` | JWT signing config. |
@@ -173,13 +173,12 @@ Required to unblock the Vercel build past a pre-existing `UserAvatar` prop typin
 
 | Component | URL |
 |---|---|
-| Frontend (alias) | https://uniwise-frontend-chi.vercel.app |
-| Frontend (deployment) | https://uniwise-frontend-7i88uo87f-kevy007s-projects.vercel.app |
+| Frontend (alias) | https://example-frontend.vercel.app |
 | Backend (HF Space) | https://example-backend.hf.space |
 | Backend Swagger | https://example-backend.hf.space/docs |
 | HF build logs | https://huggingface.co/spaces/kevy007/uniwise-backend?logs=build |
-| Vercel dashboard | https://vercel.com/kevy007s-projects/uniwise-frontend |
-| Supabase dashboard | https://supabase.com/dashboard/project/hlmdcitigkmciocjdmgl |
+| Vercel dashboard | https://vercel.com/kevy007s-projects/uniwise |
+| Supabase dashboard | https://supabase.com/dashboard/project/***REMOVED-SUPABASE-PROJECT-REF*** |
 
 ---
 
@@ -200,13 +199,13 @@ Required to unblock the Vercel build past a pre-existing `UserAvatar` prop typin
    ```
    Do not use the transaction pooler (port 6543) — alembic DDL needs session-level pooling.
 3. **Settings → API** — copy:
-   - `Project URL` (e.g. `https://hlmdcitigkmciocjdmgl.supabase.co`)
+   - `Project URL` (e.g. `https://***REMOVED-SUPABASE-PROJECT-REF***.supabase.co`)
    - `service_role` key (not `anon`).
-4. **Storage → New bucket** → `uniwise-uploads` → "Public bucket" **off**. Or via REST:
+4. **Storage → New bucket** → `files` → "Public bucket" **off**. Or via REST:
    ```bash
    curl -s -X POST "$SUPABASE_URL/storage/v1/bucket" \
      -H "Authorization: Bearer $SERVICE_KEY" -H "Content-Type: application/json" \
-     -d '{"id":"uniwise-uploads","name":"uniwise-uploads","public":false}'
+     -d '{"id":"files","name":"files","public":false}'
    ```
 5. **Database → Extensions → vector → Enable**. The alembic migration we ship will also enable it on first boot, so this step is optional.
 
@@ -252,7 +251,7 @@ HF starts the Docker build automatically. First build takes 10–15 min (torch +
 npm install -g vercel
 cd frontend
 vercel login
-vercel link --yes --project uniwise-frontend
+vercel link --yes --project uniwise
 for ENV in production preview development; do
   echo "https://<USER>-uniwise-backend.hf.space" | vercel env add NEXT_PUBLIC_API_URL $ENV
 done
@@ -275,7 +274,7 @@ curl -s -X POST "https://huggingface.co/api/spaces/<USER>/uniwise-backend/restar
 
 - `GET /docs` on the Space URL → FastAPI Swagger renders.
 - Open the Vercel URL → log in (admin creds from `backend/app/seeders/admin_seeder.py`).
-- Upload a course material PDF → check Supabase **Storage → uniwise-uploads → course_uploads/** for the new object.
+- Upload a course material PDF → check Supabase **Storage → files → course_uploads/** for the new object.
 - Click the file's download/stream link → browser network tab shows `307 → signed Supabase URL`.
 
 ---
