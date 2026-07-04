@@ -1,36 +1,38 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# UniWise Frontend
 
-## Getting Started
+Next.js 15 (App Router) frontend for the UniWise LMS. Talks to the FastAPI backend over REST + WebSocket; all API access goes through `src/lib/api.ts`.
 
-First, run the development server:
+## Run it locally
+
+Prereqs: Node 18+, npm, a running backend (local `:8000` or the deployed Space).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env        # then set NEXT_PUBLIC_API_URL
+npm install
+npm run dev                 # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`NEXT_PUBLIC_API_URL` is baked into the bundle at build time — change it, rebuild.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Route map (`src/app/`)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Route | Purpose |
+|---|---|
+| `/` (`page.tsx`) | redirects to `/dashboard` |
+| `login/` | login form |
+| `dashboard/` | role-aware dashboard + the global app shell (`dashboard/_components`: AsideMenu, NavBar, UserAvatar) + forensics review UI (`dashboard/forensics/`) |
+| `courses/` | course list → `[courseId]` tabs: materials, assignments, quizzes, chatbot, chatroom, roadmap, feedback |
+| `profile/` | own profile + handwriting baseline enrollment |
+| `schedule/` | weekly schedule / registration |
+| `users/` | admin user management |
 
-## Learn More
+## Conventions
 
-To learn more about Next.js, take a look at the following resources:
+- **`src/lib/api.ts`** — single API client: `API_BASE_URL`, every fetch call, every shared type. Never hardcode the backend origin in a page; import `API_BASE_URL`.
+- **`src/app/_components/`** — shared UI kit (Buttons, CardBox, FormField, Icon, …).
+- **Per-route folders** — `_components/`, `_stores/` (Zustand), `_interfaces/` local to the route that owns them.
+- **Styling** — Tailwind; global css in `src/app/css/`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Production
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Deployed on Vercel (project `uniwise`); see [`../DEPLOYMENT.md`](../DEPLOYMENT.md). Build currently runs with `typescript.ignoreBuildErrors` / `eslint.ignoreDuringBuilds` (see `next.config.ts`). Feature docs live in [`../documentation/`](../documentation/README.md).

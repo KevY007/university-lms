@@ -2,7 +2,7 @@
 
 `deploy.sh` / `deploy.ps1` / `deploy.bat` (repo root) reproduce the full production deployment from scratch: Supabase project → HF Space (backend) → Vercel (frontend).
 
-> The scripts contain **no credentials** — they prompt for every key at runtime, so they are safe to keep in the repo. Never commit actual keys, tokens, or `.env` files; hand those to teammates over a private channel (see the gitignored `share/` folder if present).
+> The scripts contain **no credentials** — they prompt for every key at runtime, so they are safe to keep in the repo. Credentials can be pre-seeded in the gitignored `keys/` folder (see below) or handed to teammates via the gitignored `share/` dumps. Both folders are in `.gitignore`; never commit real keys.
 
 ## Files
 
@@ -12,18 +12,21 @@
 | `deploy.ps1` | PowerShell equivalent. Identical flow. |
 | `deploy.bat` | Windows shim — double-click runs `deploy.ps1` with `-ExecutionPolicy Bypass`. |
 
-Live credential dumps (`secrets.txt`, `backend.env`, `frontend.env`) live in the **gitignored** `share/` folder — distributed privately, never committed.
+Two gitignored credential locations:
+
+- **`keys/`** — machine-readable env files the scripts auto-load as prompt defaults: `keys/backend.env`, `keys/frontend.env`, `keys/deploy.env` (HF_USER/HF_TOKEN/VERCEL_PROJECT etc.). With these present you can run fully non-interactive: `./deploy.sh --keys` (PowerShell: `-Keys`).
+- **`share/`** — human-readable dumps of the live deployment (`secrets.txt`, `backend.env`, `frontend.env`) for handing to teammates privately.
 
 ## Prereqs on the box running `deploy.*`
 
 - `git`, `curl`, `python` (any 3.x), `openssl` (POSIX path)
-- Node + `npm i -g vercel`, then `vercel login` once
-- Supabase project already exists (project ref + DB password + service_role JWT in hand). The storage bucket can pre-exist or the script's curl step creates it (public OFF).
+- Node + npm; `vercel login` once (the scripts fall back to `npx -y vercel@latest` if the CLI isn't installed globally)
+- Supabase project already exists — full session-pooler `DATABASE_URL`, project URL, and service_role JWT in hand — **with the storage bucket already created** (public OFF, default name `files`; the scripts do not create it — use the dashboard or the curl in the swap section below)
 - An HF write token (`hf_…`) for an account that can own the Space
 
 ## What the script does (in order)
 
-1. Prompts for credentials (HF user/token, Supabase ref/region/password/service-key/bucket, Groq, Gemini, Vercel project name).
+1. Auto-loads `keys/*.env` as defaults, then prompts for each value (HF user/token, full `DATABASE_URL`, Supabase URL/service-key/bucket, Groq, Gemini, Vercel project name) — Enter accepts the saved default; `--keys` / `-Keys` skips prompting entirely.
 2. Generates fresh `SECRET_KEY` + `REFRESH_SECRET_KEY` (32-byte hex).
 3. Creates the HF Space (`POST /api/repos/create`, `sdk: docker, private: false`). 409 on re-run is ignored.
 4. Pushes the backend env as Space **secrets** (Settings → Variables and secrets) via `POST /api/spaces/<user>/<space>/secrets`.
@@ -37,13 +40,14 @@ Live credential dumps (`secrets.txt`, `backend.env`, `frontend.env`) live in the
 ```bash
 # POSIX
 chmod +x deploy.sh
-./deploy.sh
+./deploy.sh            # interactive (keys/ values offered as defaults)
+./deploy.sh --keys     # non-interactive, uses keys/*.env verbatim
 ```
 
 ```powershell
 # Windows
 .\deploy.bat
-# or:  powershell -ExecutionPolicy Bypass -File deploy.ps1
+# or:  powershell -ExecutionPolicy Bypass -File deploy.ps1        # add -Keys for non-interactive
 ```
 
 First build of the HF Space takes ~10–15 min (torch + transformers wheels). Watch:
@@ -94,4 +98,4 @@ When you're done with the showcase:
 2. HF → Settings → Access Tokens → revoke the write token used for the deploy.
 3. Groq Console → Keys → revoke.
 4. Google AI Studio → revoke the Gemini key.
-5. Delete any local `share/` credential dumps.
+5. Delete any local `share/` and `keys/` credential files.

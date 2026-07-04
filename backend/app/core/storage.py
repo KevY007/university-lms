@@ -188,7 +188,7 @@ def _build_provider() -> StorageProvider:
     if provider == "supabase":
         url = os.getenv("SUPABASE_URL")
         key = os.getenv("SUPABASE_SERVICE_KEY")
-        bucket = os.getenv("SUPABASE_BUCKET", "uniwise-uploads")
+        bucket = os.getenv("SUPABASE_BUCKET", "files")
         if not (url and key):
             raise RuntimeError("STORAGE_PROVIDER=supabase requires SUPABASE_URL + SUPABASE_SERVICE_KEY")
         logger.info("[Storage] Using Supabase Storage bucket=%s", bucket)

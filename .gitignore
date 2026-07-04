@@ -2,6 +2,11 @@
 /.agents
 skills-lock.json
 
+# local credential dumps for the deploy tooling — never commit
+/share/
+/keys/
+.env*.local
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]

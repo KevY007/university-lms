@@ -14,7 +14,7 @@ End-to-end record of how `uniwise-base` is deployed to **free hosting**, plus a 
 | File storage (course uploads, handwriting baselines) | **Supabase Storage** (free tier) | 1 GB storage + 5 GB egress/mo. S3-style object API. Signed URLs let browsers fetch directly. |
 | Vector store (chatbot RAG) | **Supabase Postgres + pgvector** | Same instance as the DB → one set of credentials, one billing account, vectors survive container restarts. |
 
-Folders **not deployed**: `admin-one-react-tailwind-master/`, `chatbot/`, `slides/`, root-level docs/notebooks.
+One-shot automation of everything below: `deploy.sh` / `deploy.ps1` at the repo root — see [`DEPLOY SCRIPT.md`](DEPLOY%20SCRIPT.md). This document is the manual path and the reference for every value.
 
 ---
 
@@ -131,7 +131,7 @@ eslint: { ignoreDuringBuilds: true },
 images: { remotePatterns: [{ protocol: "https", hostname: "**" }] },
 ```
 
-Required to unblock the Vercel build past a pre-existing `UserAvatar` prop typing bug in `frontend/src/app/_components/CardBox/Client.tsx`. The proper fix is to update `UserAvatar`'s prop type; tracked separately.
+Added to unblock the Vercel build past pre-existing TypeScript errors in leftover template components. Those components have since been deleted; the flags remain as a safety net and can be trial-removed once a clean `npx tsc --noEmit` is confirmed.
 
 ### 3.10 `frontend/package.json`
 
@@ -139,7 +139,7 @@ Required to unblock the Vercel build past a pre-existing `UserAvatar` prop typin
 
 ### 3.11 Frontend env at build time
 
-`NEXT_PUBLIC_*` values are baked into the client bundle at build time. `NEXT_PUBLIC_API_URL` is set as a Vercel project env var (Production + Preview + Development scopes) — see §4. No `.env.production` lives in the repo; the Vercel dashboard is the single source of truth.
+`NEXT_PUBLIC_*` values are baked into the client bundle at build time. `NEXT_PUBLIC_API_URL` is set as a Vercel project env var (Production + Development scopes; Preview is skipped because `vercel env add … preview` prompts for a branch and hangs non-interactive runs) — see §4. No `.env.production` lives in the repo; the Vercel dashboard is the single source of truth.
 
 ---
 
@@ -165,7 +165,7 @@ Required to unblock the Vercel build past a pre-existing `UserAvatar` prop typin
 
 | Var | Scope | Value |
 |---|---|---|
-| `NEXT_PUBLIC_API_URL` | production + preview + development | `https://example-backend.hf.space` |
+| `NEXT_PUBLIC_API_URL` | production + development | `https://example-backend.hf.space` |
 
 ---
 
@@ -252,7 +252,7 @@ npm install -g vercel
 cd frontend
 vercel login
 vercel link --yes --project uniwise
-for ENV in production preview development; do
+for ENV in production development; do   # preview scope prompts for a branch and hangs non-interactive runs
   echo "https://<USER>-uniwise-backend.hf.space" | vercel env add NEXT_PUBLIC_API_URL $ENV
 done
 vercel deploy --prod --yes
@@ -288,7 +288,7 @@ curl -s -X POST "https://huggingface.co/api/spaces/<USER>/uniwise-backend/restar
 - **CUDA wheels wasted.** `torch` ships `nvidia-*` packages even on CPU-only Spaces (~1 GB wasted). To strip, pin torch to a CPU-only build via `[tool.uv.sources]`. Skipped here to keep `uv.lock` clean.
 
 ### Vercel (frontend)
-- TypeScript errors silenced via `ignoreBuildErrors` — pre-existing `UserAvatar` typing bug.
+- TypeScript errors silenced via `ignoreBuildErrors` — originally for template-component typing bugs (since deleted); candidate for removal.
 - Hobby plan: 100 GB bandwidth/mo, 100 deploys/day, 12-min build cap. Plenty of headroom.
 
 ### Supabase (DB + Storage + pgvector)
