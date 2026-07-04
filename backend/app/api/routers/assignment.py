@@ -8,7 +8,7 @@ from app.api.functions import auth as auth_functions
 from app.api.functions import assignment as assignment_functions
 from app.api.functions import course as course_functions
 from app.api.functions import course_upload as upload_functions
-from app.api.functions import forensic_analyzer
+from app.api.functions import forensic_orchestrator
 
 from app.core.dependencies import get_db
 from app.core.rolechecker import RoleChecker
@@ -337,7 +337,7 @@ async def create_assignment_submission(
             try:
                 loop = asyncio.new_event_loop()
                 asyncio.set_event_loop(loop)
-                task = loop.create_task(forensic_analyzer.run_forensic_analysis(new_submission.id, bg_db))
+                task = loop.create_task(forensic_orchestrator.run_forensic_analysis(new_submission.id, bg_db))
                 task_manager.register_task(new_submission.id, task)
                 logger.info(f"[SUBMIT] 🚀 Handwriting forensic analysis started for submission {new_submission.id}")
                 loop.run_until_complete(task)
@@ -360,7 +360,7 @@ async def create_assignment_submission(
             try:
                 loop = asyncio.new_event_loop()
                 asyncio.set_event_loop(loop)
-                task = loop.create_task(forensic_analyzer.run_text_plagiarism_analysis(new_submission.id, bg_db))
+                task = loop.create_task(forensic_orchestrator.run_text_plagiarism_analysis(new_submission.id, bg_db))
                 task_manager.register_task(new_submission.id, task)
                 logger.info(f"[SUBMIT] 🚀 Text plagiarism analysis started for submission {new_submission.id}")
                 loop.run_until_complete(task)

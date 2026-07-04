@@ -1,3 +1,10 @@
+"""Auth/JWT config read from .env via python-dotenv.
+
+Consumed by app/core/settings.py (which re-exports these values) and the
+auth stack. Deployment-critical vars (DATABASE_URL, SUPABASE_*, STORAGE_*)
+are read directly via os.getenv at their point of use, not here.
+"""
+
 import os
 
 from dotenv import load_dotenv

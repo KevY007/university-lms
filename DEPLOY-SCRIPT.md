@@ -53,7 +53,7 @@ chmod +x deploy.sh
 First build of the HF Space takes ~10–15 min (torch + transformers wheels). Watch:
 
 ```
-https://huggingface.co/spaces/<HF_USER>/<HF_SPACE_NAME>?logs=container
+https://huggingface.co/spaces/<HF_USER>/<HF_SPACE_NAME>?logs=build    (then ?logs=container once running)
 ```
 
 ## Known landmines (script handles them)

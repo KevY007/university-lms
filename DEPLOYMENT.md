@@ -14,7 +14,7 @@ End-to-end record of how `uniwise-base` is deployed to **free hosting**, plus a 
 | File storage (course uploads, handwriting baselines) | **Supabase Storage** (free tier) | 1 GB storage + 5 GB egress/mo. S3-style object API. Signed URLs let browsers fetch directly. |
 | Vector store (chatbot RAG) | **Supabase Postgres + pgvector** | Same instance as the DB → one set of credentials, one billing account, vectors survive container restarts. |
 
-One-shot automation of everything below: `deploy.sh` / `deploy.ps1` at the repo root — see [`DEPLOY SCRIPT.md`](DEPLOY%20SCRIPT.md). This document is the manual path and the reference for every value.
+One-shot automation of everything below: `deploy.sh` / `deploy.ps1` at the repo root — see [`DEPLOY-SCRIPT.md`](DEPLOY-SCRIPT.md). This document is the manual path and the reference for every value.
 
 ---
 

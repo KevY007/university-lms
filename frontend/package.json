@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "format": "prettier 'app/**/*.{tsx,ts,js}' --write"
+    "format": "prettier 'src/**/*.{tsx,ts,js}' --write"
   },
   "dependencies": {
     "@mdi/js": "^7.4.47",
@@ -23,19 +23,16 @@
     "react-dom": "^19.0.0",
     "react-markdown": "^10.1.0",
     "react-redux": "^9.2.0",
-    "remark-gfm": "^4.0.1",
-    "swr": "^2.2.0"
+    "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
     "@tailwindcss/forms": "^0.5.3",
     "@tailwindcss/postcss": "^4.0.8",
-    "@types/lodash": "^4.17.15",
     "@types/node": "^20",
     "@types/numeral": "^2.0.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "@types/react-redux": "^7.1.25",
     "eslint": "^9",
     "eslint-config-next": "^15.5.18",
     "eslint-config-prettier": "^9.0.0",

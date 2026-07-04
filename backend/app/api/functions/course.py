@@ -532,7 +532,14 @@ def create_registered_course(db: Session, registration: RegisteredCourseCreate):
 
 
 def self_register_for_course(db: Session, user_id: int, course_id: int):
-    """Student self-enrollment — checks seats + prerequisites."""
+    """Student self-enrollment — checks the registration window, seats + prerequisites."""
+    config = get_or_create_semester_config(db)
+    if not config.is_self_registration_open:
+        raise HTTPException(
+            status_code=403,
+            detail="Self-registration is currently closed for this semester",
+        )
+
     user = db.query(UserModel).filter(UserModel.id == user_id).first()
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")

@@ -21,7 +21,7 @@ npm run dev                 # http://localhost:3000
 | `/` (`page.tsx`) | redirects to `/dashboard` |
 | `login/` | login form |
 | `dashboard/` | role-aware dashboard + the global app shell (`dashboard/_components`: AsideMenu, NavBar, UserAvatar) + forensics review UI (`dashboard/forensics/`) |
-| `courses/` | course list → `[courseId]` tabs: materials, assignments, quizzes, chatbot, chatroom, roadmap, feedback |
+| `courses/` | course list → `[courseId]` course page (materials, chatbot, roadmap, feedback tabs) + sub-routes: `assignments/`, `quizzes/`, `chatroom/`, `analytics/`, `gradebook/` |
 | `profile/` | own profile + handwriting baseline enrollment |
 | `schedule/` | weekly schedule / registration |
 | `users/` | admin user management |

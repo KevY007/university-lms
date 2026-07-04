@@ -15,7 +15,7 @@ from app.schemas.assignment import (
 )
 from app.utils.constant.globals import UserRole
 from app.core.storage import get_storage
-from app.api.functions import forensic_analyzer
+from app.api.functions import forensic_orchestrator
 
 logger = logging.getLogger(__name__)
 
@@ -283,7 +283,7 @@ async def create_assignment_submission(
         if assignment.requires_handwriting:
             logger.info(f"Triggering forensic analysis for resubmission {existing_submission.id}")
             try:
-                await forensic_analyzer.run_forensic_analysis(existing_submission.id, db)
+                await forensic_orchestrator.run_forensic_analysis(existing_submission.id, db)
             except Exception as e:
                 logger.error(f"Forensic analysis failed: {str(e)}")
                 # Don't fail the submission if forensic analysis fails
