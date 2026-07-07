@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from app.schemas.course import (
     Course,
     CourseCreate,
+    CourseScheduleSlot,
     CourseUpdate,
     CourseWithInstructor,
     CoursesResponse,
@@ -30,9 +31,12 @@ from app.schemas.course import (
 class ClashCheckRequest(BaseModel):
     semester: str
     year: int
+    # Legacy single-slot fields (still accepted)
     schedule_days: Optional[str] = None
     schedule_time: Optional[str] = None
     room_number: Optional[str] = None
+    # Preferred: per-day schedule slots
+    schedules: Optional[List[CourseScheduleSlot]] = None
     instructor_id: int
     exclude_course_id: Optional[int] = None
 from app.utils.constant.globals import UserRole
@@ -391,13 +395,22 @@ async def check_schedule_clash(
     if current_user.role not in [UserRole.ADMIN]:
         raise HTTPException(status_code=403, detail="Insufficient permissions")
 
+    # Prefer per-day slots; fall back to legacy days × time for old clients.
+    if payload.schedules is not None:
+        slots = course_functions.validate_and_normalize_slots(payload.schedules)
+    elif payload.schedule_days and payload.schedule_time:
+        slots = course_functions.validate_and_normalize_slots([
+            {"day": d, "room_number": payload.room_number, "schedule_time": payload.schedule_time}
+            for d in course_functions._parse_days(payload.schedule_days)
+        ])
+    else:
+        slots = []
+
     course_functions.check_schedule_clash(
         db,
         semester=payload.semester,
         year=payload.year,
-        schedule_days=payload.schedule_days,
-        schedule_time=payload.schedule_time,
-        room_number=payload.room_number,
+        slots=slots,
         instructor_id=payload.instructor_id,
         exclude_course_id=payload.exclude_course_id,
     )

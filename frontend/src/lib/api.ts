@@ -280,6 +280,12 @@ export async function createUser(userData: CreateUserRequest): Promise<User> {
 }
 
 // Course-related interfaces and functions
+export interface CourseScheduleSlot {
+  day: string;                 // "Mon".."Sat"
+  room_number: string | null;
+  schedule_time: string;       // "HH:MM-HH:MM"
+}
+
 export interface Course {
   id: number;
   name: string;
@@ -287,9 +293,12 @@ export interface Course {
   is_active: boolean;
   semester: string | null;
   year: number | null;
+  // Legacy denormalized summary (kept in sync from `schedules` server-side)
   room_number: string | null;
   schedule_days: string | null;
   schedule_time: string | null;
+  // Per-day schedule (source of truth)
+  schedules: CourseScheduleSlot[];
   max_seats: number;
   prerequisite_names: string | null;
   enrolled_count: number;
@@ -463,6 +472,7 @@ export interface CreateCourseRequest {
   room_number?: string;
   schedule_days?: string;
   schedule_time?: string;
+  schedules?: CourseScheduleSlot[];
   max_seats?: number;
   prerequisite_names?: string;
 }
@@ -559,6 +569,7 @@ export interface UpdateCourseRequest {
   room_number?: string;
   schedule_days?: string;
   schedule_time?: string;
+  schedules?: CourseScheduleSlot[];
   max_seats?: number;
   prerequisite_names?: string;
 }

@@ -534,22 +534,33 @@ export default function CourseViewPage() {
                   <span>{course.semester} {course.year}</span>
                 </div>
               )}
-              {(course.schedule_days || course.schedule_time || course.room_number) && (
-                <div className="space-y-1">
-                  <div className="font-semibold text-gray-700 dark:text-slate-300">Schedule:</div>
-                  <div className="flex flex-col text-sm ml-2">
-                    <span>
-                      {[
-                        course.schedule_days ? (() => { try { const d = JSON.parse(course.schedule_days); return Array.isArray(d) ? d.join(", ") : course.schedule_days } catch { return course.schedule_days } })() : null,
-                        course.schedule_time
-                      ].filter(Boolean).join(" · ")}
-                    </span>
-                    {course.room_number && (
-                      <span className="text-gray-500 dark:text-slate-400">{course.room_number}</span>
-                    )}
+              {(() => {
+                const slots = (course.schedules && course.schedules.length > 0)
+                  ? course.schedules
+                  : (() => {
+                      try {
+                        const d = JSON.parse(course.schedule_days || "[]");
+                        return Array.isArray(d) && course.schedule_time
+                          ? d.map((day: string) => ({ day, schedule_time: course.schedule_time as string, room_number: course.room_number }))
+                          : [];
+                      } catch { return []; }
+                    })();
+                if (!slots.length) return null;
+                return (
+                  <div className="space-y-1">
+                    <div className="font-semibold text-gray-700 dark:text-slate-300">Schedule:</div>
+                    <div className="flex flex-col text-sm ml-2 gap-0.5">
+                      {slots.map((s: { day: string; schedule_time: string; room_number: string | null }, i: number) => (
+                        <span key={i} className="flex gap-2 items-baseline">
+                          <span className="font-medium w-12">{s.day}</span>
+                          <span>{s.schedule_time}</span>
+                          {s.room_number && <span className="text-gray-500 dark:text-slate-400">· {s.room_number}</span>}
+                        </span>
+                      ))}
+                    </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
               {course.prerequisite_names && (
                 <div className="flex items-center space-x-2">
                   <span className="font-semibold text-gray-700 dark:text-slate-300">Prerequisites:</span>

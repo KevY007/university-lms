@@ -19,6 +19,7 @@ import {
   updateCourse,
   fetchUsers,
   CreateCourseRequest,
+  CourseScheduleSlot,
   ApiError,
   enrollUserToCourse,
   unenrollUserFromCourse,
@@ -66,21 +67,119 @@ const TIME_SLOT_LABELS: Record<string, string> = {
   "13:30-15:30": "1:30–3:30 PM",
 };
 
+const timeLabel = (t: string) => TIME_SLOT_LABELS[t] ?? t;
+
+// Order slots Mon→Sat regardless of input order.
+function orderSlots(arr: CourseScheduleSlot[]): CourseScheduleSlot[] {
+  return WEEK_DAYS
+    .map((d) => arr.find((s) => s.day === d))
+    .filter((s): s is CourseScheduleSlot => Boolean(s));
+}
+
+// Per-day slots for a course, preferring the `schedules` array, falling back
+// to the legacy schedule_days × schedule_time for any un-migrated course.
+function courseToSlots(course: Course): CourseScheduleSlot[] {
+  if (course.schedules && course.schedules.length > 0) {
+    return orderSlots(
+      course.schedules.map((s) => ({ day: s.day, room_number: s.room_number ?? "", schedule_time: s.schedule_time }))
+    );
+  }
+  const days = parseDaysArray(course.schedule_days || "[]");
+  if (days.length && course.schedule_time) {
+    return orderSlots(days.map((d) => ({ day: d, room_number: course.room_number ?? "", schedule_time: course.schedule_time as string })));
+  }
+  return [];
+}
+
 function scheduleLabel(course: Course): string {
-  const parts: string[] = [];
-  if (course.schedule_days) {
-    try {
-      const days = JSON.parse(course.schedule_days);
-      parts.push(Array.isArray(days) ? days.join(", ") : course.schedule_days);
-    } catch {
-      parts.push(course.schedule_days);
-    }
+  const slots = courseToSlots(course);
+  if (!slots.length) return "";
+  const uniqTimes = new Set(slots.map((s) => s.schedule_time));
+  const uniqRooms = new Set(slots.map((s) => s.room_number || ""));
+  // Compact form when every day shares the same time + room.
+  if (uniqTimes.size === 1 && uniqRooms.size === 1) {
+    return [slots.map((s) => s.day).join(", "), timeLabel(slots[0].schedule_time), slots[0].room_number]
+      .filter(Boolean)
+      .join(" · ");
   }
-  if (course.schedule_time) {
-    parts.push(TIME_SLOT_LABELS[course.schedule_time] ?? course.schedule_time);
-  }
-  if (course.room_number) parts.push(course.room_number);
-  return parts.join(" · ");
+  // Otherwise show each day's own time + room.
+  return slots
+    .map((s) => `${s.day} ${timeLabel(s.schedule_time)}${s.room_number ? ` @ ${s.room_number}` : ""}`)
+    .join(" · ");
+}
+
+// Per-day schedule editor: pick which weekdays a course meets, and give each
+// selected day its own time slot + room. One session per day.
+function PerDayScheduleEditor({
+  slots,
+  onChange,
+}: {
+  slots: CourseScheduleSlot[];
+  onChange: (next: CourseScheduleSlot[]) => void;
+}) {
+  const byDay = (d: string) => slots.find((s) => s.day === d);
+  const toggleDay = (day: string, enable: boolean) => {
+    const next = enable
+      ? [...slots, { day, room_number: "", schedule_time: TIME_SLOTS[0].value }]
+      : slots.filter((s) => s.day !== day);
+    onChange(orderSlots(next));
+  };
+  const patch = (day: string, field: "room_number" | "schedule_time", value: string) => {
+    onChange(orderSlots(slots.map((s) => (s.day === day ? { ...s, [field]: value } : s))));
+  };
+  const copyFirstToAll = () => {
+    const ordered = orderSlots(slots);
+    if (ordered.length < 2) return;
+    const first = ordered[0];
+    onChange(ordered.map((s) => ({ ...s, room_number: first.room_number, schedule_time: first.schedule_time })));
+  };
+  const inputCls = "px-2 py-1.5 border rounded-md text-sm dark:border-slate-600 dark:bg-slate-800";
+  return (
+    <div className="mb-4">
+      <div className="flex items-center justify-between mb-2">
+        <label className="block text-sm font-medium">Weekly Schedule (room + time per day)</label>
+        {orderSlots(slots).length > 1 && (
+          <button type="button" onClick={copyFirstToAll} className="text-xs text-blue-600 dark:text-blue-400 hover:underline">
+            Copy first day to all
+          </button>
+        )}
+      </div>
+      <div className="space-y-2">
+        {WEEK_DAYS.map((day) => {
+          const slot = byDay(day);
+          const enabled = !!slot;
+          return (
+            <div key={day} className="flex items-center gap-2">
+              <label className="flex items-center gap-1.5 w-20 cursor-pointer select-none shrink-0">
+                <input type="checkbox" checked={enabled} onChange={() => toggleDay(day, !enabled)} className="rounded" />
+                <span className="text-sm font-medium">{day}</span>
+              </label>
+              {enabled ? (
+                <>
+                  <select value={slot!.schedule_time} onChange={(e) => patch(day, "schedule_time", e.target.value)} className={`${inputCls} flex-1`}>
+                    {TIME_SLOTS.map((s) => (
+                      <option key={s.value} value={s.value}>{s.label}</option>
+                    ))}
+                  </select>
+                  <input
+                    value={slot!.room_number ?? ""}
+                    onChange={(e) => patch(day, "room_number", e.target.value)}
+                    placeholder="Room e.g. R-23"
+                    className={`${inputCls} w-32`}
+                  />
+                </>
+              ) : (
+                <span className="text-xs text-gray-400 dark:text-slate-500 flex-1">Not scheduled</span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {orderSlots(slots).length === 0 && (
+        <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">Select at least one day (a single day is fine).</p>
+      )}
+    </div>
+  );
 }
 
 function seatsLabel(course: Course): string {
@@ -567,11 +666,9 @@ export default function CoursesPage() {
               instructor_id: facultyUsers.length > 0 ? facultyUsers[0].id : 0,
               semester: semConfig?.current_semester || "Spring",
               year: semConfig?.current_year || 2026,
-              room_number: "",
-              schedule_days: "[]",
-              schedule_time: "",
               max_seats: 30,
               prerequisite_names: "",
+              schedules: [] as CourseScheduleSlot[],
             }}
             onSubmit={(values) => handleAddCourse({
               ...values,
@@ -620,47 +717,13 @@ export default function CoursesPage() {
                     {({ className }: { className: string }) => <Field name="year" id="year" type="number" className={className} />}
                   </FormField>
                 </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <FormField label="Room" labelFor="room_number">
-                    {({ className }: { className: string }) => <Field name="room_number" id="room_number" placeholder="e.g. A-101" className={className} />}
-                  </FormField>
-                  <FormField label="Max Seats" labelFor="max_seats">
-                    {({ className }: { className: string }) => <Field name="max_seats" id="max_seats" type="number" className={className} />}
-                  </FormField>
-                </div>
-                <div className="mb-4">
-                  <label className="block text-sm font-medium mb-2">Schedule Days</label>
-                  <div className="flex flex-wrap gap-3">
-                    {WEEK_DAYS.map(day => {
-                      const selected = parseDaysArray(values.schedule_days);
-                      const checked = selected.includes(day);
-                      return (
-                        <label key={day} className="flex items-center gap-1.5 cursor-pointer select-none">
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() => {
-                              const next = checked ? selected.filter(d => d !== day) : [...selected, day];
-                              setFieldValue("schedule_days", JSON.stringify(next));
-                            }}
-                            className="rounded"
-                          />
-                          <span className="text-sm font-medium">{day}</span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </div>
-                <FormField label="Time Slot" labelFor="schedule_time">
-                  {({ className }: { className: string }) => (
-                    <Field name="schedule_time" id="schedule_time" component="select" className={className}>
-                      <option value="">Select a time slot...</option>
-                      {TIME_SLOTS.map(s => (
-                        <option key={s.value} value={s.value}>{s.label}</option>
-                      ))}
-                    </Field>
-                  )}
+                <FormField label="Max Seats" labelFor="max_seats">
+                  {({ className }: { className: string }) => <Field name="max_seats" id="max_seats" type="number" className={className} />}
                 </FormField>
+                <PerDayScheduleEditor
+                  slots={values.schedules}
+                  onChange={(next) => setFieldValue("schedules", next)}
+                />
                 <div className="mb-4">
                   <label className="block text-sm font-medium mb-2">Prerequisites</label>
                   <div className="max-h-48 overflow-y-auto border rounded-md p-2 space-y-1 dark:border-slate-600 bg-white dark:bg-slate-800">
@@ -707,11 +770,9 @@ export default function CoursesPage() {
               is_active: selectedCourse.is_active ?? true,
               semester: selectedCourse.semester || "",
               year: selectedCourse.year || 2026,
-              room_number: selectedCourse.room_number || "",
-              schedule_days: selectedCourse.schedule_days || "[]",
-              schedule_time: selectedCourse.schedule_time || "",
               max_seats: selectedCourse.max_seats || 30,
               prerequisite_names: selectedCourse.prerequisite_names || "",
+              schedules: courseToSlots(selectedCourse),
             }}
             onSubmit={handleEditCourse}
           >
@@ -759,47 +820,13 @@ export default function CoursesPage() {
                     {({ className }: { className: string }) => <Field name="year" id="year" type="number" className={className} />}
                   </FormField>
                 </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <FormField label="Room" labelFor="room_number">
-                    {({ className }: { className: string }) => <Field name="room_number" id="room_number" className={className} />}
-                  </FormField>
-                  <FormField label="Max Seats" labelFor="max_seats">
-                    {({ className }: { className: string }) => <Field name="max_seats" id="max_seats" type="number" className={className} />}
-                  </FormField>
-                </div>
-                <div className="mb-4">
-                  <label className="block text-sm font-medium mb-2">Schedule Days</label>
-                  <div className="flex flex-wrap gap-3">
-                    {WEEK_DAYS.map(day => {
-                      const selected = parseDaysArray(values.schedule_days);
-                      const checked = selected.includes(day);
-                      return (
-                        <label key={day} className="flex items-center gap-1.5 cursor-pointer select-none">
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() => {
-                              const next = checked ? selected.filter(d => d !== day) : [...selected, day];
-                              setFieldValue("schedule_days", JSON.stringify(next));
-                            }}
-                            className="rounded"
-                          />
-                          <span className="text-sm font-medium">{day}</span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </div>
-                <FormField label="Time Slot" labelFor="schedule_time">
-                  {({ className }: { className: string }) => (
-                    <Field name="schedule_time" id="schedule_time" component="select" className={className}>
-                      <option value="">Select a time slot...</option>
-                      {TIME_SLOTS.map(s => (
-                        <option key={s.value} value={s.value}>{s.label}</option>
-                      ))}
-                    </Field>
-                  )}
+                <FormField label="Max Seats" labelFor="max_seats">
+                  {({ className }: { className: string }) => <Field name="max_seats" id="max_seats" type="number" className={className} />}
                 </FormField>
+                <PerDayScheduleEditor
+                  slots={values.schedules}
+                  onChange={(next) => setFieldValue("schedules", next)}
+                />
                 <div className="mb-4">
                   <label className="block text-sm font-medium mb-2">Prerequisites</label>
                   <div className="max-h-48 overflow-y-auto border rounded-md p-2 space-y-1 dark:border-slate-600 bg-white dark:bg-slate-800">
