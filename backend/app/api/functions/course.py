@@ -423,12 +423,13 @@ def validate_and_normalize_slots(slots_input) -> list[dict]:
 def resolve_slot_rooms(db: Session, norm_slots: list[dict]) -> None:
     """Resolve each slot's room against the admin-managed registry (in place).
 
+    Rooms are registry-only: a slot may omit the room entirely, but any room
+    it names MUST be a registered, active room.
     - room_id given → must exist and be active; room_number is set to the
       registry name (kept in sync for legacy readers + the clash check).
-    - only room_number given → linked to the matching registry room
-      (case-insensitive) when one exists; a match on a deactivated room is
-      rejected. Free-text names with no registry match are allowed for
-      backward compatibility (room_id stays NULL).
+    - room_number given → linked to the matching registry room
+      (case-insensitive, name canonicalized). No match → 400; a match on a
+      deactivated room → 400.
     """
     from app.models.room import Room as RoomModel
 
@@ -450,14 +451,19 @@ def resolve_slot_rooms(db: Session, norm_slots: list[dict]) -> None:
                 .filter(func.lower(RoomModel.name) == s["room_number"].strip().lower())
                 .first()
             )
-            if room is not None:
-                if not room.is_active:
-                    raise HTTPException(
-                        status_code=400,
-                        detail=f"Room '{room.name}' is deactivated and cannot be scheduled ({s['day']})",
-                    )
-                s["room_id"] = room.id
-                s["room_number"] = room.name
+            if room is None:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Room '{s['room_number']}' is not in the room registry — "
+                    f"create it in Room Management first ({s['day']})",
+                )
+            if not room.is_active:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Room '{room.name}' is deactivated and cannot be scheduled ({s['day']})",
+                )
+            s["room_id"] = room.id
+            s["room_number"] = room.name
 
 
 def _sync_legacy_schedule_fields(course: CourseModel, norm_slots: list[dict]) -> None:

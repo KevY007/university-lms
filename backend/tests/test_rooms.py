@@ -135,14 +135,25 @@ def test_course_with_deactivated_room_rejected(client, admin_headers, faculty):
     assert "deactivated" in resp.json()["detail"].lower()
 
 
-def test_free_text_room_without_registry_match_still_allowed(client, admin_headers, faculty):
+def test_unregistered_room_name_rejected(client, admin_headers, faculty):
+    """Rooms are registry-only: a name with no registry match is a 400."""
     resp = _create_course(
         client, admin_headers, "Legacy", faculty.id,
         [{"day": "Wed", "room_number": "Portable-7", "schedule_time": "09:00-10:30"}],
     )
+    assert resp.status_code == 400
+    assert "not in the room registry" in resp.json()["detail"]
+
+
+def test_slot_without_any_room_still_allowed(client, admin_headers, faculty):
+    """A schedule slot may omit the room entirely (online / TBD sessions)."""
+    resp = _create_course(
+        client, admin_headers, "Roomless", faculty.id,
+        [{"day": "Wed", "schedule_time": "09:00-10:30"}],
+    )
     assert resp.status_code == 200, resp.text
     slot = resp.json()["schedules"][0]
-    assert slot["room_id"] is None and slot["room_number"] == "Portable-7"
+    assert slot["room_id"] is None and slot["room_number"] is None
 
 
 def test_room_double_booking_rejected(client, admin_headers, faculty, test_db):
