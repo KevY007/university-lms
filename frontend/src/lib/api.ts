@@ -282,6 +282,7 @@ export async function createUser(userData: CreateUserRequest): Promise<User> {
 // Course-related interfaces and functions
 export interface CourseScheduleSlot {
   day: string;                 // "Mon".."Sat"
+  room_id?: number | null;     // registry room (preferred; room_number mirrors its name)
   room_number: string | null;
   schedule_time: string;       // "HH:MM-HH:MM"
 }
@@ -4200,6 +4201,134 @@ export interface AssessmentAttemptItem {
 
 export async function fetchMyAssessmentHistory(): Promise<AssessmentAttemptItem[]> {
   const url = `${API_BASE_URL}/quizzes/history/my-attempts/`;
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+// ── Rooms (admin-managed registry) ─────────────────────────────────────────
+
+export interface Room {
+  id: number;
+  name: string;
+  building: string | null;
+  capacity: number | null;
+  room_type: string;           // classroom | lab | auditorium | other
+  notes: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RoomWithUsage extends Room {
+  bookings_count: number;
+}
+
+export interface RoomsResponse {
+  items: RoomWithUsage[];
+  total: number;
+  semester: string | null;
+  year: number | null;
+}
+
+export interface CreateRoomRequest {
+  name: string;
+  building?: string | null;
+  capacity?: number | null;
+  room_type?: string;
+  notes?: string | null;
+}
+
+export interface UpdateRoomRequest extends Partial<CreateRoomRequest> {
+  is_active?: boolean;
+}
+
+export interface AvailableRoomsResponse {
+  items: Room[];
+  day: string;
+  schedule_time: string;
+  semester: string;
+  year: number;
+  message: string | null;      // set when no room is free for the slot
+}
+
+export interface RoomOccupancyEntry {
+  day: string;
+  schedule_time: string;
+  course_id: number;
+  course_name: string;
+  instructor_name: string | null;
+}
+
+export interface RoomDayOccupancy {
+  day: string;
+  bookings: RoomOccupancyEntry[];
+  free_windows: string[];      // "HH:MM-HH:MM" gaps in the campus day
+}
+
+export interface RoomOccupancy {
+  room: Room;
+  semester: string | null;
+  year: number | null;
+  days: RoomDayOccupancy[];
+  total_bookings: number;
+  utilization_percent: number;
+}
+
+export async function fetchRooms(params?: { semester?: string; year?: number; include_inactive?: boolean }): Promise<RoomsResponse> {
+  const qs = new URLSearchParams();
+  if (params?.semester) qs.set('semester', params.semester);
+  if (params?.year) qs.set('year', String(params.year));
+  if (params?.include_inactive) qs.set('include_inactive', 'true');
+  const url = `${API_BASE_URL}/rooms/${qs.toString() ? `?${qs}` : ''}`;
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function createRoom(payload: CreateRoomRequest): Promise<Room> {
+  const url = `${API_BASE_URL}/rooms/`;
+  const res = await fetch(url, { method: 'POST', headers: authHeaders(), body: JSON.stringify(payload) });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function updateRoom(roomId: number, payload: UpdateRoomRequest): Promise<Room> {
+  const url = `${API_BASE_URL}/rooms/${roomId}/`;
+  const res = await fetch(url, { method: 'PATCH', headers: authHeaders(), body: JSON.stringify(payload) });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function deleteRoom(roomId: number): Promise<{ msg: string }> {
+  const url = `${API_BASE_URL}/rooms/${roomId}/`;
+  const res = await fetch(url, { method: 'DELETE', headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function fetchRoomOccupancy(roomId: number, params?: { semester?: string; year?: number }): Promise<RoomOccupancy> {
+  const qs = new URLSearchParams();
+  if (params?.semester) qs.set('semester', params.semester);
+  if (params?.year) qs.set('year', String(params.year));
+  const url = `${API_BASE_URL}/rooms/${roomId}/occupancy/${qs.toString() ? `?${qs}` : ''}`;
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function fetchAvailableRooms(params: {
+  day: string;
+  schedule_time: string;
+  semester?: string;
+  year?: number;
+  exclude_course_id?: number;
+}): Promise<AvailableRoomsResponse> {
+  const qs = new URLSearchParams({ day: params.day, schedule_time: params.schedule_time });
+  if (params.semester) qs.set('semester', params.semester);
+  if (params.year) qs.set('year', String(params.year));
+  if (params.exclude_course_id) qs.set('exclude_course_id', String(params.exclude_course_id));
+  const url = `${API_BASE_URL}/rooms/available/?${qs}`;
   const res = await fetch(url, { headers: authHeaders() });
   if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
   return res.json();

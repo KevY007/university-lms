@@ -8,6 +8,7 @@ from app.api.routers import media_comment
 from app.api.routers import teacher_review
 from app.api.routers import lecture_feedback
 from app.api.routers import weekly_feedback as weekly_feedback_router
+from app.api.routers import room as room_router
 
 NOT_FOUND_RESPONSE: Dict[int | str, Dict[str, Any]] = {
     404: {"description": "Not found"}
@@ -35,6 +36,14 @@ router.include_router(
     course.router,
     prefix="/courses",
     tags=["courses"],
+    responses=NOT_FOUND_RESPONSE,
+)
+
+
+router.include_router(
+    room_router.router,
+    prefix="/rooms",
+    tags=["rooms"],
     responses=NOT_FOUND_RESPONSE,
 )
 

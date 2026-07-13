@@ -28,6 +28,8 @@ import {
   fetchCurrentSemester,
   fetchCurrentSemesterCourses,
   fetchUniqueSemesters,
+  fetchAvailableRooms,
+  Room,
   SemesterConfig,
 } from "@/lib/api";
 import { Field, Formik } from "formik";
@@ -81,12 +83,12 @@ function orderSlots(arr: CourseScheduleSlot[]): CourseScheduleSlot[] {
 function courseToSlots(course: Course): CourseScheduleSlot[] {
   if (course.schedules && course.schedules.length > 0) {
     return orderSlots(
-      course.schedules.map((s) => ({ day: s.day, room_number: s.room_number ?? "", schedule_time: s.schedule_time }))
+      course.schedules.map((s) => ({ day: s.day, room_id: s.room_id ?? null, room_number: s.room_number ?? "", schedule_time: s.schedule_time }))
     );
   }
   const days = parseDaysArray(course.schedule_days || "[]");
   if (days.length && course.schedule_time) {
-    return orderSlots(days.map((d) => ({ day: d, room_number: course.room_number ?? "", schedule_time: course.schedule_time as string })));
+    return orderSlots(days.map((d) => ({ day: d, room_id: null, room_number: course.room_number ?? "", schedule_time: course.schedule_time as string })));
   }
   return [];
 }
@@ -108,30 +110,125 @@ function scheduleLabel(course: Course): string {
     .join(" · ");
 }
 
+// Room picker for one schedule slot: only rooms free on that day+time are
+// offered (from the admin-managed registry). The currently assigned room is
+// kept selectable even if booked elsewhere (server re-validates on save).
+function RoomSelect({
+  day,
+  scheduleTime,
+  semester,
+  year,
+  excludeCourseId,
+  roomId,
+  roomName,
+  onPick,
+  className,
+}: {
+  day: string;
+  scheduleTime: string;
+  semester?: string;
+  year?: number;
+  excludeCourseId?: number;
+  roomId: number | null | undefined;
+  roomName: string;
+  onPick: (roomId: number | null, roomName: string) => void;
+  className: string;
+}) {
+  const [rooms, setRooms] = useState<Room[] | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    fetchAvailableRooms({
+      day,
+      schedule_time: scheduleTime,
+      semester,
+      year,
+      exclude_course_id: excludeCourseId,
+    })
+      .then((resp) => { if (!cancelled) setRooms(resp.items); })
+      .catch(() => { if (!cancelled) setRooms(null); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [day, scheduleTime, semester, year, excludeCourseId]);
+
+  const noneAvailable = rooms !== null && rooms.length === 0 && !roomId;
+  const currentMissing = roomId != null && rooms !== null && !rooms.some((r) => r.id === roomId);
+
+  return (
+    <div className="w-44 shrink-0">
+      <select
+        value={roomId != null ? String(roomId) : ""}
+        onChange={(e) => {
+          const id = e.target.value ? parseInt(e.target.value) : null;
+          const all = rooms || [];
+          const picked = all.find((r) => r.id === id);
+          onPick(id, picked ? picked.name : id != null ? roomName : "");
+        }}
+        className={`${className} w-full`}
+        disabled={loading}
+      >
+        {loading ? (
+          <option value="">Loading rooms…</option>
+        ) : noneAvailable ? (
+          <option value="">No room available for this time slot</option>
+        ) : (
+          <>
+            <option value="">— No room —</option>
+            {currentMissing && (
+              <option value={String(roomId)}>{roomName || `Room #${roomId}`} (currently assigned)</option>
+            )}
+            {(rooms || []).map((r) => (
+              <option key={r.id} value={String(r.id)}>
+                {r.name}{r.capacity ? ` · ${r.capacity} seats` : ""}
+              </option>
+            ))}
+          </>
+        )}
+      </select>
+      {noneAvailable && (
+        <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-0.5">
+          No room available for {day} {scheduleTime} — pick another time or add rooms.
+        </p>
+      )}
+    </div>
+  );
+}
+
 // Per-day schedule editor: pick which weekdays a course meets, and give each
-// selected day its own time slot + room. One session per day.
+// selected day its own time slot + room (from the room registry). One session per day.
 function PerDayScheduleEditor({
   slots,
   onChange,
+  semester,
+  year,
+  excludeCourseId,
 }: {
   slots: CourseScheduleSlot[];
   onChange: (next: CourseScheduleSlot[]) => void;
+  semester?: string;
+  year?: number;
+  excludeCourseId?: number;
 }) {
   const byDay = (d: string) => slots.find((s) => s.day === d);
   const toggleDay = (day: string, enable: boolean) => {
     const next = enable
-      ? [...slots, { day, room_number: "", schedule_time: TIME_SLOTS[0].value }]
+      ? [...slots, { day, room_id: null, room_number: "", schedule_time: TIME_SLOTS[0].value }]
       : slots.filter((s) => s.day !== day);
     onChange(orderSlots(next));
   };
   const patch = (day: string, field: "room_number" | "schedule_time", value: string) => {
     onChange(orderSlots(slots.map((s) => (s.day === day ? { ...s, [field]: value } : s))));
   };
+  const patchRoom = (day: string, roomId: number | null, roomName: string) => {
+    onChange(orderSlots(slots.map((s) => (s.day === day ? { ...s, room_id: roomId, room_number: roomName } : s))));
+  };
   const copyFirstToAll = () => {
     const ordered = orderSlots(slots);
     if (ordered.length < 2) return;
     const first = ordered[0];
-    onChange(ordered.map((s) => ({ ...s, room_number: first.room_number, schedule_time: first.schedule_time })));
+    onChange(ordered.map((s) => ({ ...s, room_id: first.room_id ?? null, room_number: first.room_number, schedule_time: first.schedule_time })));
   };
   const inputCls = "px-2 py-1.5 border rounded-md text-sm dark:border-slate-600 dark:bg-slate-800";
   return (
@@ -161,11 +258,16 @@ function PerDayScheduleEditor({
                       <option key={s.value} value={s.value}>{s.label}</option>
                     ))}
                   </select>
-                  <input
-                    value={slot!.room_number ?? ""}
-                    onChange={(e) => patch(day, "room_number", e.target.value)}
-                    placeholder="Room e.g. R-23"
-                    className={`${inputCls} w-32`}
+                  <RoomSelect
+                    day={day}
+                    scheduleTime={slot!.schedule_time}
+                    semester={semester}
+                    year={year}
+                    excludeCourseId={excludeCourseId}
+                    roomId={slot!.room_id ?? null}
+                    roomName={slot!.room_number ?? ""}
+                    onPick={(rid, rname) => patchRoom(day, rid, rname)}
+                    className={inputCls}
                   />
                 </>
               ) : (
@@ -723,6 +825,8 @@ export default function CoursesPage() {
                 <PerDayScheduleEditor
                   slots={values.schedules}
                   onChange={(next) => setFieldValue("schedules", next)}
+                  semester={values.semester}
+                  year={typeof values.year === "string" ? parseInt(values.year) : values.year}
                 />
                 <div className="mb-4">
                   <label className="block text-sm font-medium mb-2">Prerequisites</label>
@@ -826,6 +930,9 @@ export default function CoursesPage() {
                 <PerDayScheduleEditor
                   slots={values.schedules}
                   onChange={(next) => setFieldValue("schedules", next)}
+                  semester={values.semester}
+                  year={typeof values.year === "string" ? parseInt(values.year) : values.year}
+                  excludeCourseId={selectedCourse?.id}
                 />
                 <div className="mb-4">
                   <label className="block text-sm font-medium mb-2">Prerequisites</label>

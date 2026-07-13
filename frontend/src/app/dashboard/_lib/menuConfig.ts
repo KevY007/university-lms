@@ -11,6 +11,7 @@ import {
   mdiBookPlus,
   mdiShieldAccount,
   mdiStarCircle,
+  mdiDoorOpen,
 } from "@mdi/js";
 import {
   mdiAccount,
@@ -59,6 +60,11 @@ export function getMenuAside(role: User['role']): MenuAsideItem[] {
         href: "/courses",
         label: "Courses",
         icon: mdiSchool,
+      },
+      {
+        href: "/dashboard/admin/rooms",
+        label: "Rooms",
+        icon: mdiDoorOpen,
       },
       {
         href: "/dashboard/forensics",

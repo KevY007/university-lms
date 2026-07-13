@@ -150,8 +150,10 @@ def create_course(db: Session, course: CourseCreate):
         semester = semester or config.current_semester
         year = year or config.current_year
     
-    # Normalize + validate the per-day schedule (falls back to legacy fields).
+    # Normalize + validate the per-day schedule (falls back to legacy fields),
+    # then resolve rooms against the admin-managed registry.
     norm_slots = _slots_from_course_create(course)
+    resolve_slot_rooms(db, norm_slots)
 
     # Clash detection before inserting (per-day: room + instructor).
     check_schedule_clash(
@@ -251,10 +253,24 @@ async def update_course(db: Session, course_id: int, course: CourseUpdate):
     #  - else keep the course's existing per-day rows
     if schedules_provided:
         norm_slots = validate_and_normalize_slots(incoming_schedules or [])
+        resolve_slot_rooms(db, norm_slots)
     elif "schedule_days" in updated_data or "schedule_time" in updated_data or "room_number" in updated_data:
         norm_slots = _slots_from_course_create(db_course)
+        resolve_slot_rooms(db, norm_slots)
     else:
-        norm_slots = _course_day_slots(db_course)
+        # Unchanged schedule: rebuild slot dicts from the existing rows
+        # (check_schedule_clash expects dicts, not _course_day_slots tuples).
+        # No room re-resolution here — the rows are already canonical, and a
+        # room deactivated after booking must not break unrelated updates.
+        norm_slots = [
+            {
+                "day": s.day,
+                "room_id": s.room_id,
+                "room_number": s.room_number,
+                "schedule_time": s.schedule_time,
+            }
+            for s in (db_course.schedules or [])
+        ]
 
     # Clash check using merged state (after applying updates)
     check_schedule_clash(
@@ -320,6 +336,9 @@ def _parse_time_range(schedule_time: str) -> tuple[int, int] | None:
             return None
         start_h, start_m = map(int, parts[0].strip().split(":"))
         end_h, end_m = map(int, parts[1].strip().split(":"))
+        for h, m in ((start_h, start_m), (end_h, end_m)):
+            if not (0 <= h <= 23 and 0 <= m <= 59):
+                return None
         return (start_h * 60 + start_m, end_h * 60 + end_m)
     except Exception:
         return None
@@ -379,6 +398,7 @@ def validate_and_normalize_slots(slots_input) -> list[dict]:
             day = (getattr(s, "day", "") or "").strip()
             room = getattr(s, "room_number", None)
             time = (getattr(s, "schedule_time", "") or "").strip()
+        room_id = s.get("room_id") if isinstance(s, dict) else getattr(s, "room_id", None)
         if day not in ALLOWED_DAYS:
             raise HTTPException(status_code=400, detail=f"Invalid schedule day: '{day}'")
         if day in seen_days:
@@ -389,10 +409,55 @@ def validate_and_normalize_slots(slots_input) -> list[dict]:
         if tr[0] >= tr[1]:
             raise HTTPException(status_code=400, detail=f"Invalid time for {day}: end must be after start")
         seen_days.add(day)
-        norm.append({"day": day, "room_number": (room.strip() if isinstance(room, str) and room.strip() else None), "schedule_time": time})
+        norm.append({
+            "day": day,
+            "room_id": (int(room_id) if room_id is not None else None),
+            "room_number": (room.strip() if isinstance(room, str) and room.strip() else None),
+            "schedule_time": time,
+        })
     if len(norm) > len(ALLOWED_DAYS):
         raise HTTPException(status_code=400, detail="Too many schedule days")
     return norm
+
+
+def resolve_slot_rooms(db: Session, norm_slots: list[dict]) -> None:
+    """Resolve each slot's room against the admin-managed registry (in place).
+
+    - room_id given → must exist and be active; room_number is set to the
+      registry name (kept in sync for legacy readers + the clash check).
+    - only room_number given → linked to the matching registry room
+      (case-insensitive) when one exists; a match on a deactivated room is
+      rejected. Free-text names with no registry match are allowed for
+      backward compatibility (room_id stays NULL).
+    """
+    from app.models.room import Room as RoomModel
+
+    for s in norm_slots:
+        rid = s.get("room_id")
+        if rid is not None:
+            room = db.query(RoomModel).filter(RoomModel.id == rid).first()
+            if room is None:
+                raise HTTPException(status_code=404, detail=f"Room id {rid} not found in the room registry")
+            if not room.is_active:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Room '{room.name}' is deactivated and cannot be scheduled ({s['day']})",
+                )
+            s["room_number"] = room.name
+        elif s.get("room_number"):
+            room = (
+                db.query(RoomModel)
+                .filter(func.lower(RoomModel.name) == s["room_number"].strip().lower())
+                .first()
+            )
+            if room is not None:
+                if not room.is_active:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Room '{room.name}' is deactivated and cannot be scheduled ({s['day']})",
+                    )
+                s["room_id"] = room.id
+                s["room_number"] = room.name
 
 
 def _sync_legacy_schedule_fields(course: CourseModel, norm_slots: list[dict]) -> None:
@@ -414,7 +479,12 @@ def apply_course_schedules(db: Session, course: CourseModel, norm_slots: list[di
     """Replace a course's per-day schedule rows and sync legacy columns."""
     from app.models.course import CourseSchedule
     course.schedules = [
-        CourseSchedule(day=s["day"], room_number=s["room_number"], schedule_time=s["schedule_time"])
+        CourseSchedule(
+            day=s["day"],
+            room_id=s.get("room_id"),
+            room_number=s["room_number"],
+            schedule_time=s["schedule_time"],
+        )
         for s in norm_slots
     ]
     _sync_legacy_schedule_fields(course, norm_slots)

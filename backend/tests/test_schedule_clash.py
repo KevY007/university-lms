@@ -57,6 +57,11 @@ def _enroll(db, user_id, course_id):
     db.refresh(rc)
     return rc
 
+def _slots(days, room, time):
+    """Build per-day slot dicts for check_schedule_clash's new signature."""
+    return [{"day": d, "room_number": room, "schedule_time": time} for d in days]
+
+
 
 # ── Unit-level: check_schedule_clash function ─────────────────────────────────
 
@@ -77,9 +82,7 @@ class TestScheduleClashFunction:
                 test_db,
                 semester="Spring",
                 year=2025,
-                schedule_days=json.dumps(["Mon"]),
-                schedule_time="09:30-11:00",
-                room_number="R101",
+                slots=_slots(["Mon"], "R101", "09:30-11:00"),
                 instructor_id=999,  # different instructor
             )
         assert exc_info.value.status_code == 400
@@ -100,9 +103,7 @@ class TestScheduleClashFunction:
                 test_db,
                 semester="Spring",
                 year=2025,
-                schedule_days=json.dumps(["Tue"]),
-                schedule_time="12:00-14:00",
-                room_number="R999",  # different room
+                slots=_slots(["Tue"], "R999", "12:00-14:00"),
                 instructor_id=instructor.id,
             )
         assert exc_info.value.status_code == 400
@@ -122,9 +123,7 @@ class TestScheduleClashFunction:
             test_db,
             semester="Spring",
             year=2025,
-            schedule_days=json.dumps(["Mon"]),
-            schedule_time="09:00-10:30",
-            room_number="R102",  # different room
+            slots=_slots(["Mon"], "R102", "09:00-10:30"),
             instructor_id=instructor2.id,
         )
         # Should not raise
@@ -143,9 +142,7 @@ class TestScheduleClashFunction:
             test_db,
             semester="Spring",
             year=2025,
-            schedule_days=json.dumps(["Mon"]),
-            schedule_time="10:30-12:30",
-            room_number="R101",  # same room — but adjacent
+            slots=_slots(["Mon"], "R101", "10:30-12:30"),
             instructor_id=instructor2.id,
         )
         # Should not raise
@@ -164,9 +161,7 @@ class TestScheduleClashFunction:
             test_db,
             semester="Spring",
             year=2025,
-            schedule_days=json.dumps(["Tue", "Thu"]),
-            schedule_time="09:00-10:30",
-            room_number="R101",
+            slots=_slots(["Tue", "Thu"], "R101", "09:00-10:30"),
             instructor_id=instructor2.id,
         )
         # Should not raise
@@ -186,9 +181,7 @@ class TestScheduleClashFunction:
             test_db,
             semester="Spring",
             year=2025,
-            schedule_days=json.dumps(["Mon"]),
-            schedule_time="09:00-10:30",
-            room_number="R101",
+            slots=_slots(["Mon"], "R101", "09:00-10:30"),
             instructor_id=instructor2.id,
         )
         # Should not raise
@@ -206,9 +199,7 @@ class TestScheduleClashFunction:
             test_db,
             semester="Spring",
             year=2025,
-            schedule_days=json.dumps(["Mon"]),
-            schedule_time="09:00-10:30",
-            room_number="R101",
+            slots=_slots(["Mon"], "R101", "09:00-10:30"),
             instructor_id=instructor.id,
             exclude_course_id=course.id,
         )

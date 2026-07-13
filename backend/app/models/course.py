@@ -58,10 +58,15 @@ class CourseSchedule(ConcreteDataModel):
 
     course_id = Column(Integer, ForeignKey("courses.id", ondelete="CASCADE"), nullable=False, index=True)
     day = Column(String(10), nullable=False)             # "Mon".."Sat"
+    # Registry link (preferred). room_number mirrors Room.name so legacy
+    # readers and the string-based clash check keep working; free-text rooms
+    # from old clients keep room_id NULL.
+    room_id = Column(Integer, ForeignKey("rooms.id", ondelete="SET NULL"), nullable=True, index=True)
     room_number = Column(String(50), nullable=True)
     schedule_time = Column(String(50), nullable=False)   # "HH:MM-HH:MM"
 
     course = relationship("Course", back_populates="schedules")
+    room = relationship("Room", foreign_keys=[room_id])
 
     def __repr__(self):
         return f"CourseSchedule(course_id={self.course_id}, day={self.day}, room={self.room_number}, time={self.schedule_time})"

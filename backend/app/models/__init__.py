@@ -1,4 +1,5 @@
 from .user import User
+from .room import Room
 from .course import Course, CourseSchedule
 from .registered_course import RegisteredCourse
 from .course_upload import CourseUpload
@@ -18,6 +19,7 @@ from .weekly_feedback import WeeklyCourseFeedback
 
 __all__ = [
     "User",
+    "Room",
     "Course",
     "CourseSchedule",
     "RegisteredCourse",

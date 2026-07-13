@@ -11,6 +11,7 @@ class CourseScheduleSlot(BaseModel):
     so a course can meet at different times / rooms on different days.
     """
     day: str                       # "Mon".."Sat"
+    room_id: int | None = None     # registry room (preferred; room_number mirrors its name)
     room_number: str | None = None
     schedule_time: str             # "HH:MM-HH:MM"
 
