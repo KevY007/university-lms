@@ -5,11 +5,27 @@ import SectionMain from "../_components/Section/Main";
 import SectionTitleLineWithButton from "../_components/Section/TitleLineWithButton";
 import CardBox from "../_components/CardBox";
 import { useEffect, useState } from "react";
-import { fetchUser, User } from "@/lib/api";
+import {
+  BaselineEnrollmentStatus,
+  fetchCourses,
+  fetchMyCourses,
+  fetchUser,
+  getEnrollmentStatus,
+  User,
+} from "@/lib/api";
 import UserAvatarCurrentUser from "../dashboard/_components/UserAvatar/CurrentUser";
+
+type AcademicStats = {
+  enrolledCourses?: number;
+  weeklySessions?: number;
+  handwriting?: BaselineEnrollmentStatus;
+  teachingCourses?: number;
+  activeTeaching?: number;
+};
 
 export default function ProfilePage() {
   const [user, setUser] = useState<User | null>(null);
+  const [stats, setStats] = useState<AcademicStats | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -17,6 +33,42 @@ export default function ProfilePage() {
       try {
         const userData = await fetchUser();
         setUser(userData);
+
+        // Role-aware academic summary — best-effort, never blocks the page.
+        try {
+          if (userData.role === "Student") {
+            const [my, hw] = await Promise.all([
+              fetchMyCourses(1, 100),
+              getEnrollmentStatus().catch(() => null),
+            ]);
+            const active = my.filter((rc) => rc.course?.is_active);
+            const weekly = active.reduce((acc, rc) => {
+              const c = rc.course!;
+              if (c.schedules && c.schedules.length > 0) return acc + c.schedules.length;
+              try {
+                const d = JSON.parse(c.schedule_days || "[]");
+                return acc + (Array.isArray(d) ? d.length : 0);
+              } catch {
+                return acc;
+              }
+            }, 0);
+            setStats({
+              enrolledCourses: active.length,
+              weeklySessions: weekly,
+              handwriting: hw ?? undefined,
+            });
+          } else if (userData.role === "Faculty") {
+            const resp = await fetchCourses(1, 200);
+            const all = Array.isArray(resp) ? resp : resp.items ?? [];
+            const mine = all.filter((c) => c.instructor_id === userData.id);
+            setStats({
+              teachingCourses: mine.length,
+              activeTeaching: mine.filter((c) => c.is_active).length,
+            });
+          }
+        } catch {
+          // stats are optional — profile renders without them
+        }
       } catch (error) {
         console.error("Failed to load profile:", error);
       } finally {
@@ -141,10 +193,53 @@ export default function ProfilePage() {
             </div>
           </div>
 
+          {stats && (
+            <div className="pt-6 border-t dark:border-slate-700">
+              <h3 className="text-lg font-semibold mb-4">Academic Summary</h3>
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                {stats.enrolledCourses !== undefined && (
+                  <div className="p-4 bg-gray-50 dark:bg-slate-700 rounded-lg text-center">
+                    <div className="text-2xl font-bold">{stats.enrolledCourses}</div>
+                    <div className="text-xs text-gray-500 dark:text-slate-400 mt-1">Enrolled Courses</div>
+                  </div>
+                )}
+                {stats.weeklySessions !== undefined && (
+                  <div className="p-4 bg-gray-50 dark:bg-slate-700 rounded-lg text-center">
+                    <div className="text-2xl font-bold">{stats.weeklySessions}</div>
+                    <div className="text-xs text-gray-500 dark:text-slate-400 mt-1">Classes / Week</div>
+                  </div>
+                )}
+                {stats.handwriting && (
+                  <div className="p-4 bg-gray-50 dark:bg-slate-700 rounded-lg text-center">
+                    <div className={`text-2xl font-bold ${stats.handwriting.is_enrollment_complete ? "text-green-600 dark:text-green-400" : "text-amber-600 dark:text-amber-400"}`}>
+                      {stats.handwriting.approved_samples}/3
+                    </div>
+                    <div className="text-xs text-gray-500 dark:text-slate-400 mt-1">
+                      Handwriting Enrollment {stats.handwriting.is_enrollment_complete ? "(complete)" : "(incomplete)"}
+                    </div>
+                  </div>
+                )}
+                {stats.teachingCourses !== undefined && (
+                  <div className="p-4 bg-gray-50 dark:bg-slate-700 rounded-lg text-center">
+                    <div className="text-2xl font-bold">{stats.teachingCourses}</div>
+                    <div className="text-xs text-gray-500 dark:text-slate-400 mt-1">Courses Teaching</div>
+                  </div>
+                )}
+                {stats.activeTeaching !== undefined && (
+                  <div className="p-4 bg-gray-50 dark:bg-slate-700 rounded-lg text-center">
+                    <div className="text-2xl font-bold">{stats.activeTeaching}</div>
+                    <div className="text-xs text-gray-500 dark:text-slate-400 mt-1">Active This Semester</div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
           <div className="pt-6 border-t dark:border-slate-700">
             <h3 className="text-lg font-semibold mb-4">Account Information</h3>
             <div className="space-y-2 text-sm text-gray-600 dark:text-slate-400">
               <p>Account ID: {user.id}</p>
+              <p>Member Since: {new Date(user.created_at).toLocaleDateString()}</p>
               <p>Last Updated: {new Date(user.updated_at).toLocaleString()}</p>
             </div>
           </div>

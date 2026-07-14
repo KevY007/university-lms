@@ -307,6 +307,21 @@ export default function DashboardPage() {
     return days.map(day => ({ day, count: counts[day] }));
   };
 
+  // Total class sessions per week across the student's active enrollments
+  // (per-day schedules first, legacy day-list fallback).
+  const weeklyClassCount = myCourses
+    .filter((rc) => rc.course?.is_active)
+    .reduce((acc, rc) => {
+      const c = rc.course!;
+      if (c.schedules && c.schedules.length > 0) return acc + c.schedules.length;
+      try {
+        const d = JSON.parse(c.schedule_days || "[]");
+        return acc + (Array.isArray(d) ? d.length : 0);
+      } catch {
+        return acc;
+      }
+    }, 0);
+
   // Student Dashboard
   if (user.role === "Student") {
     return (
@@ -333,13 +348,13 @@ export default function DashboardPage() {
             label="Total Passed Courses"
           />
           <CardBoxWidget
-            trendLabel={new Date(user.created_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
+            trendLabel="Sessions / week"
             trendType="info"
             trendColor="info"
             icon={mdiCalendarClock}
             iconColor="info"
-            number={new Date(user.created_at).getFullYear()}
-            label="Member Since"
+            number={weeklyClassCount}
+            label="Weekly Classes"
           />
         </div>
 
