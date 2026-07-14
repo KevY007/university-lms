@@ -18,6 +18,7 @@ const ACTION_COLORS: Record<string, string> = {
   GENERATE: "bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300",
   CHAT: "bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300",
   ENROLL: "bg-cyan-100 text-cyan-800 dark:bg-cyan-900/40 dark:text-cyan-300",
+  SESSION: "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300",
 };
 
 const ROLE_COLORS: Record<string, string> = {
@@ -26,8 +27,8 @@ const ROLE_COLORS: Record<string, string> = {
   Student: "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300",
 };
 
-const ACTIONS = ["", "LOGIN", "CREATE", "UPDATE", "DELETE", "UPLOAD", "SUBMIT", "GENERATE", "CHAT", "ENROLL"];
-const RESOURCE_TYPES = ["", "USER", "COURSE", "ROOM", "QUIZ", "ASSIGNMENT", "UPLOAD", "EXAM", "CHAT_SESSION"];
+const ACTIONS = ["", "LOGIN", "CREATE", "UPDATE", "DELETE", "UPLOAD", "SUBMIT", "GENERATE", "CHAT", "ENROLL", "SESSION"];
+const RESOURCE_TYPES = ["", "USER", "COURSE", "ROOM", "QUIZ", "ASSIGNMENT", "UPLOAD", "EXAM", "CHAT_SESSION", "LMS"];
 const PAGE_SIZE = 50;
 
 export default function AdminAuditLogsPage() {
@@ -85,14 +86,16 @@ export default function AdminAuditLogsPage() {
   const totalPages = data ? Math.ceil(data.total / PAGE_SIZE) : 1;
 
   const statItems = [
-    { label: "Logins", key: "LOGIN", color: "text-blue-600" },
-    { label: "Creates", key: "CREATE", color: "text-green-600" },
-    { label: "Updates", key: "UPDATE", color: "text-yellow-600" },
-    { label: "Deletes", key: "DELETE", color: "text-red-600" },
-    { label: "Uploads", key: "UPLOAD", color: "text-purple-600" },
-    { label: "Submissions", key: "SUBMIT", color: "text-indigo-600" },
-    { label: "AI Generations", key: "GENERATE", color: "text-orange-600" },
-    { label: "Chats", key: "CHAT", color: "text-teal-600" },
+    { label: "Logins", key: "LOGIN", color: "text-blue-600 dark:text-blue-400" },
+    { label: "Creates", key: "CREATE", color: "text-green-600 dark:text-green-400" },
+    { label: "Updates", key: "UPDATE", color: "text-yellow-600 dark:text-yellow-400" },
+    { label: "Deletes", key: "DELETE", color: "text-red-600 dark:text-red-400" },
+    { label: "Uploads", key: "UPLOAD", color: "text-purple-600 dark:text-purple-400" },
+    { label: "Submissions", key: "SUBMIT", color: "text-indigo-600 dark:text-indigo-400" },
+    { label: "AI Generations", key: "GENERATE", color: "text-orange-600 dark:text-orange-400" },
+    { label: "Chats", key: "CHAT", color: "text-teal-600 dark:text-teal-400" },
+    { label: "Enrollments", key: "ENROLL", color: "text-cyan-600 dark:text-cyan-400" },
+    { label: "Session Pings", key: "SESSION", color: "text-slate-600 dark:text-slate-300" },
   ];
 
   return (
@@ -102,11 +105,11 @@ export default function AdminAuditLogsPage() {
       </SectionTitleLineWithButton>
 
       {/* Stats row */}
-      <div className="grid grid-cols-4 gap-3 mb-6 lg:grid-cols-8">
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6 lg:grid-cols-10">
         {statItems.map((s) => (
           <CardBox key={s.key} className="p-3 text-center">
             <div className={`text-2xl font-bold ${s.color}`}>{stats[s.key] ?? 0}</div>
-            <div className="text-xs text-gray-500 mt-1">{s.label}</div>
+            <div className="text-xs text-gray-500 dark:text-slate-400 mt-1">{s.label}</div>
           </CardBox>
         ))}
       </div>
