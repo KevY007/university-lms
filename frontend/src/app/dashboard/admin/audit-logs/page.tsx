@@ -242,49 +242,60 @@ export default function AdminAuditLogsPage() {
   );
 }
 
+// "UserRole.ADMIN" (leaked Python enum in older rows) → "Admin"
+function normalizeRole(raw: string | null | undefined): string {
+  if (!raw) return "";
+  const tail = raw.includes(".") ? raw.split(".").pop()! : raw;
+  return tail === tail.toUpperCase()
+    ? tail.charAt(0) + tail.slice(1).toLowerCase()
+    : tail;
+}
+
 function AuditRow({ log }: { log: AuditLog }) {
   const [expanded, setExpanded] = useState(false);
   const ts = new Date(log.created_at).toLocaleString();
-  const actionColor = ACTION_COLORS[log.action] ?? "bg-gray-100 text-gray-700";
-  const roleColor = ROLE_COLORS[log.user_role ?? ""] ?? "bg-gray-100 text-gray-600";
+  const role = normalizeRole(log.user_role);
+  const actionColor = ACTION_COLORS[log.action] ?? "bg-gray-100 text-gray-700 dark:bg-slate-700 dark:text-slate-300";
+  const roleColor = ROLE_COLORS[role] ?? "bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-slate-300";
 
+  // Row hover/zebra come from the global table CSS (light+dark aware);
+  // data-label drives the stacked sub-lg layout.
   return (
     <>
-      <tr
-        className="hover:bg-gray-50 dark:hover:bg-slate-700/60 cursor-pointer"
-        onClick={() => setExpanded((e) => !e)}
-      >
-        <td className="px-4 py-2 text-gray-500 dark:text-slate-400 whitespace-nowrap text-xs">{ts}</td>
-        <td className="px-4 py-2">
+      <tr className="cursor-pointer" onClick={() => setExpanded((e) => !e)}>
+        <td data-label="Timestamp" className="text-gray-500 dark:text-slate-400 whitespace-nowrap text-xs">{ts}</td>
+        <td data-label="User">
           <div className="font-medium text-gray-800 dark:text-slate-100">{log.user_email ?? "—"}</div>
           {log.user_id && <div className="text-xs text-gray-400 dark:text-slate-500">id: {log.user_id}</div>}
         </td>
-        <td className="px-4 py-2">
-          {log.user_role ? (
+        <td data-label="Role">
+          {role ? (
             <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${roleColor}`}>
-              {log.user_role}
+              {role}
             </span>
           ) : "—"}
         </td>
-        <td className="px-4 py-2">
+        <td data-label="Action">
           <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${actionColor}`}>
             {log.action}
           </span>
         </td>
-        <td className="px-4 py-2">
-          <div className="font-medium dark:text-slate-100">{log.resource_type ?? "—"}</div>
-          {log.resource_name && <div className="text-xs text-gray-400 dark:text-slate-500 truncate max-w-[160px]">{log.resource_name}</div>}
-          {log.resource_id && <div className="text-xs text-gray-400 dark:text-slate-500">id: {log.resource_id}</div>}
-          {log.course_id && <div className="text-xs text-gray-400 dark:text-slate-500">course: {log.course_id}</div>}
+        <td data-label="Resource">
+          <div>
+            <div className="font-medium dark:text-slate-100">{log.resource_type ?? "—"}</div>
+            {log.resource_name && <div className="text-xs text-gray-400 dark:text-slate-500 truncate max-w-[160px]">{log.resource_name}</div>}
+            {log.resource_id && <div className="text-xs text-gray-400 dark:text-slate-500">id: {log.resource_id}</div>}
+            {log.course_id && <div className="text-xs text-gray-400 dark:text-slate-500">course: {log.course_id}</div>}
+          </div>
         </td>
-        <td className="px-4 py-2 text-gray-400 dark:text-slate-500 text-xs">
+        <td data-label="Details" className="text-gray-400 dark:text-slate-500 text-xs">
           {log.details ? "click to expand" : "—"}
         </td>
       </tr>
       {expanded && log.details && (
         <tr className="bg-gray-50 dark:bg-slate-800/60">
-          <td colSpan={6} className="px-6 py-3">
-            <pre className="text-xs text-gray-600 dark:text-slate-300 whitespace-pre-wrap font-mono bg-white dark:bg-slate-900 border dark:border-slate-600 rounded p-3 max-h-40 overflow-auto">
+          <td colSpan={6} className="!block lg:!table-cell">
+            <pre className="text-xs text-left text-gray-600 dark:text-slate-300 whitespace-pre-wrap font-mono bg-white dark:bg-slate-900 border dark:border-slate-600 rounded p-3 max-h-40 overflow-auto">
               {JSON.stringify(log.details, null, 2)}
             </pre>
           </td>

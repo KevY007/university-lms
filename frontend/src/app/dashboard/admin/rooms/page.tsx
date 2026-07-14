@@ -229,12 +229,12 @@ export default function AdminRoomsPage() {
               ) : (
                 items.map((room: RoomWithUsage) => (
                   <tr key={room.id} className={!room.is_active ? "opacity-60" : ""}>
-                    <td className="px-4 py-3 font-medium">{room.name}</td>
-                    <td className="px-4 py-3">{room.building || "—"}</td>
-                    <td className="px-4 py-3 capitalize">{room.room_type}</td>
-                    <td className="px-4 py-3">{room.capacity ?? "—"}</td>
-                    <td className="px-4 py-3">{room.bookings_count}</td>
-                    <td className="px-4 py-3">
+                    <td data-label="Room" className="px-4 py-3 font-medium">{room.name}</td>
+                    <td data-label="Building" className="px-4 py-3">{room.building || "—"}</td>
+                    <td data-label="Type" className="px-4 py-3 capitalize">{room.room_type}</td>
+                    <td data-label="Capacity" className="px-4 py-3">{room.capacity ?? "—"}</td>
+                    <td data-label="Bookings" className="px-4 py-3">{room.bookings_count}</td>
+                    <td data-label="Status" className="px-4 py-3">
                       <button
                         onClick={() => toggleActive(room)}
                         className={`px-2 py-0.5 rounded-full text-xs font-medium ${
@@ -247,7 +247,7 @@ export default function AdminRoomsPage() {
                         {room.is_active ? "Active" : "Inactive"}
                       </button>
                     </td>
-                    <td className="px-4 py-3">
+                    <td data-label="Actions" className="px-4 py-3">
                       <div className="flex gap-1">
                         <Button icon={mdiCalendarClock} small color="info" outline onClick={() => openOccupancy(room.id)} />
                         <Button icon={mdiPencil} small color="lightDark" outline onClick={() => openEdit(room)} />

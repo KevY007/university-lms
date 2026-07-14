@@ -32,6 +32,14 @@ def log_audit(
         from app.core.database import SessionLocal
         from app.models.audit_log import AuditLog
 
+        # Callers often pass str(user.role), which for the str-Enum renders as
+        # "UserRole.ADMIN". Store the clean value ("Admin") so UI role badges
+        # and filters match.
+        if user_role and "." in user_role:
+            user_role = user_role.split(".")[-1]
+        if user_role and user_role.isupper():
+            user_role = user_role.capitalize()
+
         record = AuditLog(
             user_id=user_id,
             user_email=user_email,
