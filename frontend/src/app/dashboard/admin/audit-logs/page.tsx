@@ -104,13 +104,16 @@ export default function AdminAuditLogsPage() {
         <Button icon={mdiRefresh} label="Refresh" color="info" onClick={load} small />
       </SectionTitleLineWithButton>
 
-      {/* Stats row */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6 lg:grid-cols-10">
+      {/* Stats row — purpose-built tiles (CardBox forces p-6 + flex, too heavy here) */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 mb-6">
         {statItems.map((s) => (
-          <CardBox key={s.key} className="p-3 text-center">
-            <div className={`text-2xl font-bold ${s.color}`}>{stats[s.key] ?? 0}</div>
-            <div className="text-xs text-gray-500 dark:text-slate-400 mt-1">{s.label}</div>
-          </CardBox>
+          <div
+            key={s.key}
+            className="rounded-xl bg-white dark:bg-slate-900/70 border border-gray-200 dark:border-slate-700/70 px-3 py-4 flex flex-col items-center justify-center text-center min-h-[88px]"
+          >
+            <div className={`text-2xl font-bold leading-none ${s.color}`}>{stats[s.key] ?? 0}</div>
+            <div className="text-xs text-gray-500 dark:text-slate-400 mt-2 leading-tight">{s.label}</div>
+          </div>
         ))}
       </div>
 
