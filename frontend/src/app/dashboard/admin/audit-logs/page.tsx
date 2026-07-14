@@ -9,25 +9,25 @@ import Button from "../../../_components/Button";
 import { fetchAuditLogs, fetchAuditStats, AuditLog, AuditLogsResponse, ApiError } from "@/lib/api";
 
 const ACTION_COLORS: Record<string, string> = {
-  LOGIN: "bg-blue-100 text-blue-800",
-  CREATE: "bg-green-100 text-green-800",
-  UPDATE: "bg-yellow-100 text-yellow-800",
-  DELETE: "bg-red-100 text-red-800",
-  UPLOAD: "bg-purple-100 text-purple-800",
-  SUBMIT: "bg-indigo-100 text-indigo-800",
-  GENERATE: "bg-orange-100 text-orange-800",
-  CHAT: "bg-teal-100 text-teal-800",
-  ENROLL: "bg-cyan-100 text-cyan-800",
+  LOGIN: "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300",
+  CREATE: "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300",
+  UPDATE: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300",
+  DELETE: "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300",
+  UPLOAD: "bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300",
+  SUBMIT: "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300",
+  GENERATE: "bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300",
+  CHAT: "bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300",
+  ENROLL: "bg-cyan-100 text-cyan-800 dark:bg-cyan-900/40 dark:text-cyan-300",
 };
 
 const ROLE_COLORS: Record<string, string> = {
-  Admin: "bg-red-100 text-red-700",
-  Faculty: "bg-blue-100 text-blue-700",
-  Student: "bg-green-100 text-green-700",
+  Admin: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300",
+  Faculty: "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300",
+  Student: "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300",
 };
 
 const ACTIONS = ["", "LOGIN", "CREATE", "UPDATE", "DELETE", "UPLOAD", "SUBMIT", "GENERATE", "CHAT", "ENROLL"];
-const RESOURCE_TYPES = ["", "USER", "COURSE", "QUIZ", "ASSIGNMENT", "UPLOAD", "EXAM", "CHAT_SESSION"];
+const RESOURCE_TYPES = ["", "USER", "COURSE", "ROOM", "QUIZ", "ASSIGNMENT", "UPLOAD", "EXAM", "CHAT_SESSION"];
 const PAGE_SIZE = 50;
 
 export default function AdminAuditLogsPage() {
@@ -114,61 +114,61 @@ export default function AdminAuditLogsPage() {
       <CardBox className="mb-4 p-4">
         <div className="flex flex-wrap gap-3 items-end">
           <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">Action</label>
+            <label className="block text-xs font-medium text-gray-600 dark:text-slate-300 mb-1">Action</label>
             <select
               value={filterAction}
               onChange={(e) => { setFilterAction(e.target.value); setPage(1); }}
-              className="border rounded px-2 py-1.5 text-sm"
+              className="border rounded px-2 py-1.5 text-sm dark:bg-slate-800 dark:border-slate-600"
             >
               {ACTIONS.map((a) => <option key={a} value={a}>{a || "All Actions"}</option>)}
             </select>
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">Resource</label>
+            <label className="block text-xs font-medium text-gray-600 dark:text-slate-300 mb-1">Resource</label>
             <select
               value={filterResourceType}
               onChange={(e) => { setFilterResourceType(e.target.value); setPage(1); }}
-              className="border rounded px-2 py-1.5 text-sm"
+              className="border rounded px-2 py-1.5 text-sm dark:bg-slate-800 dark:border-slate-600"
             >
               {RESOURCE_TYPES.map((r) => <option key={r} value={r}>{r || "All Resources"}</option>)}
             </select>
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">User ID</label>
+            <label className="block text-xs font-medium text-gray-600 dark:text-slate-300 mb-1">User ID</label>
             <input
               type="number"
               placeholder="User ID"
               value={filterUserId}
               onChange={(e) => { setFilterUserId(e.target.value); setPage(1); }}
-              className="border rounded px-2 py-1.5 text-sm w-24"
+              className="border rounded px-2 py-1.5 text-sm w-24 dark:bg-slate-800 dark:border-slate-600"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">Course ID</label>
+            <label className="block text-xs font-medium text-gray-600 dark:text-slate-300 mb-1">Course ID</label>
             <input
               type="number"
               placeholder="Course ID"
               value={filterCourseId}
               onChange={(e) => { setFilterCourseId(e.target.value); setPage(1); }}
-              className="border rounded px-2 py-1.5 text-sm w-24"
+              className="border rounded px-2 py-1.5 text-sm w-24 dark:bg-slate-800 dark:border-slate-600"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">From</label>
+            <label className="block text-xs font-medium text-gray-600 dark:text-slate-300 mb-1">From</label>
             <input
               type="datetime-local"
               value={filterDateFrom}
               onChange={(e) => { setFilterDateFrom(e.target.value); setPage(1); }}
-              className="border rounded px-2 py-1.5 text-sm"
+              className="border rounded px-2 py-1.5 text-sm dark:bg-slate-800 dark:border-slate-600"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">To</label>
+            <label className="block text-xs font-medium text-gray-600 dark:text-slate-300 mb-1">To</label>
             <input
               type="datetime-local"
               value={filterDateTo}
               onChange={(e) => { setFilterDateTo(e.target.value); setPage(1); }}
-              className="border rounded px-2 py-1.5 text-sm"
+              className="border rounded px-2 py-1.5 text-sm dark:bg-slate-800 dark:border-slate-600"
             />
           </div>
           <Button icon={mdiFilterOff} label="Clear" color="warning" onClick={clearFilters} small />
@@ -178,7 +178,7 @@ export default function AdminAuditLogsPage() {
 
       <CardBox>
         {error && (
-          <div className="p-4 text-red-600 bg-red-50 rounded mb-4">{error}</div>
+          <div className="p-4 text-red-600 bg-red-50 dark:bg-red-900/20 dark:text-red-400 rounded mb-4">{error}</div>
         )}
 
         {loading ? (
@@ -191,7 +191,7 @@ export default function AdminAuditLogsPage() {
             <div className="overflow-x-auto">
               <table className="min-w-full text-sm">
                 <thead>
-                  <tr className="bg-gray-50 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  <tr className="bg-gray-50 dark:bg-slate-800 text-left text-xs font-semibold text-gray-600 dark:text-slate-300 uppercase tracking-wider">
                     <th className="px-4 py-3">Timestamp</th>
                     <th className="px-4 py-3">User</th>
                     <th className="px-4 py-3">Role</th>
@@ -200,7 +200,7 @@ export default function AdminAuditLogsPage() {
                     <th className="px-4 py-3">Details</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100">
+                <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
                   {data?.logs.length === 0 && (
                     <tr>
                       <td colSpan={6} className="px-4 py-8 text-center text-gray-400">No logs found</td>
@@ -218,7 +218,7 @@ export default function AdminAuditLogsPage() {
                 <button
                   disabled={page <= 1}
                   onClick={() => setPage((p) => p - 1)}
-                  className="px-3 py-1 border rounded text-sm disabled:opacity-40"
+                  className="px-3 py-1 border rounded text-sm disabled:opacity-40 dark:border-slate-600"
                 >
                   Previous
                 </button>
@@ -226,7 +226,7 @@ export default function AdminAuditLogsPage() {
                 <button
                   disabled={page >= totalPages}
                   onClick={() => setPage((p) => p + 1)}
-                  className="px-3 py-1 border rounded text-sm disabled:opacity-40"
+                  className="px-3 py-1 border rounded text-sm disabled:opacity-40 dark:border-slate-600"
                 >
                   Next
                 </button>
@@ -248,13 +248,13 @@ function AuditRow({ log }: { log: AuditLog }) {
   return (
     <>
       <tr
-        className="hover:bg-gray-50 cursor-pointer"
+        className="hover:bg-gray-50 dark:hover:bg-slate-700/60 cursor-pointer"
         onClick={() => setExpanded((e) => !e)}
       >
-        <td className="px-4 py-2 text-gray-500 whitespace-nowrap text-xs">{ts}</td>
+        <td className="px-4 py-2 text-gray-500 dark:text-slate-400 whitespace-nowrap text-xs">{ts}</td>
         <td className="px-4 py-2">
-          <div className="font-medium text-gray-800">{log.user_email ?? "—"}</div>
-          {log.user_id && <div className="text-xs text-gray-400">id: {log.user_id}</div>}
+          <div className="font-medium text-gray-800 dark:text-slate-100">{log.user_email ?? "—"}</div>
+          {log.user_id && <div className="text-xs text-gray-400 dark:text-slate-500">id: {log.user_id}</div>}
         </td>
         <td className="px-4 py-2">
           {log.user_role ? (
@@ -269,19 +269,19 @@ function AuditRow({ log }: { log: AuditLog }) {
           </span>
         </td>
         <td className="px-4 py-2">
-          <div className="font-medium">{log.resource_type ?? "—"}</div>
-          {log.resource_name && <div className="text-xs text-gray-400 truncate max-w-[160px]">{log.resource_name}</div>}
-          {log.resource_id && <div className="text-xs text-gray-400">id: {log.resource_id}</div>}
-          {log.course_id && <div className="text-xs text-gray-400">course: {log.course_id}</div>}
+          <div className="font-medium dark:text-slate-100">{log.resource_type ?? "—"}</div>
+          {log.resource_name && <div className="text-xs text-gray-400 dark:text-slate-500 truncate max-w-[160px]">{log.resource_name}</div>}
+          {log.resource_id && <div className="text-xs text-gray-400 dark:text-slate-500">id: {log.resource_id}</div>}
+          {log.course_id && <div className="text-xs text-gray-400 dark:text-slate-500">course: {log.course_id}</div>}
         </td>
-        <td className="px-4 py-2 text-gray-400 text-xs">
+        <td className="px-4 py-2 text-gray-400 dark:text-slate-500 text-xs">
           {log.details ? "click to expand" : "—"}
         </td>
       </tr>
       {expanded && log.details && (
-        <tr className="bg-gray-50">
+        <tr className="bg-gray-50 dark:bg-slate-800/60">
           <td colSpan={6} className="px-6 py-3">
-            <pre className="text-xs text-gray-600 whitespace-pre-wrap font-mono bg-white border rounded p-3 max-h-40 overflow-auto">
+            <pre className="text-xs text-gray-600 dark:text-slate-300 whitespace-pre-wrap font-mono bg-white dark:bg-slate-900 border dark:border-slate-600 rounded p-3 max-h-40 overflow-auto">
               {JSON.stringify(log.details, null, 2)}
             </pre>
           </td>
