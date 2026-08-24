@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # UniWise full deploy: Supabase + Hugging Face Space + Vercel
-# Mirrors DEPLOYMENT.md. Re-runnable.
+# Automates the steps in deploy.md. Re-runnable.
 #
 # Default: prompts for every credential live. Press Enter to accept the value
 # shown in [brackets] (auto-loaded from keys/*.env when those files exist).
