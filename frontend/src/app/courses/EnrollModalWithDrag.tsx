@@ -158,12 +158,12 @@ export default function EnrollModalWithDrag({
                   }
                 }}
                 placeholder="Enter Account ID or Email"
-                className="flex-1 px-3 py-2 border rounded-md dark:bg-slate-800 dark:border-slate-700"
+                className="flex-1 min-w-0 px-3 py-2 border rounded-md text-sm dark:bg-slate-800 dark:border-slate-700"
               />
               <button
                 type="button"
                 onClick={handleManualAdd}
-                className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+                className="shrink-0 px-4 py-2 bg-blue-600 text-white text-sm rounded-md hover:bg-blue-700"
               >
                 Add
               </button>
@@ -172,18 +172,18 @@ export default function EnrollModalWithDrag({
         </div>
 
         {/* Drag and Drop Area */}
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {/* Available Students */}
           <div>
-            <h3 className="font-semibold mb-2">Available Students</h3>
+            <h3 className="font-semibold mb-2 text-sm sm:text-base">Available Students</h3>
             <input
               type="text"
               value={filterText}
               onChange={(e) => setFilterText(e.target.value)}
               placeholder="Search students..."
-              className="w-full px-3 py-2 border rounded-md mb-2 dark:bg-slate-800 dark:border-slate-700"
+              className="w-full px-3 py-2 border rounded-md mb-2 dark:bg-slate-800 dark:border-slate-700 text-sm"
             />
-            <div className="border rounded-lg p-3 h-80 overflow-y-auto dark:border-slate-700 bg-gray-50 dark:bg-slate-800/50">
+            <div className="border rounded-lg p-3 h-44 sm:h-80 overflow-y-auto dark:border-slate-700 bg-gray-50 dark:bg-slate-800/50">
               {filteredUsers.length === 0 ? (
                 <p className="text-sm text-gray-500 dark:text-slate-400 text-center py-4">
                   {filterText ? "No students match your search" : "No available students"}
@@ -220,14 +220,14 @@ export default function EnrollModalWithDrag({
 
           {/* Drop Zone - Selected Students */}
           <div>
-            <h3 className="font-semibold mb-2">
+            <h3 className="font-semibold mb-2 text-sm sm:text-base">
               Students to Enroll ({selectedUsers.length})
             </h3>
             <div
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}
               onDrop={handleDrop}
-              className="border-2 border-dashed rounded-lg p-3 h-96 overflow-y-auto dark:border-slate-600 transition-colors"
+              className="border-2 border-dashed rounded-lg p-3 h-44 sm:h-96 overflow-y-auto dark:border-slate-600 transition-colors"
             >
               {selectedUsers.length === 0 ? (
                 <div className="flex items-center justify-center h-full text-center">

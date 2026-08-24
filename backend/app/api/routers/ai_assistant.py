@@ -17,7 +17,26 @@ from uuid import uuid4
 
 from app.core.dependencies import get_db
 from app.core.settings import config
+from app.core.storage import get_storage
 from app.utils.constant.globals import UserRole
+
+
+def _resolve_upload_path(location: str) -> Optional[Path]:
+    """Resolve a CourseUpload.location to a local Path through the active storage
+    provider, downloading from Supabase to local cache if needed.
+
+    Handles both formats: new keys (`course_uploads/X/Y.ext`) and legacy local
+    paths (`data/course_uploads/X/Y.ext`, possibly with backslashes).
+    """
+    if not location:
+        return None
+    key = location.replace("\\", "/").lstrip("/")
+    if key.startswith("data/"):
+        key = key[len("data/"):]
+    p = get_storage().resolve(key)
+    if p and p.exists():
+        return p
+    return None
 from app.models.course_upload import CourseUpload as CourseUploadModel
 from app.api.functions import auth as auth_functions
 from app.api.functions import course_upload as upload_functions
@@ -249,11 +268,8 @@ def _parse_exam_response(raw_text: str) -> dict[str, Any]:
     }
 
 
-def _generate_exam_from_pdfs(pdf_paths: list[str], request: ExamGenerationRequest, course_name: str) -> dict[str, Any]:
-    from langchain_community.document_loaders import PyPDFLoader
-    from langchain_text_splitters import RecursiveCharacterTextSplitter
-    from langchain_huggingface import HuggingFaceEmbeddings
-    from langchain_chroma import Chroma
+def _generate_exam_from_pdfs(upload_ids_and_paths: list[tuple], request: ExamGenerationRequest, course_name: str) -> dict[str, Any]:
+    from app.utils.embedding_store import load_course_retriever
     from langchain_groq import ChatGroq
     import os
 
@@ -261,18 +277,10 @@ def _generate_exam_from_pdfs(pdf_paths: list[str], request: ExamGenerationReques
     if not groq_api_key:
         raise ValueError("GROQ_API_KEY not found in environment variables")
 
-    docs = []
-    for pdf_path in pdf_paths:
-        docs.extend(PyPDFLoader(pdf_path).load())
-
-    if not docs:
+    retriever = load_course_retriever(upload_ids_and_paths, k=10)
+    if not retriever:
         raise ValueError("No content found in selected PDFs")
 
-    splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200)
-    chunks = splitter.split_documents(docs)
-    embeddings = HuggingFaceEmbeddings(model_name="sentence-transformers/all-mpnet-base-v2")
-    vectorstore = Chroma.from_documents(documents=chunks, embedding=embeddings, persist_directory=None)
-    retriever = vectorstore.as_retriever(search_kwargs={"k": 10})
     context_docs = retriever.invoke(request.topic or "the course material")
     context_text = "\n\n".join([doc.page_content for doc in context_docs])
 
@@ -339,7 +347,7 @@ Provide:
 2) concise marking points for written sections.
 """
 
-    llm = ChatGroq(model="llama-3.3-70b-versatile", api_key=groq_api_key)
+    llm = ChatGroq(model="openai/gpt-oss-120b", api_key=groq_api_key)
     raw_text = llm.invoke(prompt).content
     parsed = _parse_exam_response(raw_text)
 
@@ -397,9 +405,9 @@ async def generate_quiz(
             detail="Only PDF files can be used for quiz generation"
         )
     
-    # Verify file exists
-    pdf_path = Path(upload.location)
-    if not pdf_path.exists():
+    # Verify file exists (resolves through storage provider, downloading from Supabase if needed)
+    pdf_path = _resolve_upload_path(upload.location)
+    if not pdf_path:
         raise HTTPException(
             status_code=404,
             detail="PDF file not found on server"
@@ -448,7 +456,8 @@ async def generate_quiz(
             difficulty=request.difficulty,
             question_type=request.question_type,
             emphasize=request.emphasize,
-            topic=request.topic
+            topic=request.topic,
+            upload_id=request.course_upload_id,
         )
         
         print(f"\n{'='*60}")
@@ -490,7 +499,14 @@ async def generate_quiz(
         
         created_quiz = quiz_functions.create_quiz(db, quiz_create, current_user.id)
         print(f"[API] Quiz saved to database with ID: {created_quiz.id}")
-        
+
+        from app.utils.audit import log_audit
+        log_audit(
+            user_id=current_user.id, user_email=current_user.email, user_role=str(current_user.role),
+            action="GENERATE", resource_type="QUIZ", resource_id=created_quiz.id,
+            resource_name=request.quiz_name, course_id=upload.course_id,
+            details={"num_questions": result["total_questions"], "difficulty": request.difficulty, "source_upload_id": request.course_upload_id},
+        )
         return QuizGenerationResponse(**result)
     
     except FileNotFoundError as e:
@@ -562,8 +578,8 @@ async def generate_assignment(
                 detail="Only PDF files can be used for assignment generation"
             )
         
-        pdf_path = Path(upload.location)
-        if not pdf_path.exists():
+        pdf_path = _resolve_upload_path(upload.location)
+        if not pdf_path:
             raise HTTPException(
                 status_code=404,
                 detail=f"PDF file not found at {upload.location}"
@@ -573,7 +589,7 @@ async def generate_assignment(
         
         # Generate assignment using AI
         generator = AssignmentGenerator()
-        generator.load_pdf(str(pdf_path))
+        generator.load_pdf(str(pdf_path), upload_id=request.course_upload_id)
         
         result = generator.generate_assignment(
             num_questions=request.num_questions,
@@ -622,45 +638,38 @@ async def generate_assignment(
         )
         print(f"[API] Created solution DOCX: {solution_docx_path}")
         
-        # Upload assignment DOCX as course material
-        with open(assignment_docx_path, 'rb') as f:
-            assignment_file_content = f.read()
-        
-        # Save the DOCX file to the data directory structure using config
-        backend_dir = Path(__file__).parent.parent.parent.parent
-        upload_dir = backend_dir / config.get_course_upload_dir / str(course.id)
-        upload_dir.mkdir(parents=True, exist_ok=True)
-        
-        # Create the upload record first to get the ID
+        # Upload assignment DOCX as course material through the storage provider
+        # (Supabase Storage in production; local fs in dev).
         assignment_upload = CourseUploadCreate(
             course_id=course.id,
             name=f"{request.assignment_name or 'Assignment'}.docx",
             is_course_material=True
         )
-        
-        # Create upload record in database (without file location yet)
+
+        # Create upload record in database first to get the ID
         new_upload = CourseUploadModel(
             course_id=assignment_upload.course_id,
             uploader_id=current_user.id,
             upload_time=datetime.now(timezone.utc),
             access_role=assignment_upload.access_role,
             name=assignment_upload.name,
-            location="",  # Will be updated after file is saved
+            location="",  # Will be updated after file is uploaded
             is_course_material=assignment_upload.is_course_material,
             material_date=assignment_upload.material_date,
         )
         db.add(new_upload)
         db.commit()
         db.refresh(new_upload)
-        
-        # Now save the file using the upload ID
+
         file_extension = ".docx"
-        final_assignment_path = upload_dir / f"{new_upload.id}{file_extension}"
-        with open(final_assignment_path, 'wb') as f:
-            f.write(assignment_file_content)
-        
-        # Update the location in the database (relative path from backend directory)
-        new_upload.location = str(final_assignment_path.relative_to(backend_dir))
+        storage_key = f"course_uploads/{course.id}/{new_upload.id}{file_extension}"
+        stored_key = get_storage().save_path(
+            assignment_docx_path,
+            storage_key,
+            content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        )
+
+        new_upload.location = stored_key
         db.add(new_upload)
         db.commit()
         db.refresh(new_upload)
@@ -713,12 +722,19 @@ async def generate_assignment(
         except Exception as e:
             print(f"[API WARNING] Failed to delete temporary files: {str(e)}")
         
+        from app.utils.audit import log_audit
+        log_audit(
+            user_id=current_user.id, user_email=current_user.email, user_role=str(current_user.role),
+            action="GENERATE", resource_type="ASSIGNMENT", resource_id=created_assignment.id,
+            resource_name=request.assignment_name, course_id=course.id,
+            details={"num_questions": len(result["questions"]), "difficulty": request.difficulty, "source_upload_id": request.course_upload_id},
+        )
         return AssignmentGenerationResponse(
             assignment_id=created_assignment.id,
             questions=questions_response,
             total_questions=len(result['questions']),
             total_marks=request.max_marks,
-            file_path=str(final_assignment_path),
+            file_path=stored_key,
             solution_file_name=solution_file_name,
             solution_file_base64=solution_base64
         )
@@ -768,7 +784,7 @@ async def generate_exam(
         raise HTTPException(status_code=400, detail="Select at least one exam section to generate")
 
     uploads = []
-    pdf_paths: list[str] = []
+    upload_ids_and_paths: list[tuple] = []
     course = None
 
     from app.api.functions import course as course_functions
@@ -778,8 +794,8 @@ async def generate_exam(
             raise HTTPException(status_code=404, detail=f"Course material not found: {upload_id}")
         if not upload.name.lower().endswith(".pdf"):
             raise HTTPException(status_code=400, detail=f"Material {upload_id} is not a PDF")
-        path = Path(upload.location)
-        if not path.exists():
+        path = _resolve_upload_path(upload.location)
+        if not path:
             raise HTTPException(status_code=404, detail=f"PDF file not found at {upload.location}")
 
         if course is None:
@@ -792,7 +808,7 @@ async def generate_exam(
             raise HTTPException(status_code=400, detail="All selected PDFs must belong to the same course")
 
         uploads.append(upload)
-        pdf_paths.append(str(path))
+        upload_ids_and_paths.append((upload_id, str(path)))
         print(f"[API] Using PDF source: {upload.name} ({path})")
 
     temp_dir = Path(tempfile.mkdtemp(prefix="exam_gen_"))
@@ -802,7 +818,7 @@ async def generate_exam(
 
     try:
         print("[API] Generating exam content with AI...")
-        generated = _generate_exam_from_pdfs(pdf_paths, request, course.name)
+        generated = _generate_exam_from_pdfs(upload_ids_and_paths, request, course.name)
         parsed = generated["parsed"]
         marking_parts = _split_marking_key(parsed.get("marking_key_text", ""))
         print(
@@ -916,19 +932,19 @@ async def check_pdf_materials(
     
     # Get all course materials
     try:
-        materials = await upload_functions.get_course_uploads_by_course(
-            db, 
+        materials = upload_functions.get_course_materials(
+            db,
             course_id,
-            page=1,
-            size=100
+            skip=0,
+            limit=100,
         )
-        
+
         # Filter for PDF files only
         pdf_materials = [
             {
                 "id": material.id,
                 "name": material.name,
-                "uploaded_at": material.uploaded_at.isoformat() if material.uploaded_at else None,
+                "uploaded_at": material.upload_time.isoformat() if material.upload_time else None,
                 "material_date": material.material_date.isoformat() if material.material_date else None
             }
             for material in materials

@@ -33,11 +33,22 @@ async def read_current_user(
 
 # create new user
 @router.post("/", response_model=User, dependencies=[Depends(RoleChecker(["Admin"]))])
-async def create_new_user(user: UserCreate, db: Session = Depends(get_db)):
+async def create_new_user(
+    user: UserCreate,
+    db: Session = Depends(get_db),
+    current_user: Annotated[User, Depends(auth_functions.get_current_user)] = None,
+):
     db_user = await user_functions.get_user_by_email(db, user.email)
     if db_user:
         raise HTTPException(status_code=400, detail="User already exists")
     new_user = user_functions.create_new_user(db, user)
+    from app.utils.audit import log_audit
+    log_audit(
+        user_id=current_user.id, user_email=current_user.email, user_role=str(current_user.role),
+        action="CREATE", resource_type="USER", resource_id=new_user.id,
+        resource_name=new_user.email,
+        details={"role": str(user.role), "email": user.email},
+    )
     return new_user
 
 
@@ -75,18 +86,40 @@ async def read_user_by_id(
 @router.patch(
     "/{user_id}/", response_model=User, dependencies=[Depends(RoleChecker(["Admin"]))]
 )
-async def update_user(user_id: int, user: UserUpdate, db: Session = Depends(get_db)):
+async def update_user(
+    user_id: int,
+    user: UserUpdate,
+    db: Session = Depends(get_db),
+    current_user: Annotated[User, Depends(auth_functions.get_current_user)] = None,
+):
     print(f"Received data: {user.model_dump()}")
-    return await user_functions.update_user(db, user_id, user)
+    updated = await user_functions.update_user(db, user_id, user)
+    from app.utils.audit import log_audit
+    log_audit(
+        user_id=current_user.id, user_email=current_user.email, user_role=str(current_user.role),
+        action="UPDATE", resource_type="USER", resource_id=user_id,
+        resource_name=getattr(updated, "email", None),
+        details=user.model_dump(exclude_none=True),
+    )
+    return updated
 
 
 # delete user
 @router.delete(
     "/{user_id}/",
-    #    response_model=User,
     dependencies=[Depends(RoleChecker(["Admin"]))],
 )
-async def delete_user(user_id: int, db: Session = Depends(get_db)):
+async def delete_user(
+    user_id: int,
+    db: Session = Depends(get_db),
+    current_user: Annotated[User, Depends(auth_functions.get_current_user)] = None,
+):
+    target = await user_functions.get_user_by_id(db, user_id)
     deleted_user = await user_functions.delete_user(db, user_id)
-
+    from app.utils.audit import log_audit
+    log_audit(
+        user_id=current_user.id, user_email=current_user.email, user_role=str(current_user.role),
+        action="DELETE", resource_type="USER", resource_id=user_id,
+        resource_name=getattr(target, "email", None),
+    )
     return deleted_user

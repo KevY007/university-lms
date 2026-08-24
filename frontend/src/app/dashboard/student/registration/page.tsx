@@ -32,22 +32,35 @@ const TIME_SLOT_LABELS: Record<string, string> = {
   "13:30-15:30": "1:30–3:30 PM",
 };
 
-function scheduleLabel(course: Course): string {
-  const parts: string[] = [];
-  if (course.schedule_days) {
-    try {
-      const days = JSON.parse(course.schedule_days);
-      const dayArr = Array.isArray(days) ? days : [course.schedule_days];
-      parts.push(dayArr.join(", "));
-    } catch {
-      parts.push(course.schedule_days);
+type Slot = { day: string; schedule_time: string; room_number: string | null };
+
+// Per-day slots for a course, preferring `schedules`, falling back to legacy fields.
+function courseSlots(course: Course): Slot[] {
+  if (course.schedules && course.schedules.length > 0) {
+    return course.schedules.map((s) => ({ day: s.day, schedule_time: s.schedule_time, room_number: s.room_number }));
+  }
+  try {
+    const d = JSON.parse(course.schedule_days || "[]");
+    if (Array.isArray(d) && course.schedule_time) {
+      return d.map((day: string) => ({ day, schedule_time: course.schedule_time as string, room_number: course.room_number }));
     }
+  } catch { /* ignore */ }
+  return [];
+}
+
+function scheduleLabel(course: Course): string {
+  const slots = courseSlots(course);
+  if (!slots.length) return "";
+  const uniqTimes = new Set(slots.map((s) => s.schedule_time));
+  const uniqRooms = new Set(slots.map((s) => s.room_number || ""));
+  if (uniqTimes.size === 1 && uniqRooms.size === 1) {
+    return [slots.map((s) => s.day).join(", "), TIME_SLOT_LABELS[slots[0].schedule_time] ?? slots[0].schedule_time, slots[0].room_number]
+      .filter(Boolean)
+      .join(" · ");
   }
-  if (course.schedule_time) {
-    parts.push(TIME_SLOT_LABELS[course.schedule_time] ?? course.schedule_time);
-  }
-  if (course.room_number) parts.push(course.room_number);
-  return parts.join(" · ");
+  return slots
+    .map((s) => `${s.day} ${TIME_SLOT_LABELS[s.schedule_time] ?? s.schedule_time}${s.room_number ? ` @ ${s.room_number}` : ""}`)
+    .join(" · ");
 }
 
 function seatsLabel(course: Course): string {
@@ -126,40 +139,36 @@ export default function StudentRegistrationPage() {
       setError(null);
       setSuccessMsg(null);
       
-      // 1. Check for schedule clash
-      if (course.schedule_days && course.schedule_time) {
-        const parseTime = (t: string) => {
-          const [start, end] = t.split('-').map(s => {
-            const [h, m] = s.trim().split(':').map(Number);
-            return h * 60 + m;
-          });
-          return { start, end };
-        }
-
-        try {
-          const newDays = JSON.parse(course.schedule_days);
-          const newTime = parseTime(course.schedule_time);
-
-          for (const rc of myCourses) {
-            const c = rc.course;
-            if (!c || !c.schedule_days || !c.schedule_time || !c.is_active) continue;
-            
-            try {
-              const cDays = JSON.parse(c.schedule_days);
-              const cTime = parseTime(c.schedule_time);
-
-              const hasCommonDay = newDays.some((d: string) => cDays.includes(d));
-              if (hasCommonDay) {
-                const overlap = (newTime.start < cTime.end) && (cTime.start < newTime.end);
-                if (overlap) {
-                  setError(`Schedule Clash Detected: This course overlaps with your enrolled course "${c.name}".`);
-                  return;
-                }
-              }
-            } catch (e) { /* skip malformed schedules */ }
+      // 1. Client-side per-day clash pre-check (backend re-validates authoritatively).
+      const parseTime = (t: string) => {
+        const [start, end] = (t || "").split('-').map(s => {
+          const [h, m] = s.trim().split(':').map(Number);
+          return h * 60 + m;
+        });
+        return { start, end };
+      };
+      const newSlots = courseSlots(course);
+      const overlaps = (a: string, b: string) => {
+        const x = parseTime(a), y = parseTime(b);
+        return x.start < y.end && y.start < x.end;
+      };
+      let clashFound = false;
+      for (const rc of myCourses) {
+        const c = rc.course;
+        if (!c || !c.is_active) continue;
+        for (const cs of courseSlots(c)) {
+          for (const ns of newSlots) {
+            if (ns.day === cs.day && overlaps(ns.schedule_time, cs.schedule_time)) {
+              setError(`Schedule Clash Detected: overlaps your enrolled course "${c.name}" on ${cs.day}.`);
+              clashFound = true;
+              break;
+            }
           }
-        } catch (e) { /* skip malformed new schedule */ }
+          if (clashFound) break;
+        }
+        if (clashFound) break;
       }
+      if (clashFound) return;
 
       // 2. Proceed with enrollment
       await selfRegisterForCourse(course.id);

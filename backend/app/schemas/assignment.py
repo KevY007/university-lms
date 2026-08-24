@@ -13,6 +13,9 @@ class AssignmentBase(BaseModel):
     total_marks: Decimal = Decimal("2.00")
     assignment_file_id: Optional[int] = None
     requires_handwriting: bool = False
+    requires_typed_plagiarism: bool = False
+    is_coding_assignment: bool = False
+    difficulty: Optional[str] = 'Medium'
 
 
 class AssignmentCreate(AssignmentBase):
@@ -27,6 +30,9 @@ class AssignmentUpdate(BaseModel):
     total_marks: Optional[Decimal] = None
     assignment_file_id: Optional[int] = None
     requires_handwriting: Optional[bool] = None
+    requires_typed_plagiarism: Optional[bool] = None
+    is_coding_assignment: Optional[bool] = None
+    difficulty: Optional[str] = None
 
 
 class Assignment(AssignmentBase):
@@ -105,6 +111,9 @@ class AssignmentSubmissionWithDetails(AssignmentSubmission):
     
     # Writer verification summary (computed field)
     writer_verification_status: Optional[str] = None  # "verified", "flagged", "review_needed", or None
+    # Quick-overview scores (computed fields)
+    writer_similarity_score: Optional[float] = None   # 0-100 percentage
+    plagiarism_score: Optional[float] = None          # 0-100 percentage (highest match found)
 
     class Config:
         from_attributes = True

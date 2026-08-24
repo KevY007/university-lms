@@ -1,4 +1,4 @@
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Boolean, Numeric, Text, UniqueConstraint
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Boolean, Numeric, Text, UniqueConstraint, text
 from sqlalchemy.orm import relationship
 
 from app.core.database import Base
@@ -18,7 +18,8 @@ class Quiz(ConcreteDataModel):
     lock_after_deadline = Column(Boolean, default=True, nullable=False)
     total_marks = Column(Numeric(10, 2), nullable=False, default=2.00)
     time_limit_minutes = Column(Integer, nullable=True)  # Optional time limit in minutes
-    
+    difficulty = Column(String(20), nullable=True, default='Medium')  # Easy, Medium, Hard
+
     # Relationships
     course = relationship("Course", foreign_keys=[course_id])
     created_by = relationship("User", foreign_keys=[created_by_id])
@@ -51,7 +52,7 @@ class QuizOption(ConcreteDataModel):
 
     question_id = Column(Integer, ForeignKey("quiz_questions.id"), nullable=False)
     option_text = Column(Text, nullable=False)
-    is_correct = Column(Boolean, default=False, nullable=False)
+    is_correct = Column(Boolean, default=False, server_default=text("0"), nullable=False)
     order = Column(Integer, nullable=False, default=0)
     
     # Relationships

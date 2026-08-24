@@ -33,6 +33,9 @@ export default function CreateAssignmentModal({
     lock_after_deadline: boolean;
     total_marks: string;
     requires_handwriting: boolean;
+    requires_typed_plagiarism: boolean;
+    is_coding_assignment: boolean;
+    difficulty: string;
   }) => {
     try {
       if (isEdit && assignment) {
@@ -44,8 +47,11 @@ export default function CreateAssignmentModal({
           values.lock_after_deadline,
           values.total_marks || "2.00",
           values.requires_handwriting,
+          values.requires_typed_plagiarism,
+          values.is_coding_assignment,
           selectedFile || undefined,
-          removeFile
+          removeFile,
+          values.difficulty
         );
       } else {
         await createAssignmentWithFile(
@@ -56,7 +62,10 @@ export default function CreateAssignmentModal({
           values.lock_after_deadline,
           values.total_marks || "2.00",
           values.requires_handwriting,
-          selectedFile || undefined
+          values.requires_typed_plagiarism,
+          values.is_coding_assignment,
+          selectedFile || undefined,
+          values.difficulty
         );
       }
 
@@ -79,6 +88,9 @@ export default function CreateAssignmentModal({
     lock_after_deadline: assignment?.lock_after_deadline ?? true,
     total_marks: assignment?.total_marks || "2.00",
     requires_handwriting: assignment?.requires_handwriting ?? false,
+    requires_typed_plagiarism: assignment?.requires_typed_plagiarism ?? false,
+    is_coding_assignment: assignment?.is_coding_assignment ?? false,
+    difficulty: assignment?.difficulty || "Medium",
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -233,6 +245,63 @@ export default function CreateAssignmentModal({
               </Field>
             )}
           </FormField>
+
+          <FormField label="Typed Document Plagiarism Check" labelFor="requires_typed_plagiarism">
+            {({ className }) => (
+              <Field name="requires_typed_plagiarism" id="requires_typed_plagiarism">
+                {({ field }: any) => (
+                  <select
+                    {...field}
+                    className={className}
+                    value={values.requires_typed_plagiarism ? "true" : "false"}
+                    onChange={(e) => setFieldValue("requires_typed_plagiarism", e.target.value === "true")}
+                  >
+                    <option value="false">No - Regular assignment</option>
+                    <option value="true">Yes - Check .txt / .docx / .pdf for plagiarism</option>
+                  </select>
+                )}
+              </Field>
+            )}
+          </FormField>
+
+          <FormField label="Difficulty Level" labelFor="difficulty">
+            {({ className }) => (
+              <Field name="difficulty" id="difficulty">
+                {({ field }: any) => (
+                  <select
+                    {...field}
+                    className={className}
+                    value={values.difficulty}
+                    onChange={(e) => setFieldValue("difficulty", e.target.value)}
+                  >
+                    <option value="Easy">Easy — Recall & foundational understanding</option>
+                    <option value="Medium">Medium — Application & light analysis</option>
+                    <option value="Hard">Hard — Scenario-based & synthesis</option>
+                  </select>
+                )}
+              </Field>
+            )}
+          </FormField>
+
+          {values.requires_typed_plagiarism && (
+            <FormField label="Coding Assignment" labelFor="is_coding_assignment">
+              {({ className }) => (
+                <Field name="is_coding_assignment" id="is_coding_assignment">
+                  {({ field }: any) => (
+                    <select
+                      {...field}
+                      className={className}
+                      value={values.is_coding_assignment ? "true" : "false"}
+                      onChange={(e) => setFieldValue("is_coding_assignment", e.target.value === "true")}
+                    >
+                      <option value="false">No - Typed essay / report (flag at 70% similarity)</option>
+                      <option value="true">Yes - Code submission (flag only at 90%+ similarity)</option>
+                    </select>
+                  )}
+                </Field>
+              )}
+            </FormField>
+          )}
           </div>
         </CardBoxModal>
       )}

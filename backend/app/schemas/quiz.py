@@ -60,6 +60,7 @@ class QuizBase(BaseModel):
     lock_after_deadline: bool = True
     total_marks: Decimal = Decimal("2.00")
     time_limit_minutes: Optional[int] = None
+    difficulty: Optional[str] = 'Medium'
 
 
 class QuizCreate(QuizBase):
@@ -74,6 +75,7 @@ class QuizUpdate(BaseModel):
     lock_after_deadline: Optional[bool] = None
     total_marks: Optional[Decimal] = None
     time_limit_minutes: Optional[int] = None
+    difficulty: Optional[str] = None
 
 
 class Quiz(QuizBase):

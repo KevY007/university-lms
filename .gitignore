@@ -2,6 +2,11 @@
 /.agents
 skills-lock.json
 
+# local credential dumps for the deploy tooling — never commit
+/share/
+/keys/
+.env*.local
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
@@ -211,3 +216,9 @@ marimo/_static/
 marimo/_lsp/
 __marimo__/
 /backend/data
+
+# local artifacts (root-scoped so real frontend/backend assets are unaffected)
+.playwright-mcp/
+/*.png
+/FYP*
+/*Infographic*

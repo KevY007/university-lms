@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 @plugin '@tailwindcss/forms';
 
-@source inline('style-{basic,white}');
+@source inline('style-basic');
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -16,7 +16,6 @@
 @import './_table.css';
 
 @import './styles/_basic.css';
-@import './styles/_white.css';
 
 /*
   The default border color has changed to `currentColor` in Tailwind CSS v4,

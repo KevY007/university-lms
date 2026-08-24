@@ -9,7 +9,7 @@ import AsideMenu from "../dashboard/_components/AsideMenu";
 import FooterBar from "../dashboard/_components/FooterBar";
 import FormField from "../_components/FormField";
 import { Field, Form, Formik } from "formik";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { isAuthenticated, fetchUser, User } from "@/lib/api";
 import { getMenuAside, getMenuNavBar } from "../dashboard/_lib/menuConfig";
 import { useAppDispatch } from "../_stores/hooks";
@@ -25,7 +25,9 @@ export default function CoursesLayout({ children }: Props) {
   const [isAuthorized, setIsAuthorized] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const router = useRouter();
+  const pathname = usePathname();
   const dispatch = useAppDispatch();
+  const isChatroom = pathname?.endsWith("/chatroom");
 
   useEffect(() => {
     // Check authentication in useEffect to avoid router.push during render
@@ -121,9 +123,11 @@ export default function CoursesLayout({ children }: Props) {
           onRouteChange={handleRouteChange}
         />
         {children}
-        <FooterBar>
-          The future of education
-        </FooterBar>
+        {!isChatroom && (
+          <FooterBar>
+            The future of education
+          </FooterBar>
+        )}
       </div>
     </div>
   );

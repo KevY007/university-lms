@@ -23,7 +23,7 @@ const description = "UniWise - The future of education";
 
 const url = "https://uniwise.com";
 
-const image = `https://uniwise.com/og-image.png`;
+const image = `${url}/uw-large-preview.png`;
 
 const imageWidth = "1920";
 
@@ -32,7 +32,6 @@ const imageHeight = "960";
 export const metadata: Metadata = {
   title,
   description,
-  icons: "/favicon.png",
   twitter: {
     card: "summary_large_image",
     title,

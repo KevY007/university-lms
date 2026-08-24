@@ -37,10 +37,6 @@ async function getErrorDetails(response: Response, url: string): Promise<{ messa
     const contentType = response.headers.get('content-type');
     if (contentType && contentType.includes('application/json')) {
       errorBody = await response.json();
-      
-      // Log full error details for debugging
-      console.error('API Error Details:', errorBody);
-      
       if (errorBody.detail) {
         // Handle both string and array detail formats
         if (typeof errorBody.detail === 'string') {
@@ -71,17 +67,6 @@ async function getErrorDetails(response: Response, url: string): Promise<{ messa
     // If we can't parse the error, use the status text
     console.warn('Failed to parse error response:', parseError);
   }
-
-  // Log detailed error information for debugging (especially helpful for Safari)
-  // Only log to console, don't show popup
-  console.error('API Error Details:', {
-    url,
-    status: response.status,
-    statusText: response.statusText,
-    headers: Object.fromEntries(response.headers.entries()),
-    body: errorBody,
-    message: errorMessage,
-  });
 
   return { message: errorMessage, body: errorBody };
 }
@@ -295,6 +280,13 @@ export async function createUser(userData: CreateUserRequest): Promise<User> {
 }
 
 // Course-related interfaces and functions
+export interface CourseScheduleSlot {
+  day: string;                 // "Mon".."Sat"
+  room_id?: number | null;     // registry room (preferred; room_number mirrors its name)
+  room_number: string | null;
+  schedule_time: string;       // "HH:MM-HH:MM"
+}
+
 export interface Course {
   id: number;
   name: string;
@@ -302,9 +294,12 @@ export interface Course {
   is_active: boolean;
   semester: string | null;
   year: number | null;
+  // Legacy denormalized summary (kept in sync from `schedules` server-side)
   room_number: string | null;
   schedule_days: string | null;
   schedule_time: string | null;
+  // Per-day schedule (source of truth)
+  schedules: CourseScheduleSlot[];
   max_seats: number;
   prerequisite_names: string | null;
   enrolled_count: number;
@@ -478,6 +473,7 @@ export interface CreateCourseRequest {
   room_number?: string;
   schedule_days?: string;
   schedule_time?: string;
+  schedules?: CourseScheduleSlot[];
   max_seats?: number;
   prerequisite_names?: string;
 }
@@ -574,6 +570,7 @@ export interface UpdateCourseRequest {
   room_number?: string;
   schedule_days?: string;
   schedule_time?: string;
+  schedules?: CourseScheduleSlot[];
   max_seats?: number;
   prerequisite_names?: string;
 }
@@ -970,6 +967,7 @@ export async function selfRegisterForCourse(courseId: number): Promise<{ msg: st
 export interface SemesterConfig {
   current_semester: string;
   current_year: number;
+  is_self_registration_open: boolean;
 }
 
 export async function fetchCurrentSemester(): Promise<SemesterConfig> {
@@ -1096,6 +1094,9 @@ export interface Assignment {
   total_marks: string;
   assignment_file_id: number | null;
   requires_handwriting: boolean;
+  requires_typed_plagiarism: boolean;
+  is_coding_assignment: boolean;
+  difficulty: string | null;
   is_active: boolean;
   created_at: string;
   updated_at: string;
@@ -1133,6 +1134,9 @@ export interface AssignmentSubmission {
   forensic_analysis_at?: string | null;
   writer_verification_status?: string | null;
   forensic_progress?: number;  // 0-100 percentage
+  // Quick-overview forensic scores
+  writer_similarity_score?: number | null;  // 0-100 percentage
+  plagiarism_score?: number | null;         // 0-100 percentage (highest match)
 }
 
 export interface CreateAssignmentRequest {
@@ -1164,6 +1168,8 @@ export interface GradeAssignmentSubmissionRequest {
   feedback?: string;
 }
 
+export type MediaType = 'document' | 'video' | 'audio' | 'image';
+
 export interface CourseUpload {
   id: number;
   course_id: number;
@@ -1174,9 +1180,15 @@ export interface CourseUpload {
   location: string;
   is_course_material: boolean;
   material_date: string | null;
+  media_type: MediaType;
   is_active: boolean;
   created_at: string;
   updated_at: string;
+}
+
+export function getMediaStreamUrl(uploadId: number): string {
+  const token = localStorage.getItem('auth_token') ?? '';
+  return `${API_BASE_URL}/course-uploads/${uploadId}/stream/?token=${encodeURIComponent(token)}`;
 }
 
 export async function uploadCourseFile(
@@ -1527,7 +1539,10 @@ export async function createAssignmentWithFile(
   lockAfterDeadline: boolean,
   totalMarks: string,
   requiresHandwriting: boolean,
-  file?: File
+  requiresTypedPlagiarism: boolean,
+  isCodingAssignment: boolean,
+  file?: File,
+  difficulty?: string
 ): Promise<Assignment> {
   const url = `${API_BASE_URL}/assignments/`;
   try {
@@ -1546,6 +1561,9 @@ export async function createAssignmentWithFile(
     formData.append('lock_after_deadline', lockAfterDeadline.toString());
     formData.append('total_marks', totalMarks);
     formData.append('requires_handwriting', requiresHandwriting.toString());
+    formData.append('requires_typed_plagiarism', requiresTypedPlagiarism.toString());
+    formData.append('is_coding_assignment', isCodingAssignment.toString());
+    formData.append('difficulty', difficulty || 'Medium');
     if (file) {
       formData.append('file', file);
     }
@@ -1593,8 +1611,11 @@ export async function updateAssignmentWithFile(
   lockAfterDeadline?: boolean,
   totalMarks?: string,
   requiresHandwriting?: boolean,
+  requiresTypedPlagiarism?: boolean,
+  isCodingAssignment?: boolean,
   file?: File,
-  removeFile?: boolean
+  removeFile?: boolean,
+  difficulty?: string
 ): Promise<Assignment> {
   const url = `${API_BASE_URL}/assignments/${assignmentId}/`;
   try {
@@ -1621,6 +1642,15 @@ export async function updateAssignmentWithFile(
     }
     if (requiresHandwriting !== undefined) {
       formData.append('requires_handwriting', requiresHandwriting.toString());
+    }
+    if (requiresTypedPlagiarism !== undefined) {
+      formData.append('requires_typed_plagiarism', requiresTypedPlagiarism.toString());
+    }
+    if (isCodingAssignment !== undefined) {
+      formData.append('is_coding_assignment', isCodingAssignment.toString());
+    }
+    if (difficulty !== undefined) {
+      formData.append('difficulty', difficulty);
     }
     if (file) {
       formData.append('file', file);
@@ -1866,8 +1896,8 @@ export async function getStudentSubmissionForAssignment(assignmentId: number, st
       throw new ApiError(message || 'Failed to fetch submission', response.status, response.statusText, body, url);
     }
 
-    const submission: AssignmentSubmission = await response.json();
-    return submission;
+    const data = await response.json();
+    return data ?? null; // backend returns null (200) when no submission exists
   } catch (error) {
     if (error instanceof ApiError) {
       throw error;
@@ -1952,6 +1982,7 @@ export interface Quiz {
   lock_after_deadline: boolean;
   total_marks: string;
   time_limit_minutes: number | null;
+  difficulty: string | null;
   is_active: boolean;
   created_at: string;
   updated_at: string;
@@ -2003,6 +2034,7 @@ export interface CreateQuizRequest {
   lock_after_deadline?: boolean;
   total_marks?: string;
   time_limit_minutes?: number;
+  difficulty?: string;
   questions: Array<{
     question_text: string;
     marks?: string;
@@ -2022,6 +2054,7 @@ export interface UpdateQuizRequest {
   lock_after_deadline?: boolean;
   total_marks?: string;
   time_limit_minutes?: number;
+  difficulty?: string;
 }
 
 export interface CreateQuizSubmissionRequest {
@@ -2437,8 +2470,8 @@ export async function getStudentSubmissionForQuiz(quizId: number, studentId: num
       throw new ApiError(message || 'Failed to fetch submission', response.status, response.statusText, body, url);
     }
 
-    const submission: QuizSubmission = await response.json();
-    return submission;
+    const data = await response.json();
+    return data ?? null; // backend returns null (200) when no submission exists
   } catch (error) {
     if (error instanceof ApiError) {
       throw error;
@@ -2514,6 +2547,7 @@ export interface PlagiarismMatch {
   similarity_percent: number;
   matched_text_sample: string;
   matched_snippets?: string[];
+  assignment_name?: string | null;
 }
 
 export interface OCRAnalysis {
@@ -2581,6 +2615,11 @@ export interface ForensicReport {
   authenticity_analysis: AuthenticityAnalysis;
   quality_metrics: QualityMetrics;
   recommendation: string;
+  // Contextual metadata
+  assignment_title: string | null;
+  submission_time: string | null;
+  requires_handwriting: boolean | null;
+  requires_typed_plagiarism: boolean | null;
 }
 
 export interface AnalyzeSubmissionResponse {
@@ -2604,7 +2643,9 @@ export interface CourseForensicsStatistics {
 export interface FlaggedSubmission {
   submission_id: number;
   assignment_id: number;
+  assignment_title: string | null;
   student_id: number;
+  student_name: string | null;
   flagged_for: {
     plagiarism: boolean;
     authenticity: boolean;
@@ -2988,7 +3029,7 @@ export async function getFlaggedSubmissions(courseId: number): Promise<FlaggedSu
     return await response.json();
   } catch (error) {
     if (error instanceof ApiError) throw error;
-    
+
     // Handle network errors more specifically
     if (error instanceof TypeError && error.message.includes('fetch')) {
       throw new ApiError(
@@ -2999,8 +3040,1208 @@ export async function getFlaggedSubmissions(courseId: number): Promise<FlaggedSu
         url
       );
     }
-    
+
     const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
     throw new ApiError(`Error: ${errorMessage}`, undefined, undefined, undefined, url);
   }
+}
+
+// ── Chat / AI Tutor ───────────────────────────────────────────────────────────
+
+export interface ChatSessionInfo {
+  id: number;
+  title: string;
+  created_at: string;
+  message_count: number;
+}
+
+export interface ChatMessageInfo {
+  id: number;
+  role: 'user' | 'assistant';
+  content: string;
+  created_at: string;
+}
+
+function chatHeaders(): HeadersInit {
+  const token = getAuthToken();
+  return { 'accept': 'application/json', 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` };
+}
+
+export async function fetchChatSessions(courseId: number): Promise<ChatSessionInfo[]> {
+  const url = `${API_BASE_URL}/chat/sessions/${courseId}/`;
+  const res = await fetch(url, { headers: chatHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function createChatSession(courseId: number): Promise<{ session_id: number; title: string }> {
+  const url = `${API_BASE_URL}/chat/sessions/${courseId}/`;
+  const res = await fetch(url, { method: 'POST', headers: chatHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function fetchAIChatMessages(courseId: number, sessionId: number): Promise<ChatMessageInfo[]> {
+  const url = `${API_BASE_URL}/chat/sessions/${courseId}/${sessionId}/messages/`;
+  const res = await fetch(url, { headers: chatHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function sendChatMessage(
+  courseId: number,
+  sessionId: number,
+  content: string,
+): Promise<{ user_message: ChatMessageInfo; assistant_message: ChatMessageInfo }> {
+  const url = `${API_BASE_URL}/chat/sessions/${courseId}/${sessionId}/messages/`;
+  const res = await fetch(url, { method: 'POST', headers: chatHeaders(), body: JSON.stringify({ content }) });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function deleteChatSession(courseId: number, sessionId: number): Promise<void> {
+  const url = `${API_BASE_URL}/chat/sessions/${courseId}/${sessionId}/`;
+  const res = await fetch(url, { method: 'DELETE', headers: chatHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+}
+
+export async function transcribeAudio(audioBlob: Blob): Promise<string> {
+  const url = `${API_BASE_URL}/chat/transcribe/`;
+  const token = getAuthToken();
+  const form = new FormData();
+  form.append('audio', audioBlob, 'recording.webm');
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Authorization': `Bearer ${token}` },
+    body: form,
+  });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  const data = await res.json();
+  return data.transcript as string;
+}
+
+// ── CLO (Course Learning Objectives) ─────────────────────────────────
+
+export interface CourseObjective {
+  id: number;
+  course_id: number;
+  code: string;
+  description: string;
+  weight: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CLOAttainmentItem {
+  clo_id: number;
+  code: string;
+  description: string;
+  weight: string;
+  attainment_pct: number;
+  total_marks_possible: number;
+  total_marks_earned: number;
+  assessment_count: number;
+}
+
+function authHeaders() {
+  const token = getAuthToken();
+  return { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` };
+}
+
+export async function fetchCourseCLOs(courseId: number): Promise<CourseObjective[]> {
+  const url = `${API_BASE_URL}/courses/${courseId}/clos/`;
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function createCLO(courseId: number, code: string, description: string, weight?: string): Promise<CourseObjective> {
+  const url = `${API_BASE_URL}/courses/${courseId}/clos/`;
+  const res = await fetch(url, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ code, description, weight: weight || '1.00' }) });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function updateCLO(cloId: number, data: Partial<{ code: string; description: string; weight: string }>): Promise<CourseObjective> {
+  const url = `${API_BASE_URL}/clos/${cloId}/`;
+  const res = await fetch(url, { method: 'PATCH', headers: authHeaders(), body: JSON.stringify(data) });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function deleteCLO(cloId: number): Promise<void> {
+  const url = `${API_BASE_URL}/clos/${cloId}/`;
+  const res = await fetch(url, { method: 'DELETE', headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+}
+
+export async function fetchCLOAttainment(courseId: number): Promise<{ course_id: number; clos: CLOAttainmentItem[] }> {
+  const url = `${API_BASE_URL}/courses/${courseId}/clos/attainment/`;
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function setQuizCLOs(quizId: number, cloIds: number[]): Promise<void> {
+  const url = `${API_BASE_URL}/quizzes/${quizId}/clos/`;
+  const res = await fetch(url, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ clo_ids: cloIds }) });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+}
+
+export async function setAssignmentCLOs(assignmentId: number, cloIds: number[]): Promise<void> {
+  const url = `${API_BASE_URL}/assignments/${assignmentId}/clos/`;
+  const res = await fetch(url, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ clo_ids: cloIds }) });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+}
+
+// ── Gradebook ─────────────────────────────────────────────────────────
+
+export interface GradebookColumn {
+  id: string;
+  type: 'assignment' | 'quiz';
+  title: string;
+  total_marks: number;
+  difficulty: string | null;
+}
+
+export interface GradebookCell {
+  submitted: boolean;
+  score: number | null;
+  total: number;
+  pct: number | null;
+}
+
+export interface GradebookRow {
+  student: { id: number; name: string; email: string };
+  grades: Record<string, GradebookCell>;
+  overall_pct: number | null;
+}
+
+export interface GradebookData {
+  course_id: number;
+  columns: GradebookColumn[];
+  rows: GradebookRow[];
+}
+
+export async function fetchGradebook(courseId: number): Promise<GradebookData> {
+  const url = `${API_BASE_URL}/courses/${courseId}/gradebook/`;
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+// ── Analytics ──────────────────────────────────────────────────────────
+
+export interface AnalyticsTrendItem {
+  type: 'assignment' | 'quiz';
+  id: number;
+  title: string;
+  deadline: string;
+  difficulty: string | null;
+  total_marks: number;
+  submissions: number;
+  graded: number;
+  avg_score_pct: number | null;
+  max_score_pct: number | null;
+  min_score_pct: number | null;
+}
+
+export interface CourseAnalytics {
+  course_id: number;
+  enrolled_students: number;
+  total_assessments: number;
+  total_assignments: number;
+  total_quizzes: number;
+  course_materials_uploaded: number;
+  completion_rate_pct: number;
+  trend: AnalyticsTrendItem[];
+}
+
+export async function fetchCourseAnalytics(courseId: number): Promise<CourseAnalytics> {
+  const url = `${API_BASE_URL}/courses/${courseId}/analytics/`;
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+// ── Quiz Plagiarism Report ──────────────────────────────────────────────
+
+export interface QuizPlagiarismPair {
+  submission_a: number;
+  student_a: number;
+  submission_b: number;
+  student_b: number;
+  similarity: number;
+  matching_answers: number;
+  total_compared: number;
+}
+
+export interface QuizPlagiarismReport {
+  quiz_id: number;
+  total_submissions: number;
+  total_questions: number;
+  threshold_pct: number;
+  flagged_pairs: QuizPlagiarismPair[];
+}
+
+export async function fetchQuizPlagiarismReport(quizId: number, threshold?: number): Promise<QuizPlagiarismReport> {
+  const params = threshold !== undefined ? `?threshold=${threshold}` : '';
+  const url = `${API_BASE_URL}/quizzes/${quizId}/plagiarism-report/${params}`;
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+// ── Audit Logs ─────────────────────────────────────────────────────────────
+
+export interface AuditLog {
+  id: number;
+  user_id: number | null;
+  user_email: string | null;
+  user_role: string | null;
+  action: string;
+  resource_type: string | null;
+  resource_id: number | null;
+  resource_name: string | null;
+  course_id: number | null;
+  details: Record<string, any> | null;
+  ip_address: string | null;
+  created_at: string;
+}
+
+export interface AuditLogsResponse {
+  logs: AuditLog[];
+  total: number;
+  page: number;
+  size: number;
+}
+
+export interface AuditLogFilters {
+  action?: string;
+  resource_type?: string;
+  user_id?: number;
+  course_id?: number;
+  date_from?: string;
+  date_to?: string;
+  page?: number;
+  size?: number;
+}
+
+export async function fetchAuditLogs(filters: AuditLogFilters = {}): Promise<AuditLogsResponse> {
+  const params = new URLSearchParams();
+  if (filters.action) params.set('action', filters.action);
+  if (filters.resource_type) params.set('resource_type', filters.resource_type);
+  if (filters.user_id) params.set('user_id', String(filters.user_id));
+  if (filters.course_id) params.set('course_id', String(filters.course_id));
+  if (filters.date_from) params.set('date_from', filters.date_from);
+  if (filters.date_to) params.set('date_to', filters.date_to);
+  if (filters.page) params.set('page', String(filters.page));
+  if (filters.size) params.set('size', String(filters.size));
+  const url = `${API_BASE_URL}/audit-logs/?${params.toString()}`;
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function fetchAuditStats(courseId?: number): Promise<Record<string, number>> {
+  const params = courseId ? `?course_id=${courseId}` : '';
+  const url = `${API_BASE_URL}/audit-logs/stats/${params}`;
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export interface StudentActivitySummary {
+  student_id: number;
+  student_email: string;
+  logins: number;
+  submissions: number;
+  uploads: number;
+  chat_messages: number;
+  session_pings: number;
+  estimated_minutes: number;
+  last_seen: string | null;
+}
+
+export interface CourseActivityResponse {
+  logs: AuditLog[];
+  total: number;
+  page: number;
+  size: number;
+  student_summaries: StudentActivitySummary[];
+}
+
+export interface CourseActivityFilters {
+  action?: string;
+  student_id?: number;
+  date_from?: string;
+  date_to?: string;
+  page?: number;
+  size?: number;
+}
+
+export async function fetchCourseActivity(courseId: number, filters: CourseActivityFilters = {}): Promise<CourseActivityResponse> {
+  const params = new URLSearchParams();
+  if (filters.action) params.set('action', filters.action);
+  if (filters.student_id) params.set('student_id', String(filters.student_id));
+  if (filters.date_from) params.set('date_from', filters.date_from);
+  if (filters.date_to) params.set('date_to', filters.date_to);
+  if (filters.page) params.set('page', String(filters.page));
+  if (filters.size) params.set('size', String(filters.size));
+  const url = `${API_BASE_URL}/audit-logs/course/${courseId}/?${params.toString()}`;
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function sessionPing(courseId?: number): Promise<void> {
+  const params = courseId ? `?course_id=${courseId}` : '';
+  const url = `${API_BASE_URL}/audit-logs/session-ping/${params}`;
+  await fetch(url, { method: 'POST', headers: authHeaders() });
+  // Fire-and-forget — ignore errors
+}
+
+// ── Chatroom ──────────────────────────────────────────────────────────────────
+
+export interface ChatPollOption {
+  id: number;
+  text: string;
+}
+
+export interface ChatPoll {
+  id: number;
+  course_id: number;
+  created_by_id: number | null;
+  question: string;
+  options: (ChatPollOption & { votes: number })[];
+  is_closed: boolean;
+  closes_at: string | null;
+  created_at: string;
+  total_votes: number;
+  user_voted_option: number | null;
+}
+
+export interface ChatParentPreview {
+  id: number;
+  sender_email: string | null;
+  sender_role: string | null;
+  content: string | null;
+  message_type: string;
+  upload_name: string | null;
+  is_deleted: boolean;
+}
+
+export interface ChatMessage {
+  id: number;
+  course_id: number;
+  sender_id: number | null;
+  sender_email: string | null;
+  sender_role: string | null;
+  content: string | null;
+  message_type: 'text' | 'file' | 'announcement' | 'poll' | 'system';
+  upload_id: number | null;
+  upload_name: string | null;
+  poll_id: number | null;
+  parent_id: number | null;
+  parent_preview: ChatParentPreview | null;
+  is_pinned: boolean;
+  is_deleted: boolean;
+  is_announcement: boolean;
+  created_at: string;
+  updated_at: string;
+  poll?: ChatPoll | null;
+}
+
+export interface ChatMessagesResponse {
+  messages: ChatMessage[];
+  has_more: boolean;
+}
+
+export async function fetchChatMessages(
+  courseId: number,
+  opts: { before_id?: number; limit?: number; search?: string; pinned_only?: boolean; parent_id?: number } = {}
+): Promise<ChatMessagesResponse> {
+  const params = new URLSearchParams();
+  if (opts.before_id) params.set('before_id', String(opts.before_id));
+  if (opts.limit) params.set('limit', String(opts.limit));
+  if (opts.search) params.set('search', opts.search);
+  if (opts.pinned_only) params.set('pinned_only', 'true');
+  if (opts.parent_id) params.set('parent_id', String(opts.parent_id));
+  const url = `${API_BASE_URL}/chatroom/${courseId}/messages/?${params}`;
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function deleteChatMessage(courseId: number, messageId: number): Promise<void> {
+  const url = `${API_BASE_URL}/chatroom/${courseId}/messages/${messageId}/`;
+  const res = await fetch(url, { method: 'DELETE', headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+}
+
+export async function pinChatMessage(courseId: number, messageId: number): Promise<{ is_pinned: boolean }> {
+  const url = `${API_BASE_URL}/chatroom/${courseId}/messages/${messageId}/pin/`;
+  const res = await fetch(url, { method: 'PATCH', headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function fetchChatPolls(courseId: number): Promise<ChatPoll[]> {
+  const url = `${API_BASE_URL}/chatroom/${courseId}/polls/`;
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function createChatPoll(
+  courseId: number,
+  data: { question: string; options: string[]; closes_at?: string }
+): Promise<ChatPoll> {
+  const url = `${API_BASE_URL}/chatroom/${courseId}/polls/`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function voteChatPoll(courseId: number, pollId: number, optionId: number): Promise<ChatPoll> {
+  const url = `${API_BASE_URL}/chatroom/${courseId}/polls/${pollId}/vote/?option_id=${optionId}`;
+  const res = await fetch(url, { method: 'POST', headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function closeChatPoll(courseId: number, pollId: number): Promise<void> {
+  const url = `${API_BASE_URL}/chatroom/${courseId}/polls/${pollId}/close/`;
+  const res = await fetch(url, { method: 'PATCH', headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+}
+
+export async function fetchChatroomOnline(courseId: number): Promise<{ online: number }> {
+  const url = `${API_BASE_URL}/chatroom/${courseId}/online/`;
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export interface ChatroomSummaryItem {
+  course_id: number;
+  course_name: string;
+  recent_count: number;
+  online: number;
+  last_message: ChatMessage | null;
+}
+
+export async function fetchChatroomSummary(): Promise<ChatroomSummaryItem[]> {
+  const url = `${API_BASE_URL}/chatroom/summary/`;
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) return [];
+  return res.json();
+}
+
+
+// ── Weekly Roadmap ────────────────────────────────────────────────────────────
+
+export interface ParsedCLO {
+  code: string;
+  description: string;
+  weight: number;
+}
+
+export interface WeeklyRoadmapItem {
+  week_number: number;
+  topic: string;
+  objectives?: string | null;
+  notes?: string | null;
+}
+
+export interface WeeklyRoadmapResponse extends WeeklyRoadmapItem {
+  id: number;
+  course_id: number;
+  is_completed: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface OutlineParseResponse {
+  clos: ParsedCLO[];
+  roadmap: WeeklyRoadmapItem[];
+  raw_text_length: number;
+}
+
+export async function parseOutline(
+  courseId: number,
+  input: { file: File } | { text: string },
+): Promise<OutlineParseResponse> {
+  const url = `${API_BASE_URL}/courses/${courseId}/parse-outline/`;
+  const form = new FormData();
+  if ('file' in input) {
+    form.append('file', input.file);
+  } else {
+    form.append('text', input.text);
+  }
+  const token = getAuthToken();
+  const res = await fetch(url, { method: 'POST', headers: { 'Authorization': `Bearer ${token}` }, body: form });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function bulkSaveRoadmap(
+  courseId: number,
+  weeks: WeeklyRoadmapItem[],
+  replace = true,
+): Promise<WeeklyRoadmapResponse[]> {
+  const url = `${API_BASE_URL}/courses/${courseId}/roadmap/bulk/`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify({ weeks, replace }),
+  });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function fetchRoadmap(courseId: number): Promise<WeeklyRoadmapResponse[]> {
+  const url = `${API_BASE_URL}/courses/${courseId}/roadmap/`;
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function updateRoadmapWeek(
+  courseId: number,
+  weekId: number,
+  data: { topic?: string; objectives?: string; notes?: string; is_completed?: boolean },
+): Promise<WeeklyRoadmapResponse> {
+  const url = `${API_BASE_URL}/courses/${courseId}/roadmap/${weekId}/`;
+  const res = await fetch(url, { method: 'PATCH', headers: authHeaders(), body: JSON.stringify(data) });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function deleteRoadmapWeek(courseId: number, weekId: number): Promise<void> {
+  const url = `${API_BASE_URL}/courses/${courseId}/roadmap/${weekId}/`;
+  const res = await fetch(url, { method: 'DELETE', headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+}
+
+export async function clearRoadmap(courseId: number): Promise<void> {
+  const url = `${API_BASE_URL}/courses/${courseId}/roadmap/`;
+  const res = await fetch(url, { method: 'DELETE', headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+}
+
+// ── Media Comments ────────────────────────────────────────────────────────────
+
+export interface CommentResponse {
+  id: number;
+  upload_id: number;
+  author_id: number;
+  parent_id: number | null;
+  content: string;
+  is_pinned: boolean;
+  is_deleted: boolean;
+  is_highlighted: boolean;
+  like_count: number;
+  author_name: string;
+  author_role: string;
+  user_has_liked: boolean;
+  reply_count: number;
+  replies: CommentResponse[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CommentsListResponse {
+  comments: CommentResponse[];
+  total: number;
+  page: number;
+  per_page: number;
+}
+
+export interface AISummaryResponse {
+  summary: string;
+  comment_count: number;
+}
+
+export async function fetchComments(
+  uploadId: number,
+  page = 1,
+  sort: 'newest' | 'oldest' | 'most_liked' = 'newest',
+): Promise<CommentsListResponse> {
+  const url = `${API_BASE_URL}/uploads/${uploadId}/comments/?page=${page}&sort=${sort}`;
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function createComment(
+  uploadId: number,
+  content: string,
+  parentId?: number | null,
+): Promise<CommentResponse> {
+  const url = `${API_BASE_URL}/uploads/${uploadId}/comments/`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify({ content, parent_id: parentId ?? null }),
+  });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function editComment(commentId: number, content: string): Promise<CommentResponse> {
+  const url = `${API_BASE_URL}/comments/${commentId}/`;
+  const res = await fetch(url, { method: 'PATCH', headers: authHeaders(), body: JSON.stringify({ content }) });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function deleteComment(commentId: number): Promise<void> {
+  const url = `${API_BASE_URL}/comments/${commentId}/`;
+  const res = await fetch(url, { method: 'DELETE', headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+}
+
+export async function toggleCommentLike(commentId: number): Promise<{ liked: boolean; like_count: number }> {
+  const url = `${API_BASE_URL}/comments/${commentId}/like/`;
+  const res = await fetch(url, { method: 'POST', headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function toggleCommentPin(commentId: number): Promise<{ is_pinned: boolean }> {
+  const url = `${API_BASE_URL}/comments/${commentId}/pin/`;
+  const res = await fetch(url, { method: 'POST', headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function toggleCommentHighlight(commentId: number): Promise<{ is_highlighted: boolean }> {
+  const url = `${API_BASE_URL}/comments/${commentId}/highlight/`;
+  const res = await fetch(url, { method: 'POST', headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function reportComment(commentId: number, reason?: string): Promise<void> {
+  const url = `${API_BASE_URL}/comments/${commentId}/report/`;
+  const res = await fetch(url, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ reason: reason ?? null }) });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+}
+
+export async function fetchCommentAISummary(uploadId: number): Promise<AISummaryResponse> {
+  const url = `${API_BASE_URL}/uploads/${uploadId}/comments/summary/`;
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+// ── Teacher Review System ─────────────────────────────────────────────────────
+
+export interface ReviewEligibility {
+  can_review: boolean;
+  reason: string;
+  session_count: number;
+  already_reviewed: boolean;
+  min_sessions: number;
+}
+
+export interface ReviewAnonymized {
+  id: number;
+  course_id: number;
+  semester: string;
+  year: number;
+  rating_overall: number;
+  rating_clarity: number;
+  rating_knowledge: number;
+  rating_engagement: number;
+  rating_support: number;
+  rating_communication: number;
+  rating_practical: number;
+  review_text: string | null;
+  sentiment_score: number | null;
+  moderation_status: string;
+  created_at: string;
+}
+
+export interface CourseRatingSummary {
+  course_id: number;
+  course_name: string;
+  semester: string;
+  year: number;
+  avg_overall: number;
+  avg_clarity: number;
+  avg_knowledge: number;
+  avg_engagement: number;
+  avg_support: number;
+  avg_communication: number;
+  avg_practical: number;
+  review_count: number;
+  sentiment_avg: number | null;
+  strengths: string[];
+  weaknesses: string[];
+  reviews: ReviewAnonymized[];
+}
+
+export interface TeacherProfile {
+  teacher_id: number;
+  teacher_name: string;
+  overall_rating: number;
+  total_reviews: number;
+  course_summaries: CourseRatingSummary[];
+  ai_summary: string | null;
+}
+
+export interface DisputeResponse {
+  id: number;
+  review_id: number;
+  teacher_id: number;
+  reason: string;
+  defense_text: string | null;
+  status: string;
+  admin_notes: string | null;
+  resolved_at: string | null;
+  created_at: string;
+}
+
+export interface ReviewAdminView {
+  id: number;
+  teacher_id: number;
+  teacher_name: string;
+  teacher_email: string;
+  course_id: number;
+  course_name: string;
+  reviewer_id: number | null;
+  reviewer_email: string | null;
+  semester: string;
+  year: number;
+  rating_overall: number;
+  rating_clarity: number;
+  rating_knowledge: number;
+  rating_engagement: number;
+  rating_support: number;
+  rating_communication: number;
+  rating_practical: number;
+  review_text: string | null;
+  sentiment_score: number | null;
+  ai_anomaly_score: number | null;
+  is_spam: boolean;
+  is_verified_student: boolean;
+  moderation_status: string;
+  admin_notes: string | null;
+  sessions_at_review: number;
+  dispute_count: number;
+  created_at: string;
+}
+
+export interface DisputeAdminView {
+  id: number;
+  review_id: number;
+  teacher_id: number;
+  teacher_name: string;
+  teacher_email: string;
+  course_name: string;
+  reason: string;
+  defense_text: string | null;
+  status: string;
+  admin_notes: string | null;
+  resolved_at: string | null;
+  created_at: string;
+}
+
+export interface TeacherMatrixRow {
+  teacher_id: number;
+  teacher_name: string;
+  teacher_email: string;
+  overall_rating: number;
+  total_reviews: number;
+  dispute_count: number;
+  course_count: number;
+  courses: CourseRatingSummary[];
+}
+
+export interface TeacherMatrix {
+  teachers: TeacherMatrixRow[];
+  generated_at: string;
+}
+
+export interface ReviewCreatePayload {
+  course_id: number;
+  rating_overall: number;
+  rating_clarity: number;
+  rating_knowledge: number;
+  rating_engagement: number;
+  rating_support: number;
+  rating_communication: number;
+  rating_practical: number;
+  review_text?: string;
+}
+
+export async function checkReviewEligibility(courseId: number): Promise<ReviewEligibility> {
+  const url = `${API_BASE_URL}/reviews/eligibility/${courseId}/`;
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function submitReview(payload: ReviewCreatePayload): Promise<ReviewAnonymized> {
+  const url = `${API_BASE_URL}/reviews/`;
+  const res = await fetch(url, { method: 'POST', headers: authHeaders(), body: JSON.stringify(payload) });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function fetchMyTeacherProfile(): Promise<TeacherProfile> {
+  const url = `${API_BASE_URL}/reviews/my-profile/`;
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function fetchMyCourseReviews(courseId: number): Promise<CourseRatingSummary | null> {
+  const url = `${API_BASE_URL}/reviews/my-courses/${courseId}/`;
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) {
+    if (res.status === 404) return null; // no reviews yet
+    const { message } = await getErrorDetails(res, url);
+    throw new ApiError(message, res.status, res.statusText, undefined, url);
+  }
+  const data = await res.json();
+  return data ?? null;
+}
+
+export async function fileDispute(reviewId: number, reason: string, defenseText?: string): Promise<DisputeResponse> {
+  const url = `${API_BASE_URL}/reviews/disputes/`;
+  const res = await fetch(url, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ review_id: reviewId, reason, defense_text: defenseText ?? null }) });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function fetchMyDisputes(): Promise<DisputeResponse[]> {
+  const url = `${API_BASE_URL}/reviews/disputes/my/`;
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function adminListReviews(params?: { teacher_id?: number; course_id?: number; moderation_status?: string; is_spam?: boolean; page?: number }): Promise<ReviewAdminView[]> {
+  const p = new URLSearchParams();
+  if (params?.teacher_id) p.set('teacher_id', String(params.teacher_id));
+  if (params?.course_id) p.set('course_id', String(params.course_id));
+  if (params?.moderation_status) p.set('moderation_status', params.moderation_status);
+  if (params?.is_spam !== undefined) p.set('is_spam', String(params.is_spam));
+  if (params?.page) p.set('page', String(params.page));
+  const url = `${API_BASE_URL}/reviews/admin/all/?${p.toString()}`;
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function moderateReview(reviewId: number, action: string, notes?: string): Promise<void> {
+  const url = `${API_BASE_URL}/reviews/admin/${reviewId}/moderate/`;
+  const res = await fetch(url, { method: 'PATCH', headers: authHeaders(), body: JSON.stringify({ action, notes: notes ?? null }) });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+}
+
+export async function adminListDisputes(status?: string): Promise<DisputeAdminView[]> {
+  const url = `${API_BASE_URL}/reviews/admin/disputes/${status ? `?status=${status}` : ''}`;
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function resolveDispute(disputeId: number, action: string, adminNotes?: string): Promise<void> {
+  const url = `${API_BASE_URL}/reviews/admin/disputes/${disputeId}/resolve/`;
+  const res = await fetch(url, { method: 'PATCH', headers: authHeaders(), body: JSON.stringify({ action, admin_notes: adminNotes ?? null }) });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+}
+
+export async function fetchTeacherMatrix(): Promise<TeacherMatrix> {
+  const url = `${API_BASE_URL}/reviews/admin/matrix/`;
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function adminAiScan(): Promise<{ detail: string; updated: number }> {
+  const url = `${API_BASE_URL}/reviews/admin/ai-scan/`;
+  const res = await fetch(url, { method: 'POST', headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+// ── Weekly Class Feedback ─────────────────────────────────────────────────────
+
+export interface WeeklyFeedbackStatus {
+  already_submitted: boolean;
+  course_id: number;
+  week_start: string; // "YYYY-MM-DD"
+}
+
+export interface WeeklyFeedbackPayload {
+  course_id: number;
+  week_start: string; // "YYYY-MM-DD" — Monday of the week
+  rating_overall: number;
+  rating_clarity: number;
+  rating_engagement: number;
+  rating_pace: number;
+  difficulty_level?: 'too_easy' | 'just_right' | 'too_hard';
+  feedback_text?: string;
+}
+
+export interface WeekSummary {
+  week_start: string;
+  week_label: string;
+  response_count: number;
+  confidence_label: string;
+  confidence_score: number;
+  avg_overall: number;
+  avg_clarity: number;
+  avg_engagement: number;
+  avg_pace: number;
+  difficulty_dist: Record<string, number>;
+  sentiment_avg: number | null;
+  ai_summary: string | null;
+  strengths: string[];
+  improvement_areas: string[];
+}
+
+export interface CourseWeeklyFeedbackView {
+  course_id: number;
+  course_name: string;
+  total_responses: number;
+  weeks_with_data: number;
+  overall_avg: number;
+  weeks: WeekSummary[];
+}
+
+export async function getWeeklyFeedbackStatus(courseId: number, weekStart: string): Promise<WeeklyFeedbackStatus> {
+  const url = `${API_BASE_URL}/weekly-feedback/status/${courseId}/${weekStart}/`;
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function submitWeeklyFeedback(payload: WeeklyFeedbackPayload): Promise<WeeklyFeedbackStatus> {
+  const url = `${API_BASE_URL}/weekly-feedback/`;
+  const res = await fetch(url, { method: 'POST', headers: authHeaders(), body: JSON.stringify(payload) });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function fetchCourseWeeklyFeedback(courseId: number): Promise<CourseWeeklyFeedbackView> {
+  const url = `${API_BASE_URL}/weekly-feedback/course/${courseId}/`;
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function adminFetchCourseWeeklyFeedback(courseId: number): Promise<CourseWeeklyFeedbackView> {
+  const url = `${API_BASE_URL}/weekly-feedback/admin/course/${courseId}/`;
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function adminWeeklyFeedbackAiScan(): Promise<{ detail: string; updated: number }> {
+  const url = `${API_BASE_URL}/weekly-feedback/admin/ai-scan/`;
+  const res = await fetch(url, { method: 'POST', headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+// ── Student Performance Summary ───────────────────────────────────────────────
+
+export interface StudentPerformanceTrendItem {
+  course: string;
+  title: string;
+  type: 'assignment' | 'quiz';
+  date: string;
+  score_pct: number;
+}
+
+export interface StudentCourseSummary {
+  course_id: number;
+  course_name: string;
+  semester: string | null;
+  year: number | null;
+  is_active: boolean;
+  total_assessments: number;
+  attempted: number;
+  graded: number;
+  avg_score_pct: number | null;
+}
+
+export interface StudentPerformanceSummary {
+  total_enrolled: number;
+  total_assessments: number;
+  attempted: number;
+  graded: number;
+  overall_avg_pct: number | null;
+  courses: StudentCourseSummary[];
+  trend: StudentPerformanceTrendItem[];
+}
+
+export async function fetchMyPerformanceSummary(): Promise<StudentPerformanceSummary> {
+  const url = `${API_BASE_URL}/courses/student-performance/me/`;
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+// ── Assessment Attempt History ────────────────────────────────────────────────
+
+export interface AssessmentAttemptItem {
+  type: 'quiz' | 'assignment';
+  assessment_id: number;
+  submission_id: number;
+  title: string;
+  course_name: string;
+  course_id: number | null;
+  attempt_number: number;
+  submitted_at: string;
+  score: number | null;
+  total_marks: number | null;
+  score_pct: number | null;
+  graded: boolean;
+  feedback: string | null;
+}
+
+export async function fetchMyAssessmentHistory(): Promise<AssessmentAttemptItem[]> {
+  const url = `${API_BASE_URL}/quizzes/history/my-attempts/`;
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+// ── Rooms (admin-managed registry) ─────────────────────────────────────────
+
+export interface Room {
+  id: number;
+  name: string;
+  building: string | null;
+  capacity: number | null;
+  room_type: string;           // classroom | lab | auditorium | other
+  notes: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RoomWithUsage extends Room {
+  bookings_count: number;
+}
+
+export interface RoomsResponse {
+  items: RoomWithUsage[];
+  total: number;
+  semester: string | null;
+  year: number | null;
+}
+
+export interface CreateRoomRequest {
+  name: string;
+  building?: string | null;
+  capacity?: number | null;
+  room_type?: string;
+  notes?: string | null;
+}
+
+export interface UpdateRoomRequest extends Partial<CreateRoomRequest> {
+  is_active?: boolean;
+}
+
+export interface AvailableRoomsResponse {
+  items: Room[];
+  day: string;
+  schedule_time: string;
+  semester: string;
+  year: number;
+  message: string | null;      // set when no room is free for the slot
+}
+
+export interface RoomOccupancyEntry {
+  day: string;
+  schedule_time: string;
+  course_id: number;
+  course_name: string;
+  instructor_name: string | null;
+}
+
+export interface RoomDayOccupancy {
+  day: string;
+  bookings: RoomOccupancyEntry[];
+  free_windows: string[];      // "HH:MM-HH:MM" gaps in the campus day
+}
+
+export interface RoomOccupancy {
+  room: Room;
+  semester: string | null;
+  year: number | null;
+  days: RoomDayOccupancy[];
+  total_bookings: number;
+  utilization_percent: number;
+}
+
+export async function fetchRooms(params?: { semester?: string; year?: number; include_inactive?: boolean }): Promise<RoomsResponse> {
+  const qs = new URLSearchParams();
+  if (params?.semester) qs.set('semester', params.semester);
+  if (params?.year) qs.set('year', String(params.year));
+  if (params?.include_inactive) qs.set('include_inactive', 'true');
+  const url = `${API_BASE_URL}/rooms/${qs.toString() ? `?${qs}` : ''}`;
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function createRoom(payload: CreateRoomRequest): Promise<Room> {
+  const url = `${API_BASE_URL}/rooms/`;
+  const res = await fetch(url, { method: 'POST', headers: authHeaders(), body: JSON.stringify(payload) });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function updateRoom(roomId: number, payload: UpdateRoomRequest): Promise<Room> {
+  const url = `${API_BASE_URL}/rooms/${roomId}/`;
+  const res = await fetch(url, { method: 'PATCH', headers: authHeaders(), body: JSON.stringify(payload) });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function deleteRoom(roomId: number): Promise<{ msg: string }> {
+  const url = `${API_BASE_URL}/rooms/${roomId}/`;
+  const res = await fetch(url, { method: 'DELETE', headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function fetchRoomOccupancy(roomId: number, params?: { semester?: string; year?: number }): Promise<RoomOccupancy> {
+  const qs = new URLSearchParams();
+  if (params?.semester) qs.set('semester', params.semester);
+  if (params?.year) qs.set('year', String(params.year));
+  const url = `${API_BASE_URL}/rooms/${roomId}/occupancy/${qs.toString() ? `?${qs}` : ''}`;
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
+}
+
+export async function fetchAvailableRooms(params: {
+  day: string;
+  schedule_time: string;
+  semester?: string;
+  year?: number;
+  exclude_course_id?: number;
+}): Promise<AvailableRoomsResponse> {
+  const qs = new URLSearchParams({ day: params.day, schedule_time: params.schedule_time });
+  if (params.semester) qs.set('semester', params.semester);
+  if (params.year) qs.set('year', String(params.year));
+  if (params.exclude_course_id) qs.set('exclude_course_id', String(params.exclude_course_id));
+  const url = `${API_BASE_URL}/rooms/available/?${qs}`;
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  return res.json();
 }

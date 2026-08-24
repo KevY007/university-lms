@@ -3,7 +3,7 @@ from typing import Optional
 
 from pydantic import BaseModel
 
-from app.utils.constant.globals import UserRole
+from app.utils.constant.globals import UserRole, MediaType
 
 
 class CourseUploadBase(BaseModel):
@@ -13,15 +13,17 @@ class CourseUploadBase(BaseModel):
     location: str
     is_course_material: bool = False
     material_date: Optional[datetime] = None
+    media_type: MediaType = MediaType.DOCUMENT
 
 
 class CourseUploadCreate(BaseModel):
     course_id: int
     access_role: UserRole = UserRole.STUDENT
     name: str
-    location: str = ""  # Will be set when file is saved
+    location: str = ""
     is_course_material: bool = False
     material_date: Optional[datetime] = None
+    media_type: MediaType = MediaType.DOCUMENT
 
 
 class CourseUploadUpdate(BaseModel):
@@ -30,6 +32,7 @@ class CourseUploadUpdate(BaseModel):
     location: str | None = None
     is_course_material: bool | None = None
     material_date: Optional[datetime] = None
+    media_type: MediaType | None = None
 
 
 class CourseUpload(CourseUploadBase):

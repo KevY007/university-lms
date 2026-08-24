@@ -9,6 +9,7 @@ import {
   mdiFileDocument,
   mdiCalendarClock,
   mdiCalendarSync,
+  mdiTrophy,
 } from "@mdi/js";
 import Icon from "../_components/Icon";
 import SectionMain from "../_components/Section/Main";
@@ -16,10 +17,25 @@ import SectionTitleLineWithButton from "../_components/Section/TitleLineWithButt
 import CardBoxWidget from "../_components/CardBox/Widget";
 import CardBox from "../_components/CardBox";
 import { useEffect, useState } from "react";
-import { fetchUser, User, fetchMyCourses, fetchCourses, fetchActiveCourses, Course, RegisteredCourse, UsersResponse, fetchUsers, fetchAllRegisteredCourses, fetchCourseStudents, fetchAllAssignmentsByCourse, fetchAllQuizzesByCourse, getStudentSubmissionForAssignment, getStudentSubmissionForQuiz, fetchAssignmentSubmissions, fetchQuizSubmissions, fetchCurrentSemester, SemesterConfig } from "@/lib/api";
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  BarElement,
+  Title,
+  Tooltip,
+  Legend,
+  Filler,
+} from "chart.js";
+import { Line } from "react-chartjs-2";
+import { fetchUser, User, fetchMyCourses, fetchCourses, fetchActiveCourses, Course, RegisteredCourse, UsersResponse, fetchUsers, fetchAllRegisteredCourses, fetchCourseStudents, fetchAllAssignmentsByCourse, fetchAllQuizzesByCourse, getStudentSubmissionForAssignment, getStudentSubmissionForQuiz, fetchAssignmentSubmissions, fetchQuizSubmissions, fetchCurrentSemester, SemesterConfig, fetchMyPerformanceSummary, StudentPerformanceSummary, fetchMyAssessmentHistory, AssessmentAttemptItem } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useDispatch } from "react-redux";
 import { setUser } from "../_stores/mainSlice";
+
+ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, Title, Tooltip, Legend, Filler);
 
 export default function DashboardPage() {
   const getScheduleDays = (daysJson?: string) => {
@@ -41,6 +57,8 @@ export default function DashboardPage() {
   const [coursesCount, setCoursesCount] = useState({ active: 0, inactive: 0 });
   const [registrationsCount, setRegistrationsCount] = useState(0);
   const [semConfig, setSemConfig] = useState<SemesterConfig | null>(null);
+  const [perfSummary, setPerfSummary] = useState<StudentPerformanceSummary | null>(null);
+  const [assessmentHistory, setAssessmentHistory] = useState<AssessmentAttemptItem[]>([]);
   const router = useRouter();
   const dispatch = useDispatch();
   const currentDay = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date().getDay()];
@@ -105,6 +123,18 @@ export default function DashboardPage() {
               }
             }
             setCoursePendingCounts(pendingCounts);
+
+            // Fetch student performance summary for the chart
+            try {
+              const [perf, history] = await Promise.all([
+                fetchMyPerformanceSummary(),
+                fetchMyAssessmentHistory(),
+              ]);
+              setPerfSummary(perf);
+              setAssessmentHistory(history);
+            } catch (err) {
+              // Non-critical — chart just won't show
+            }
           } else if (userData.role === "Faculty") {
             // For faculty, fetch courses they teach
             const coursesResponse = await fetchCourses(1, 100);
@@ -277,6 +307,21 @@ export default function DashboardPage() {
     return days.map(day => ({ day, count: counts[day] }));
   };
 
+  // Total class sessions per week across the student's active enrollments
+  // (per-day schedules first, legacy day-list fallback).
+  const weeklyClassCount = myCourses
+    .filter((rc) => rc.course?.is_active)
+    .reduce((acc, rc) => {
+      const c = rc.course!;
+      if (c.schedules && c.schedules.length > 0) return acc + c.schedules.length;
+      try {
+        const d = JSON.parse(c.schedule_days || "[]");
+        return acc + (Array.isArray(d) ? d.length : 0);
+      } catch {
+        return acc;
+      }
+    }, 0);
+
   // Student Dashboard
   if (user.role === "Student") {
     return (
@@ -303,13 +348,13 @@ export default function DashboardPage() {
             label="Total Passed Courses"
           />
           <CardBoxWidget
-            trendLabel={new Date(user.created_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
+            trendLabel="Sessions / week"
             trendType="info"
             trendColor="info"
             icon={mdiCalendarClock}
             iconColor="info"
-            number={new Date(user.created_at).getFullYear()}
-            label="Member Since"
+            number={weeklyClassCount}
+            label="Weekly Classes"
           />
         </div>
 
@@ -351,7 +396,7 @@ export default function DashboardPage() {
                               ID: {registeredCourse.course_id} {registeredCourse.course?.room_number ? `· ${registeredCourse.course.room_number}` : ""}
                             </p>
                             <p className="text-sm text-gray-500 dark:text-slate-400 mt-0.5">
-                              {getScheduleDays(registeredCourse.course?.schedule_days)} · {registeredCourse.course?.schedule_time || "No Time"}
+                              {getScheduleDays(registeredCourse.course?.schedule_days ?? undefined)} · {registeredCourse.course?.schedule_time || "No Time"}
                             </p>
                           </div>
                         </div>
@@ -459,6 +504,128 @@ export default function DashboardPage() {
             </div>
           </CardBox>
         </div>
+
+        {/* Performance Analytics */}
+        {perfSummary && (
+          <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-4">
+            <div className="p-4 rounded-xl bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 text-center">
+              <div className="text-3xl font-bold text-blue-600 dark:text-blue-400">
+                {perfSummary.overall_avg_pct !== null ? `${perfSummary.overall_avg_pct}%` : "—"}
+              </div>
+              <div className="text-sm text-gray-600 dark:text-slate-300 mt-1">Overall Average</div>
+            </div>
+            <div className="p-4 rounded-xl bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 text-center">
+              <div className="text-3xl font-bold text-green-600 dark:text-green-400">{perfSummary.attempted}</div>
+              <div className="text-sm text-gray-600 dark:text-slate-300 mt-1">Assessments Attempted</div>
+            </div>
+            <div className="p-4 rounded-xl bg-purple-50 dark:bg-purple-900/20 border border-purple-200 dark:border-purple-800 text-center">
+              <div className="text-3xl font-bold text-purple-600 dark:text-purple-400">{perfSummary.graded}</div>
+              <div className="text-sm text-gray-600 dark:text-slate-300 mt-1">Graded</div>
+            </div>
+            <div className="p-4 rounded-xl bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800 text-center">
+              <div className="text-3xl font-bold text-orange-600 dark:text-orange-400">{perfSummary.total_assessments}</div>
+              <div className="text-sm text-gray-600 dark:text-slate-300 mt-1">Total Assessments</div>
+            </div>
+          </div>
+        )}
+
+        {perfSummary && perfSummary.trend.length > 0 && (
+          <CardBox className="mb-6">
+            <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
+              <span className="p-2 bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 rounded-lg">
+                <Icon path={mdiTrophy} w="w-5" h="h-5" size={20} />
+              </span>
+              Performance Trend
+            </h2>
+            <Line
+              data={{
+                labels: perfSummary.trend.map((t) => {
+                  const d = new Date(t.date);
+                  return `${t.title.slice(0, 12)}${t.title.length > 12 ? "…" : ""} (${d.toLocaleDateString("en-US", { month: "short", day: "numeric" })})`;
+                }),
+                datasets: [
+                  {
+                    label: "Score %",
+                    data: perfSummary.trend.map((t) => t.score_pct),
+                    borderColor: "#6366f1",
+                    backgroundColor: "rgba(99,102,241,0.1)",
+                    pointBackgroundColor: perfSummary.trend.map((t) =>
+                      t.type === "quiz" ? "#10b981" : "#f59e0b"
+                    ),
+                    pointRadius: 5,
+                    tension: 0.3,
+                    fill: true,
+                  },
+                ],
+              }}
+              options={{
+                responsive: true,
+                plugins: {
+                  legend: { display: false },
+                  tooltip: {
+                    callbacks: {
+                      afterLabel: (ctx) => {
+                        const item = perfSummary.trend[ctx.dataIndex];
+                        return `${item.type === "quiz" ? "Quiz" : "Assignment"} · ${item.course}`;
+                      },
+                    },
+                  },
+                },
+                scales: {
+                  y: {
+                    min: 0,
+                    max: 100,
+                    ticks: { callback: (v) => `${v}%` },
+                  },
+                },
+              }}
+            />
+            <div className="flex gap-4 mt-3 text-xs text-gray-500 dark:text-slate-400">
+              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-green-500 inline-block" /> Quiz</span>
+              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-yellow-500 inline-block" /> Assignment</span>
+            </div>
+          </CardBox>
+        )}
+
+        {assessmentHistory.length > 0 && (
+          <CardBox className="mb-6">
+            <h2 className="text-xl font-semibold mb-4">Assessment History</h2>
+            <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+              {assessmentHistory.slice(0, 20).map((item) => (
+                <div key={`${item.type}-${item.submission_id}`}
+                  className="flex items-center justify-between p-3 rounded-lg border dark:border-slate-700 bg-white dark:bg-slate-800">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className={`shrink-0 px-2 py-0.5 rounded text-[10px] font-semibold uppercase ${
+                      item.type === "quiz"
+                        ? "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300"
+                        : "bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300"
+                    }`}>{item.type}</span>
+                    <div className="min-w-0">
+                      <p className="font-medium text-sm truncate">{item.title}</p>
+                      <p className="text-xs text-gray-500 dark:text-slate-400 truncate">{item.course_name}</p>
+                    </div>
+                  </div>
+                  <div className="shrink-0 text-right ml-4">
+                    {item.graded ? (
+                      <p className={`font-bold text-sm ${
+                        (item.score_pct ?? 0) >= 80 ? "text-green-600 dark:text-green-400"
+                          : (item.score_pct ?? 0) >= 60 ? "text-yellow-600 dark:text-yellow-400"
+                          : "text-red-500 dark:text-red-400"
+                      }`}>
+                        {item.score_pct !== null ? `${item.score_pct}%` : "—"}
+                      </p>
+                    ) : (
+                      <p className="text-xs text-gray-400 dark:text-slate-500">Pending grade</p>
+                    )}
+                    <p className="text-[10px] text-gray-400 dark:text-slate-500">
+                      {new Date(item.submitted_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardBox>
+        )}
 
         <CardBox>
           <div className="space-y-4">
@@ -657,7 +824,7 @@ export default function DashboardPage() {
                               ID: {course.id} {course.room_number ? `· ${course.room_number}` : ""}
                             </p>
                             <p className="text-sm text-gray-500 dark:text-slate-400 mt-0.5">
-                            {getScheduleDays(course.schedule_days)} · {course.schedule_time || "No Time"}
+                            {getScheduleDays(course.schedule_days ?? undefined)} · {course.schedule_time || "No Time"}
                           </p>
                           </div>
                         </div>

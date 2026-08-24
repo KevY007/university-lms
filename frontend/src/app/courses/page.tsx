@@ -19,6 +19,7 @@ import {
   updateCourse,
   fetchUsers,
   CreateCourseRequest,
+  CourseScheduleSlot,
   ApiError,
   enrollUserToCourse,
   unenrollUserFromCourse,
@@ -27,11 +28,14 @@ import {
   fetchCurrentSemester,
   fetchCurrentSemesterCourses,
   fetchUniqueSemesters,
+  fetchAvailableRooms,
+  Room,
   SemesterConfig,
 } from "@/lib/api";
 import { Field, Formik } from "formik";
 import EnrollModalWithDrag from "./EnrollModalWithDrag";
 import UnenrollModalWithDrag from "./UnenrollModalWithDrag";
+import AISetupWizard from "./AISetupWizard";
 
 // ── Constants ────────────────────────────────────────────────────
 
@@ -65,21 +69,219 @@ const TIME_SLOT_LABELS: Record<string, string> = {
   "13:30-15:30": "1:30–3:30 PM",
 };
 
+const timeLabel = (t: string) => TIME_SLOT_LABELS[t] ?? t;
+
+// Order slots Mon→Sat regardless of input order.
+function orderSlots(arr: CourseScheduleSlot[]): CourseScheduleSlot[] {
+  return WEEK_DAYS
+    .map((d) => arr.find((s) => s.day === d))
+    .filter((s): s is CourseScheduleSlot => Boolean(s));
+}
+
+// Per-day slots for a course, preferring the `schedules` array, falling back
+// to the legacy schedule_days × schedule_time for any un-migrated course.
+function courseToSlots(course: Course): CourseScheduleSlot[] {
+  if (course.schedules && course.schedules.length > 0) {
+    return orderSlots(
+      course.schedules.map((s) => ({ day: s.day, room_id: s.room_id ?? null, room_number: s.room_number ?? "", schedule_time: s.schedule_time }))
+    );
+  }
+  const days = parseDaysArray(course.schedule_days || "[]");
+  if (days.length && course.schedule_time) {
+    return orderSlots(days.map((d) => ({ day: d, room_id: null, room_number: course.room_number ?? "", schedule_time: course.schedule_time as string })));
+  }
+  return [];
+}
+
 function scheduleLabel(course: Course): string {
-  const parts: string[] = [];
-  if (course.schedule_days) {
-    try {
-      const days = JSON.parse(course.schedule_days);
-      parts.push(Array.isArray(days) ? days.join(", ") : course.schedule_days);
-    } catch {
-      parts.push(course.schedule_days);
-    }
+  const slots = courseToSlots(course);
+  if (!slots.length) return "";
+  const uniqTimes = new Set(slots.map((s) => s.schedule_time));
+  const uniqRooms = new Set(slots.map((s) => s.room_number || ""));
+  // Compact form when every day shares the same time + room.
+  if (uniqTimes.size === 1 && uniqRooms.size === 1) {
+    return [slots.map((s) => s.day).join(", "), timeLabel(slots[0].schedule_time), slots[0].room_number]
+      .filter(Boolean)
+      .join(" · ");
   }
-  if (course.schedule_time) {
-    parts.push(TIME_SLOT_LABELS[course.schedule_time] ?? course.schedule_time);
-  }
-  if (course.room_number) parts.push(course.room_number);
-  return parts.join(" · ");
+  // Otherwise show each day's own time + room.
+  return slots
+    .map((s) => `${s.day} ${timeLabel(s.schedule_time)}${s.room_number ? ` @ ${s.room_number}` : ""}`)
+    .join(" · ");
+}
+
+// Room picker for one schedule slot: only rooms free on that day+time are
+// offered (from the admin-managed registry). The currently assigned room is
+// kept selectable even if booked elsewhere (server re-validates on save).
+function RoomSelect({
+  day,
+  scheduleTime,
+  semester,
+  year,
+  excludeCourseId,
+  roomId,
+  roomName,
+  onPick,
+  className,
+}: {
+  day: string;
+  scheduleTime: string;
+  semester?: string;
+  year?: number;
+  excludeCourseId?: number;
+  roomId: number | null | undefined;
+  roomName: string;
+  onPick: (roomId: number | null, roomName: string) => void;
+  className: string;
+}) {
+  const [rooms, setRooms] = useState<Room[] | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    fetchAvailableRooms({
+      day,
+      schedule_time: scheduleTime,
+      semester,
+      year,
+      exclude_course_id: excludeCourseId,
+    })
+      .then((resp) => { if (!cancelled) setRooms(resp.items); })
+      .catch(() => { if (!cancelled) setRooms(null); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [day, scheduleTime, semester, year, excludeCourseId]);
+
+  const noneAvailable = rooms !== null && rooms.length === 0 && !roomId;
+  const currentMissing = roomId != null && rooms !== null && !rooms.some((r) => r.id === roomId);
+
+  return (
+    <div className="w-44 shrink-0">
+      <select
+        value={roomId != null ? String(roomId) : ""}
+        onChange={(e) => {
+          const id = e.target.value ? parseInt(e.target.value) : null;
+          const all = rooms || [];
+          const picked = all.find((r) => r.id === id);
+          onPick(id, picked ? picked.name : id != null ? roomName : "");
+        }}
+        className={`${className} w-full`}
+        disabled={loading}
+      >
+        {loading ? (
+          <option value="">Loading rooms…</option>
+        ) : noneAvailable ? (
+          <option value="">No room available for this time slot</option>
+        ) : (
+          <>
+            <option value="">— No room —</option>
+            {currentMissing && (
+              <option value={String(roomId)}>{roomName || `Room #${roomId}`} (currently assigned)</option>
+            )}
+            {(rooms || []).map((r) => (
+              <option key={r.id} value={String(r.id)}>
+                {r.name}{r.capacity ? ` · ${r.capacity} seats` : ""}
+              </option>
+            ))}
+          </>
+        )}
+      </select>
+      {noneAvailable && (
+        <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-0.5">
+          No room available for {day} {scheduleTime} — pick another time or add rooms.
+        </p>
+      )}
+    </div>
+  );
+}
+
+// Per-day schedule editor: pick which weekdays a course meets, and give each
+// selected day its own time slot + room (from the room registry). One session per day.
+function PerDayScheduleEditor({
+  slots,
+  onChange,
+  semester,
+  year,
+  excludeCourseId,
+}: {
+  slots: CourseScheduleSlot[];
+  onChange: (next: CourseScheduleSlot[]) => void;
+  semester?: string;
+  year?: number;
+  excludeCourseId?: number;
+}) {
+  const byDay = (d: string) => slots.find((s) => s.day === d);
+  const toggleDay = (day: string, enable: boolean) => {
+    const next = enable
+      ? [...slots, { day, room_id: null, room_number: "", schedule_time: TIME_SLOTS[0].value }]
+      : slots.filter((s) => s.day !== day);
+    onChange(orderSlots(next));
+  };
+  const patch = (day: string, field: "room_number" | "schedule_time", value: string) => {
+    onChange(orderSlots(slots.map((s) => (s.day === day ? { ...s, [field]: value } : s))));
+  };
+  const patchRoom = (day: string, roomId: number | null, roomName: string) => {
+    onChange(orderSlots(slots.map((s) => (s.day === day ? { ...s, room_id: roomId, room_number: roomName } : s))));
+  };
+  const copyFirstToAll = () => {
+    const ordered = orderSlots(slots);
+    if (ordered.length < 2) return;
+    const first = ordered[0];
+    onChange(ordered.map((s) => ({ ...s, room_id: first.room_id ?? null, room_number: first.room_number, schedule_time: first.schedule_time })));
+  };
+  const inputCls = "px-2 py-1.5 border rounded-md text-sm dark:border-slate-600 dark:bg-slate-800";
+  return (
+    <div className="mb-4">
+      <div className="flex items-center justify-between mb-2">
+        <label className="block text-sm font-medium">Weekly Schedule (room + time per day)</label>
+        {orderSlots(slots).length > 1 && (
+          <button type="button" onClick={copyFirstToAll} className="text-xs text-blue-600 dark:text-blue-400 hover:underline">
+            Copy first day to all
+          </button>
+        )}
+      </div>
+      <div className="space-y-2">
+        {WEEK_DAYS.map((day) => {
+          const slot = byDay(day);
+          const enabled = !!slot;
+          return (
+            <div key={day} className="flex items-center gap-2">
+              <label className="flex items-center gap-1.5 w-20 cursor-pointer select-none shrink-0">
+                <input type="checkbox" checked={enabled} onChange={() => toggleDay(day, !enabled)} className="rounded" />
+                <span className="text-sm font-medium">{day}</span>
+              </label>
+              {enabled ? (
+                <>
+                  <select value={slot!.schedule_time} onChange={(e) => patch(day, "schedule_time", e.target.value)} className={`${inputCls} flex-1`}>
+                    {TIME_SLOTS.map((s) => (
+                      <option key={s.value} value={s.value}>{s.label}</option>
+                    ))}
+                  </select>
+                  <RoomSelect
+                    day={day}
+                    scheduleTime={slot!.schedule_time}
+                    semester={semester}
+                    year={year}
+                    excludeCourseId={excludeCourseId}
+                    roomId={slot!.room_id ?? null}
+                    roomName={slot!.room_number ?? ""}
+                    onPick={(rid, rname) => patchRoom(day, rid, rname)}
+                    className={inputCls}
+                  />
+                </>
+              ) : (
+                <span className="text-xs text-gray-400 dark:text-slate-500 flex-1">Not scheduled</span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {orderSlots(slots).length === 0 && (
+        <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">Select at least one day (a single day is fine).</p>
+      )}
+    </div>
+  );
 }
 
 function seatsLabel(course: Course): string {
@@ -156,6 +358,7 @@ export default function CoursesPage() {
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [aiWizardCourse, setAiWizardCourse] = useState<Course | null>(null);
 
   useEffect(() => {
     const loadData = async () => {
@@ -233,9 +436,10 @@ export default function CoursesPage() {
   const handleAddCourse = async (values: CreateCourseRequest) => {
     try {
       setError(null);
-      await createCourse(values);
+      const created = await createCourse(values);
       await reloadAdminCourses();
       setIsAddModalActive(false);
+      setAiWizardCourse(created);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to create course");
     }
@@ -379,7 +583,7 @@ export default function CoursesPage() {
 
         <div className="flex justify-end mb-4">
           <select
-            className="text-sm border rounded px-2 py-1 dark:bg-slate-800 dark:border-slate-600"
+            className="text-sm border rounded px-2 py-1 dark:bg-slate-800 dark:border-slate-600 max-w-full"
             value={semesterFilter}
             onChange={(e) => setSemesterFilter(e.target.value)}
           >
@@ -430,47 +634,56 @@ export default function CoursesPage() {
                     {adminFilteredCourses(true).map((course) => (
                       <div
                         key={course.id}
-                        className="p-4 border rounded-lg dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700"
+                        className="p-3 sm:p-4 border rounded-lg dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700"
                       >
-                        <div className="flex justify-between items-start">
-                          <div className="flex-1 cursor-pointer" onClick={() => window.location.href = `/courses/${course.id}`}>
-                            <h3 className="font-semibold text-lg hover:text-blue-600 dark:hover:text-blue-400">{course.name}</h3>
-                            {course.instructor && (
-                              <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
-                                Instructor: {course.instructor.first_name} {course.instructor.last_name} ({course.instructor.email})
-                              </p>
-                            )}
-                            <CourseInfoBadges course={course} />
-                          </div>
-                          <div className="flex items-center space-x-2 ml-4 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
-                            <Button icon={mdiAccountPlus} color="success" small label="Enroll"
-                              onClick={async () => {
-                                setSelectedCourseForEnroll(course);
-                                await loadCourseStudents(course.id);
-                                setEnrollModalActive(true);
-                              }}
-                            />
-                            <Button icon={mdiAccountMinus} color="warning" small label="Unenroll"
-                              onClick={async () => {
-                                setSelectedCourseForEnroll(course);
-                                await loadCourseStudents(course.id);
-                                setUnenrollModalActive(true);
-                              }}
-                            />
-                            <Button icon={mdiAccountGroup} color="info" small
-                              label={showStudents[course.id] ? "Hide" : "Students"}
-                              onClick={async () => {
-                                if (!showStudents[course.id]) await loadCourseStudents(course.id);
-                                setShowStudents(prev => ({ ...prev, [course.id]: !prev[course.id] }));
-                              }}
-                            />
-                            <Button icon={mdiPencil} color="info" small
-                              onClick={() => { setSelectedCourse(course); setIsEditModalActive(true); }}
-                            />
-                            <Button icon={mdiDelete} color="danger" small
-                              onClick={() => { setSelectedCourse(course); setIsDeleteModalActive(true); }}
-                            />
-                          </div>
+                        {/* Info row */}
+                        <div
+                          className="flex-1 cursor-pointer min-w-0"
+                          onClick={() => window.location.href = `/courses/${course.id}`}
+                        >
+                          <h3 className="font-semibold text-base sm:text-lg hover:text-blue-600 dark:hover:text-blue-400 truncate">
+                            {course.name}
+                          </h3>
+                          {course.instructor && (
+                            <p className="text-xs sm:text-sm text-gray-500 dark:text-slate-400 mt-0.5 truncate">
+                              {course.instructor.first_name} {course.instructor.last_name}
+                              <span className="hidden sm:inline"> ({course.instructor.email})</span>
+                            </p>
+                          )}
+                          <CourseInfoBadges course={course} />
+                        </div>
+                        {/* Action buttons — wrap on mobile */}
+                        <div
+                          className="flex flex-wrap gap-1.5 mt-2 pt-2 border-t dark:border-slate-700"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <Button icon={mdiAccountPlus} color="success" small label="Enroll"
+                            onClick={async () => {
+                              setSelectedCourseForEnroll(course);
+                              await loadCourseStudents(course.id);
+                              setEnrollModalActive(true);
+                            }}
+                          />
+                          <Button icon={mdiAccountMinus} color="warning" small label="Unenroll"
+                            onClick={async () => {
+                              setSelectedCourseForEnroll(course);
+                              await loadCourseStudents(course.id);
+                              setUnenrollModalActive(true);
+                            }}
+                          />
+                          <Button icon={mdiAccountGroup} color="info" small
+                            label={showStudents[course.id] ? "Hide" : "Students"}
+                            onClick={async () => {
+                              if (!showStudents[course.id]) await loadCourseStudents(course.id);
+                              setShowStudents(prev => ({ ...prev, [course.id]: !prev[course.id] }));
+                            }}
+                          />
+                          <Button icon={mdiPencil} color="info" small
+                            onClick={() => { setSelectedCourse(course); setIsEditModalActive(true); }}
+                          />
+                          <Button icon={mdiDelete} color="danger" small
+                            onClick={() => { setSelectedCourse(course); setIsDeleteModalActive(true); }}
+                          />
                         </div>
                         {/* Enrolled students expansion */}
                         {showStudents[course.id] && courseStudents[course.id] && (
@@ -481,8 +694,11 @@ export default function CoursesPage() {
                             ) : (
                               <div className="space-y-2">
                                 {courseStudents[course.id].map((reg) => (
-                                  <div key={reg.id} className="flex items-center justify-between text-sm">
-                                    <span>{reg.user?.first_name} {reg.user?.last_name} ({reg.user?.email}) - ID: {reg.user_id}</span>
+                                  <div key={reg.id} className="flex items-center justify-between gap-2 text-sm min-w-0">
+                                    <span className="truncate min-w-0 text-gray-700 dark:text-slate-300">
+                                      {reg.user?.first_name} {reg.user?.last_name}
+                                      <span className="hidden sm:inline text-gray-400"> ({reg.user?.email})</span>
+                                    </span>
                                     <Button icon={mdiAccountMinus} color="danger" small label="Unenroll"
                                       onClick={() => handleUnenrollUser(course.id, reg.user_id)}
                                     />
@@ -504,36 +720,36 @@ export default function CoursesPage() {
                 ) : (
                   <div className="space-y-3">
                     {courses.filter(c => !c.is_active).map((course) => (
-                      <div key={course.id} className="p-4 border rounded-lg dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700">
-                        <div className="flex justify-between items-start">
-                          <div className="flex-1">
-                            <h3 className="font-semibold text-lg">{course.name}</h3>
-                            {course.instructor && (
-                              <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
-                                Instructor: {course.instructor.first_name} {course.instructor.last_name}
-                              </p>
-                            )}
-                            <CourseInfoBadges course={course} />
-                          </div>
-                          <div className="flex items-center space-x-2 ml-4 flex-shrink-0">
-                            <Button icon={mdiPencil} color="info" small
-                              onClick={() => { setSelectedCourse(course); setIsEditModalActive(true); }}
-                            />
-                            <Button icon={mdiDelete} color="success" small label="Reactivate"
-                              onClick={async () => {
-                                try {
-                                  setError(null);
-                                  await updateCourse(course.id, { is_active: true });
-                                  await reloadAdminCourses();
-                                } catch (err) {
-                                  setError(err instanceof ApiError ? err.message : "Failed to reactivate");
-                                }
-                              }}
-                            />
-                            <span className="px-3 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">
+                      <div key={course.id} className="p-3 sm:p-4 border rounded-lg dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700">
+                        <div className="min-w-0">
+                          <div className="flex items-start justify-between gap-2">
+                            <h3 className="font-semibold text-base sm:text-lg truncate">{course.name}</h3>
+                            <span className="shrink-0 px-2 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">
                               Inactive
                             </span>
                           </div>
+                          {course.instructor && (
+                            <p className="text-xs sm:text-sm text-gray-500 dark:text-slate-400 mt-0.5 truncate">
+                              {course.instructor.first_name} {course.instructor.last_name}
+                            </p>
+                          )}
+                          <CourseInfoBadges course={course} />
+                        </div>
+                        <div className="flex flex-wrap gap-1.5 mt-2 pt-2 border-t dark:border-slate-700">
+                          <Button icon={mdiPencil} color="info" small
+                            onClick={() => { setSelectedCourse(course); setIsEditModalActive(true); }}
+                          />
+                          <Button icon={mdiDelete} color="success" small label="Reactivate"
+                            onClick={async () => {
+                              try {
+                                setError(null);
+                                await updateCourse(course.id, { is_active: true });
+                                await reloadAdminCourses();
+                              } catch (err) {
+                                setError(err instanceof ApiError ? err.message : "Failed to reactivate");
+                              }
+                            }}
+                          />
                         </div>
                       </div>
                     ))}
@@ -552,11 +768,9 @@ export default function CoursesPage() {
               instructor_id: facultyUsers.length > 0 ? facultyUsers[0].id : 0,
               semester: semConfig?.current_semester || "Spring",
               year: semConfig?.current_year || 2026,
-              room_number: "",
-              schedule_days: "[]",
-              schedule_time: "",
               max_seats: 30,
               prerequisite_names: "",
+              schedules: [] as CourseScheduleSlot[],
             }}
             onSubmit={(values) => handleAddCourse({
               ...values,
@@ -605,47 +819,15 @@ export default function CoursesPage() {
                     {({ className }: { className: string }) => <Field name="year" id="year" type="number" className={className} />}
                   </FormField>
                 </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <FormField label="Room" labelFor="room_number">
-                    {({ className }: { className: string }) => <Field name="room_number" id="room_number" placeholder="e.g. A-101" className={className} />}
-                  </FormField>
-                  <FormField label="Max Seats" labelFor="max_seats">
-                    {({ className }: { className: string }) => <Field name="max_seats" id="max_seats" type="number" className={className} />}
-                  </FormField>
-                </div>
-                <div className="mb-4">
-                  <label className="block text-sm font-medium mb-2">Schedule Days</label>
-                  <div className="flex flex-wrap gap-3">
-                    {WEEK_DAYS.map(day => {
-                      const selected = parseDaysArray(values.schedule_days);
-                      const checked = selected.includes(day);
-                      return (
-                        <label key={day} className="flex items-center gap-1.5 cursor-pointer select-none">
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() => {
-                              const next = checked ? selected.filter(d => d !== day) : [...selected, day];
-                              setFieldValue("schedule_days", JSON.stringify(next));
-                            }}
-                            className="rounded"
-                          />
-                          <span className="text-sm font-medium">{day}</span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </div>
-                <FormField label="Time Slot" labelFor="schedule_time">
-                  {({ className }: { className: string }) => (
-                    <Field name="schedule_time" id="schedule_time" component="select" className={className}>
-                      <option value="">Select a time slot...</option>
-                      {TIME_SLOTS.map(s => (
-                        <option key={s.value} value={s.value}>{s.label}</option>
-                      ))}
-                    </Field>
-                  )}
+                <FormField label="Max Seats" labelFor="max_seats">
+                  {({ className }: { className: string }) => <Field name="max_seats" id="max_seats" type="number" className={className} />}
                 </FormField>
+                <PerDayScheduleEditor
+                  slots={values.schedules}
+                  onChange={(next) => setFieldValue("schedules", next)}
+                  semester={values.semester}
+                  year={typeof values.year === "string" ? parseInt(values.year) : values.year}
+                />
                 <div className="mb-4">
                   <label className="block text-sm font-medium mb-2">Prerequisites</label>
                   <div className="max-h-48 overflow-y-auto border rounded-md p-2 space-y-1 dark:border-slate-600 bg-white dark:bg-slate-800">
@@ -692,11 +874,9 @@ export default function CoursesPage() {
               is_active: selectedCourse.is_active ?? true,
               semester: selectedCourse.semester || "",
               year: selectedCourse.year || 2026,
-              room_number: selectedCourse.room_number || "",
-              schedule_days: selectedCourse.schedule_days || "[]",
-              schedule_time: selectedCourse.schedule_time || "",
               max_seats: selectedCourse.max_seats || 30,
               prerequisite_names: selectedCourse.prerequisite_names || "",
+              schedules: courseToSlots(selectedCourse),
             }}
             onSubmit={handleEditCourse}
           >
@@ -744,47 +924,16 @@ export default function CoursesPage() {
                     {({ className }: { className: string }) => <Field name="year" id="year" type="number" className={className} />}
                   </FormField>
                 </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <FormField label="Room" labelFor="room_number">
-                    {({ className }: { className: string }) => <Field name="room_number" id="room_number" className={className} />}
-                  </FormField>
-                  <FormField label="Max Seats" labelFor="max_seats">
-                    {({ className }: { className: string }) => <Field name="max_seats" id="max_seats" type="number" className={className} />}
-                  </FormField>
-                </div>
-                <div className="mb-4">
-                  <label className="block text-sm font-medium mb-2">Schedule Days</label>
-                  <div className="flex flex-wrap gap-3">
-                    {WEEK_DAYS.map(day => {
-                      const selected = parseDaysArray(values.schedule_days);
-                      const checked = selected.includes(day);
-                      return (
-                        <label key={day} className="flex items-center gap-1.5 cursor-pointer select-none">
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() => {
-                              const next = checked ? selected.filter(d => d !== day) : [...selected, day];
-                              setFieldValue("schedule_days", JSON.stringify(next));
-                            }}
-                            className="rounded"
-                          />
-                          <span className="text-sm font-medium">{day}</span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </div>
-                <FormField label="Time Slot" labelFor="schedule_time">
-                  {({ className }: { className: string }) => (
-                    <Field name="schedule_time" id="schedule_time" component="select" className={className}>
-                      <option value="">Select a time slot...</option>
-                      {TIME_SLOTS.map(s => (
-                        <option key={s.value} value={s.value}>{s.label}</option>
-                      ))}
-                    </Field>
-                  )}
+                <FormField label="Max Seats" labelFor="max_seats">
+                  {({ className }: { className: string }) => <Field name="max_seats" id="max_seats" type="number" className={className} />}
                 </FormField>
+                <PerDayScheduleEditor
+                  slots={values.schedules}
+                  onChange={(next) => setFieldValue("schedules", next)}
+                  semester={values.semester}
+                  year={typeof values.year === "string" ? parseInt(values.year) : values.year}
+                  excludeCourseId={selectedCourse?.id}
+                />
                 <div className="mb-4">
                   <label className="block text-sm font-medium mb-2">Prerequisites</label>
                   <div className="max-h-48 overflow-y-auto border rounded-md p-2 space-y-1 dark:border-slate-600 bg-white dark:bg-slate-800">
@@ -886,6 +1035,16 @@ export default function CoursesPage() {
             error={error}
           />
         )}
+
+        {/* AI Setup Wizard — shown after course creation */}
+        {aiWizardCourse && (
+          <AISetupWizard
+            courseId={aiWizardCourse.id}
+            courseName={aiWizardCourse.name}
+            onDone={() => setAiWizardCourse(null)}
+            onSkip={() => setAiWizardCourse(null)}
+          />
+        )}
       </SectionMain>
     );
   }
@@ -894,6 +1053,20 @@ export default function CoursesPage() {
   // STUDENT VIEW
   // ════════════════════════════════════════════════════════════════
   if (user.role === "Student") {
+    const activeMyCourses = allMyCourses.filter(rc => rc.course?.is_active === true);
+    const inactiveMyCourses = allMyCourses.filter(rc => rc.course?.is_active === false);
+
+    // Group inactive by semester/year for history view
+    const historyBySemester: Record<string, RegisteredCourse[]> = {};
+    inactiveMyCourses.forEach(rc => {
+      const key = rc.course?.semester && rc.course?.year
+        ? `${rc.course.semester} ${rc.course.year}`
+        : "Unknown";
+      if (!historyBySemester[key]) historyBySemester[key] = [];
+      historyBySemester[key].push(rc);
+    });
+    const historySemesterKeys = Object.keys(historyBySemester).sort((a, b) => b.localeCompare(a));
+
     return (
       <SectionMain>
         <SectionTitleLineWithButton icon={getIcon()} title={getTitle()} main />
@@ -903,32 +1076,180 @@ export default function CoursesPage() {
 
         <CardBox>
           <div className="space-y-4">
-            <h2 className="text-xl font-semibold mb-4">Enrolled Courses</h2>
-            {myCourses.length === 0 ? (
-              <p className="text-gray-600 dark:text-slate-400">You are not enrolled in any active courses.</p>
-            ) : (
-              <div className="space-y-3">
-                {myCourses.map((rc) => (
-                  <div key={rc.id} className="p-4 border rounded-lg dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700">
-                    <div className="flex justify-between items-start">
-                      <div className="flex-1 cursor-pointer" onClick={() => rc.course && (window.location.href = `/courses/${rc.course.id}`)}>
-                        <h3 className="font-semibold text-lg hover:text-blue-600 dark:hover:text-blue-400">{rc.course?.name || "Unknown Course"}</h3>
-                        {rc.course?.instructor && (
-                          <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
-                            Instructor: {rc.course.instructor.first_name} {rc.course.instructor.last_name}
-                          </p>
-                        )}
-                        {rc.course && <CourseInfoBadges course={rc.course} />}
+            {/* Tabs */}
+            <div className="flex border-b dark:border-slate-700 mb-4 overflow-x-auto">
+              {[
+                { id: "my-courses", label: `Active Courses (${activeMyCourses.length})` },
+                { id: "inactive", label: `Inactive Courses (${inactiveMyCourses.length})` },
+                { id: "history", label: `Semester History (${historySemesterKeys.length} sems)` },
+                { id: "available", label: `Register (${availableCourses.length})` },
+              ].map(tab => (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`px-4 py-2 text-sm font-semibold whitespace-nowrap ${
+                    activeTab === tab.id
+                      ? "border-b-2 border-blue-500 text-blue-600 dark:text-blue-400"
+                      : "text-gray-600 dark:text-slate-400 hover:text-gray-800 dark:hover:text-slate-200"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Active Courses */}
+            {activeTab === "my-courses" && (
+              <>
+                {activeMyCourses.length === 0 ? (
+                  <p className="text-gray-600 dark:text-slate-400 py-4">No active course enrollments.</p>
+                ) : (
+                  <div className="space-y-3">
+                    {activeMyCourses.map((rc) => (
+                      <div key={rc.id} className="p-4 border rounded-lg dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700 cursor-pointer"
+                        onClick={() => rc.course_id && (window.location.href = `/courses/${rc.course_id}`)}>
+                        <div className="flex justify-between items-start">
+                          <div className="flex-1">
+                            <h3 className="font-semibold text-lg hover:text-blue-600 dark:hover:text-blue-400">{rc.course?.name || "Unknown"}</h3>
+                            {rc.course?.instructor && (
+                              <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
+                                Instructor: {rc.course.instructor.first_name} {rc.course.instructor.last_name}
+                              </p>
+                            )}
+                            {rc.course && <CourseInfoBadges course={rc.course} />}
+                          </div>
+                          <span className="ml-4 px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">Active</span>
+                        </div>
                       </div>
-                      <div className="text-right ml-4">
-                        <span className="px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
-                          Enrolled
-                        </span>
-                      </div>
-                    </div>
+                    ))}
                   </div>
-                ))}
-              </div>
+                )}
+              </>
+            )}
+
+            {/* Inactive Courses */}
+            {activeTab === "inactive" && (
+              <>
+                {inactiveMyCourses.length === 0 ? (
+                  <p className="text-gray-600 dark:text-slate-400 py-4">No inactive/past course enrollments.</p>
+                ) : (
+                  <div className="space-y-3">
+                    {inactiveMyCourses.map((rc) => (
+                      <div key={rc.id} className="p-4 border rounded-lg dark:border-slate-700 opacity-80">
+                        <div className="flex justify-between items-start">
+                          <div className="flex-1">
+                            <h3 className="font-semibold text-lg">{rc.course?.name || "Unknown"}</h3>
+                            {rc.course?.instructor && (
+                              <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
+                                Instructor: {rc.course.instructor.first_name} {rc.course.instructor.last_name}
+                              </p>
+                            )}
+                            {rc.course && (
+                              <div className="flex flex-wrap gap-2 mt-2">
+                                {rc.course.semester && rc.course.year && (
+                                  <span className="px-2 py-0.5 rounded-full text-xs bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300">
+                                    {rc.course.semester} {rc.course.year}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                          <span className="ml-4 px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-700 dark:bg-slate-700 dark:text-slate-300">Completed</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* Semester History */}
+            {activeTab === "history" && (
+              <>
+                {historySemesterKeys.length === 0 ? (
+                  <p className="text-gray-600 dark:text-slate-400 py-4">No past semester history yet.</p>
+                ) : (
+                  <div className="space-y-6">
+                    {historySemesterKeys.map(sem => (
+                      <div key={sem}>
+                        <h3 className="text-base font-bold text-gray-700 dark:text-slate-300 mb-2 flex items-center gap-2">
+                          <span className="px-2 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 text-sm">{sem}</span>
+                        </h3>
+                        <div className="space-y-2 pl-3 border-l-2 border-indigo-200 dark:border-indigo-800">
+                          {historyBySemester[sem].map(rc => (
+                            <div key={rc.id} className="p-3 border rounded-lg dark:border-slate-700 bg-white dark:bg-slate-800">
+                              <div className="flex justify-between items-center">
+                                <div>
+                                  <p className="font-semibold">{rc.course?.name || "Unknown"}</p>
+                                  {rc.course?.instructor && (
+                                    <p className="text-xs text-gray-500 dark:text-slate-400">
+                                      {rc.course.instructor.first_name} {rc.course.instructor.last_name}
+                                    </p>
+                                  )}
+                                </div>
+                                <span className="px-2 py-0.5 rounded-full text-xs bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-slate-300">Completed</span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* Available to Register */}
+            {activeTab === "available" && (
+              <>
+                {availableCourses.length === 0 ? (
+                  <p className="text-gray-600 dark:text-slate-400 py-4">No courses available for registration this semester.</p>
+                ) : (
+                  <div className="space-y-3">
+                    {availableCourses.map((course) => (
+                      <div key={course.id} className="p-4 border rounded-lg dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700">
+                        <div className="flex justify-between items-start">
+                          <div className="flex-1">
+                            <h3 className="font-semibold text-lg">{course.name}</h3>
+                            {course.instructor && (
+                              <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
+                                Instructor: {course.instructor.first_name} {course.instructor.last_name}
+                              </p>
+                            )}
+                            <CourseInfoBadges course={course} />
+                          </div>
+                          <button
+                            className={`ml-4 px-3 py-1.5 rounded text-sm font-semibold transition-colors ${
+                              isFull(course)
+                                ? "bg-gray-200 text-gray-500 cursor-not-allowed dark:bg-slate-700 dark:text-slate-400"
+                                : "bg-blue-600 text-white hover:bg-blue-700"
+                            }`}
+                            disabled={isFull(course)}
+                            onClick={async () => {
+                              try {
+                                setError(null);
+                                await selfRegisterForCourse(course.id);
+                                setSuccessMsg(`Enrolled in ${course.name}!`);
+                                // Refresh
+                                const registeredCourses = await fetchMyCourses(1, 100);
+                                setAllMyCourses(registeredCourses);
+                                const enrolledIds = registeredCourses.map(rc => rc.course_id);
+                                const csResponse = await fetchCurrentSemesterCourses(1, 100);
+                                setAvailableCourses(csResponse.items.filter(c => !enrolledIds.includes(c.id)));
+                                setTimeout(() => setSuccessMsg(null), 3000);
+                              } catch (err) {
+                                setError(err instanceof ApiError ? err.message : "Registration failed");
+                              }
+                            }}
+                          >
+                            {isFull(course) ? "Full" : "Register"}
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
             )}
           </div>
         </CardBox>

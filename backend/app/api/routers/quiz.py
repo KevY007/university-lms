@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, List, Dict, Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 
@@ -21,6 +21,7 @@ from app.schemas.quiz import (
     QuizSubmissionWithDetails,
     QuizSubmissionGrade,
 )
+from app.models.quiz import QuizSubmission as QuizSubmissionModel, QuizSubmissionAnswer
 from app.utils.constant.globals import UserRole
 
 router = APIRouter()
@@ -49,8 +50,16 @@ async def create_quiz(
             status_code=403,
             detail="Only faculty and admin can create quizzes"
         )
-    
-    return quiz_functions.create_quiz(db, quiz, current_user.id)
+
+    created = quiz_functions.create_quiz(db, quiz, current_user.id)
+    from app.utils.audit import log_audit
+    log_audit(
+        user_id=current_user.id, user_email=current_user.email, user_role=str(current_user.role),
+        action="CREATE", resource_type="QUIZ", resource_id=created.id,
+        resource_name=created.title, course_id=quiz.course_id,
+        details={"num_questions": len(quiz.questions), "total_marks": str(quiz.total_marks)},
+    )
+    return created
 
 
 @router.get("/course/{course_id}/", response_model=list[QuizWithDetails])
@@ -162,8 +171,15 @@ async def delete_quiz(
             status_code=403,
             detail="You can only delete quizzes for your own courses"
         )
-    
-    return await quiz_functions.delete_quiz(db, quiz_id)
+
+    result = await quiz_functions.delete_quiz(db, quiz_id)
+    from app.utils.audit import log_audit
+    log_audit(
+        user_id=current_user.id, user_email=current_user.email, user_role=str(current_user.role),
+        action="DELETE", resource_type="QUIZ", resource_id=quiz_id,
+        resource_name=db_quiz.title, course_id=db_quiz.course_id,
+    )
+    return result
 
 
 # Submission endpoints
@@ -179,8 +195,17 @@ async def create_quiz_submission(
             status_code=403,
             detail="Only students can submit quizzes"
         )
-    
-    return await quiz_functions.create_quiz_submission(db, submission, current_user.id)
+
+    result = await quiz_functions.create_quiz_submission(db, submission, current_user.id)
+    quiz_obj = await quiz_functions.get_quiz_by_id(db, submission.quiz_id)
+    from app.utils.audit import log_audit
+    log_audit(
+        user_id=current_user.id, user_email=current_user.email, user_role=str(current_user.role),
+        action="SUBMIT", resource_type="QUIZ", resource_id=submission.quiz_id,
+        resource_name=getattr(quiz_obj, "title", None), course_id=getattr(quiz_obj, "course_id", None),
+        details={"submission_id": result.id},
+    )
+    return result
 
 
 @router.get("/submissions/quiz/{quiz_id}/", response_model=list[QuizSubmissionWithDetails])
@@ -297,7 +322,7 @@ async def grade_quiz_submission(
     )
 
 
-@router.get("/submissions/quiz/{quiz_id}/student/{student_id}/", response_model=QuizSubmissionWithDetails)
+@router.get("/submissions/quiz/{quiz_id}/student/{student_id}/", response_model=Optional[QuizSubmissionWithDetails])
 async def get_student_submission_for_quiz(
     quiz_id: int,
     student_id: int,
@@ -329,8 +354,176 @@ async def get_student_submission_for_quiz(
     
     if submission:
         return await quiz_functions.get_quiz_submission_with_details(db, submission.id)
-    raise HTTPException(
-        status_code=404,
-        detail="No submission found for this quiz"
+    return None  # 200 with null body — avoids browser console 404 noise for unsubmitted checks
+
+
+@router.get("/{quiz_id}/plagiarism-report/")
+async def get_quiz_plagiarism_report(
+    quiz_id: int,
+    threshold: float = 0.80,
+    db: Session = Depends(get_db),
+    current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
+) -> Dict[str, Any]:
+    """
+    Collusion detection for MCQ quizzes.
+    Compares answer-selection vectors across all submissions.
+    Returns pairs with similarity >= threshold.
+    Faculty/Admin only.
+    """
+    if current_user.role not in [UserRole.FACULTY, UserRole.ADMIN]:
+        raise HTTPException(status_code=403, detail="Faculty/Admin only")
+
+    quiz = await quiz_functions.get_quiz_by_id(db, quiz_id)
+    course = await course_functions.get_course_by_id(db, quiz.course_id)
+    if current_user.role == UserRole.FACULTY and course.instructor_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not your course")
+
+    # Build answer vector per submission: {submission_id: {question_id: option_id}}
+    submissions = (
+        db.query(QuizSubmissionModel)
+        .filter(QuizSubmissionModel.quiz_id == quiz_id)
+        .all()
     )
+    if len(submissions) < 2:
+        return {"quiz_id": quiz_id, "total_submissions": len(submissions), "flagged_pairs": [], "threshold": threshold}
+
+    # Gather all question IDs for this quiz
+    question_ids = sorted(set(
+        a.question_id
+        for sub in submissions
+        for a in db.query(QuizSubmissionAnswer)
+            .filter(QuizSubmissionAnswer.submission_id == sub.id)
+            .all()
+    ))
+
+    # Build vectors
+    vectors: Dict[int, List[int]] = {}  # submission_id -> [selected_option_id per question]
+    student_map: Dict[int, int] = {}    # submission_id -> student_id
+    for sub in submissions:
+        student_map[sub.id] = sub.student_id
+        answers = {
+            a.question_id: a.selected_option_id
+            for a in db.query(QuizSubmissionAnswer)
+                .filter(QuizSubmissionAnswer.submission_id == sub.id)
+                .all()
+        }
+        vectors[sub.id] = [answers.get(qid, 0) for qid in question_ids]
+
+    # Compute pairwise Jaccard similarity on selected options
+    sub_ids = list(vectors.keys())
+    flagged_pairs = []
+    for i in range(len(sub_ids)):
+        for j in range(i + 1, len(sub_ids)):
+            a, b = vectors[sub_ids[i]], vectors[sub_ids[j]]
+            n = len(a)
+            if n == 0:
+                continue
+            matches = sum(1 for x, y in zip(a, b) if x == y and x != 0)
+            answered = sum(1 for x, y in zip(a, b) if x != 0 and y != 0)
+            sim = matches / answered if answered > 0 else 0.0
+            if sim >= threshold:
+                flagged_pairs.append({
+                    "submission_a": sub_ids[i],
+                    "student_a": student_map[sub_ids[i]],
+                    "submission_b": sub_ids[j],
+                    "student_b": student_map[sub_ids[j]],
+                    "similarity": round(sim * 100, 1),
+                    "matching_answers": matches,
+                    "total_compared": answered,
+                })
+
+    flagged_pairs.sort(key=lambda x: x["similarity"], reverse=True)
+    return {
+        "quiz_id": quiz_id,
+        "total_submissions": len(submissions),
+        "total_questions": len(question_ids),
+        "threshold_pct": threshold * 100,
+        "flagged_pairs": flagged_pairs,
+    }
+
+
+# ── Assessment Attempt History ─────────────────────────────────────────────────
+
+@router.get("/history/my-attempts/")
+async def get_my_assessment_history(
+    db: Session = Depends(get_db),
+    current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
+) -> List[Dict[str, Any]]:
+    """
+    Returns chronological attempt log for the authenticated student:
+    - All quiz submissions with timestamp, score, attempt #, feedback
+    - All assignment submissions with timestamp, grade, feedback
+    Sorted newest first.
+    """
+    from app.models.quiz import Quiz, QuizSubmission as QS
+    from app.models.assignment import Assignment, AssignmentSubmission as AS
+    from app.models.course import Course as CourseModel
+
+    if current_user.role != UserRole.STUDENT:
+        raise HTTPException(status_code=403, detail="Students only")
+
+    history: List[Dict[str, Any]] = []
+
+    # Quiz submissions
+    quiz_subs = (
+        db.query(QS)
+        .join(Quiz, QS.quiz_id == Quiz.id)
+        .join(CourseModel, Quiz.course_id == CourseModel.id)
+        .filter(QS.student_id == current_user.id)
+        .all()
+    )
+    for sub in quiz_subs:
+        quiz = db.query(Quiz).filter(Quiz.id == sub.quiz_id).first()
+        course = db.query(CourseModel).filter(CourseModel.id == quiz.course_id).first() if quiz else None
+        pct = None
+        if sub.total_score is not None and quiz and quiz.total_marks:
+            pct = round(float(sub.total_score) / float(quiz.total_marks) * 100, 1)
+        history.append({
+            "type": "quiz",
+            "assessment_id": sub.quiz_id,
+            "submission_id": sub.id,
+            "title": quiz.title if quiz else "Unknown Quiz",
+            "course_name": course.name if course else "Unknown Course",
+            "course_id": quiz.course_id if quiz else None,
+            "attempt_number": 1,
+            "submitted_at": sub.submission_time.isoformat(),
+            "score": float(sub.total_score) if sub.total_score is not None else None,
+            "total_marks": float(quiz.total_marks) if quiz else None,
+            "score_pct": pct,
+            "graded": sub.total_score is not None,
+            "feedback": sub.feedback,
+        })
+
+    # Assignment submissions
+    assign_subs = (
+        db.query(AS)
+        .join(Assignment, AS.assignment_id == Assignment.id)
+        .join(CourseModel, Assignment.course_id == CourseModel.id)
+        .filter(AS.student_id == current_user.id)
+        .all()
+    )
+    for sub in assign_subs:
+        assignment = db.query(Assignment).filter(Assignment.id == sub.assignment_id).first()
+        course = db.query(CourseModel).filter(CourseModel.id == assignment.course_id).first() if assignment else None
+        pct = None
+        if sub.grade is not None and assignment and assignment.total_marks:
+            pct = round(float(sub.grade) / float(assignment.total_marks) * 100, 1)
+        history.append({
+            "type": "assignment",
+            "assessment_id": sub.assignment_id,
+            "submission_id": sub.id,
+            "title": assignment.title if assignment else "Unknown Assignment",
+            "course_name": course.name if course else "Unknown Course",
+            "course_id": assignment.course_id if assignment else None,
+            "attempt_number": 1,
+            "submitted_at": sub.submission_time.isoformat(),
+            "score": float(sub.grade) if sub.grade is not None else None,
+            "total_marks": float(assignment.total_marks) if assignment else None,
+            "score_pct": pct,
+            "graded": sub.grade is not None,
+            "feedback": sub.feedback,
+        })
+
+    history.sort(key=lambda x: x["submitted_at"], reverse=True)
+    return history
 

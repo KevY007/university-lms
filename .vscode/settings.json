@@ -1,5 +1,4 @@
 {
-    "python.defaultInterpreterPath": "${workspaceFolder}/backend/.venv/bin/python",
     "python.testing.pytestArgs": [
         "backend"
     ],
@@ -13,6 +12,5 @@
     "coverage-gutters.coverageFileNames": [
         "backend/coverage.xml",
         "backend/.coverage"
-    ],
-    "python.testing.pytestPath": "${workspaceFolder}/backend/.venv/bin/pytest"
+    ]
 }

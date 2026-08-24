@@ -405,16 +405,16 @@ export default function QuizDetailPage() {
                   <span className="text-green-600 text-xl">✓</span>
                   <span className="font-semibold text-lg">Submitted</span>
                 </div>
-                <div className="flex items-center justify-between">
-                  <p className="text-sm text-gray-600 dark:text-slate-400">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-sm text-gray-600 dark:text-slate-400 flex-1 min-w-0">
                     Submitted on: {formatDateTime(studentSubmission.submission_time)}
                   </p>
                   {(() => {
                     const timing = formatSubmissionTiming(studentSubmission.submission_time, quiz.deadline);
                     if (!timing) return null;
                     return (
-                      <span className={`px-2 py-1 text-xs rounded ${
-                        timing.isLate 
+                      <span className={`px-2 py-1 text-xs rounded shrink-0 whitespace-nowrap ${
+                        timing.isLate
                           ? "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
                           : "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
                       }`}>
@@ -457,11 +457,11 @@ export default function QuizDetailPage() {
                             : "bg-red-50 border-red-200 dark:bg-red-900/20 dark:border-red-800"
                         }`}
                       >
-                        <div className="flex items-center justify-between mb-2">
-                          <p className="font-semibold">
+                        <div className="flex flex-wrap items-start gap-2 mb-2">
+                          <p className="font-semibold flex-1 min-w-0">
                             Question {index + 1}: {question?.question_text}
                           </p>
-                          <span className={`px-2 py-1 text-xs rounded ${
+                          <span className={`px-2 py-1 text-xs rounded shrink-0 whitespace-nowrap ${
                             isCorrect
                               ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
                               : "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
@@ -555,8 +555,8 @@ export default function QuizDetailPage() {
                     key={registration.id}
                     className="p-4 border rounded-lg dark:border-slate-700"
                   >
-                    <div className="flex items-center justify-between mb-2">
-                      <div className="flex items-center space-x-2 flex-1">
+                    <div className="flex flex-wrap items-start gap-2 mb-2">
+                      <div className="flex items-center gap-2 flex-1 min-w-0">
                         <button
                           onClick={() => {
                             if (submission) {
@@ -566,33 +566,33 @@ export default function QuizDetailPage() {
                               }));
                             }
                           }}
-                          className="flex items-center space-x-2 hover:opacity-70"
+                          className="flex items-center gap-2 hover:opacity-70 min-w-0"
                           disabled={!submission}
                         >
                           {submission && (
                             <Icon
                               path={isExpanded ? mdiChevronUp : mdiChevronDown}
                               size={20}
-                              className="text-gray-500"
+                              className="text-gray-500 shrink-0"
                             />
                           )}
-                          <div>
-                            <h4 className="font-semibold">
+                          <div className="min-w-0">
+                            <h4 className="font-semibold truncate">
                               {registration.user?.first_name} {registration.user?.last_name}
                             </h4>
-                            <p className="text-sm text-gray-500 dark:text-slate-400">
+                            <p className="text-sm text-gray-500 dark:text-slate-400 truncate">
                               {registration.user?.email}
                             </p>
                           </div>
                         </button>
                       </div>
                       {submission ? (
-                        <div className="flex items-center space-x-2">
-                          <span className="px-2 py-1 text-xs bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 rounded">
+                        <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+                          <span className="px-2 py-1 text-xs bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 rounded whitespace-nowrap">
                             Submitted
                           </span>
                           {submission.total_score !== null && (
-                            <span className="font-semibold">
+                            <span className="font-semibold text-sm whitespace-nowrap">
                               {formatMarks(submission.total_score)} / {formatMarks(quiz.total_marks)}
                             </span>
                           )}

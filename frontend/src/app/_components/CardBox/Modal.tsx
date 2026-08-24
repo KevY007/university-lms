@@ -34,9 +34,9 @@ const CardBoxModal = ({
     return null;
   }
 
-  const sizeClasses = size === "large" 
-    ? "w-11/12 md:w-11/12 lg:w-10/12 xl:w-5/6 max-w-7xl" 
-    : "w-11/12 md:w-4/5 lg:w-3/4 xl:w-2/3";
+  const sizeClasses = size === "large"
+    ? "w-[95vw] md:w-11/12 lg:w-10/12 xl:w-5/6 max-w-7xl"
+    : "w-[95vw] md:w-4/5 lg:w-3/4 xl:w-2/3";
 
   return (
     <OverlayLayer onClick={onCancel} className={onCancel ? "cursor-pointer" : ""}>
@@ -50,7 +50,7 @@ const CardBoxModal = ({
           )}
         </CardBoxComponentTitle>
 
-        <div className="flex-1 space-y-3 overflow-y-auto max-h-[calc(100vh-250px)] px-6 pb-4">{children}</div>
+        <div className="flex-1 space-y-3 overflow-y-auto max-h-[calc(100dvh-200px)] px-3 sm:px-6 pb-4">{children}</div>
         
         <div className="border-t dark:border-slate-700 p-4">
           <Buttons>

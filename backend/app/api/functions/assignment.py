@@ -14,7 +14,8 @@ from app.schemas.assignment import (
     AssignmentCreate, AssignmentUpdate, AssignmentSubmissionCreate, AssignmentSubmissionGrade
 )
 from app.utils.constant.globals import UserRole
-from app.api.functions import forensic_analyzer
+from app.core.storage import get_storage
+from app.api.functions import forensic_orchestrator
 
 logger = logging.getLogger(__name__)
 
@@ -82,6 +83,7 @@ def create_assignment(db: Session, assignment: AssignmentCreate, created_by_id: 
         total_marks=assignment.total_marks,
         assignment_file_id=assignment.assignment_file_id,
         requires_handwriting=assignment.requires_handwriting,
+        requires_typed_plagiarism=assignment.requires_typed_plagiarism,
     )
     db.add(new_assignment)
     db.commit()
@@ -132,20 +134,18 @@ async def delete_assignment(db: Session, assignment_id: int):
         AssignmentSubmissionModel.assignment_id == assignment_id
     ).all()
     
+    storage = get_storage()
     for submission in submissions:
         # Delete the associated upload file if it exists
         if submission.upload_id:
             upload = db.query(CourseUploadModel).filter(CourseUploadModel.id == submission.upload_id).first()
             if upload:
-                # Delete file from disk
-                from pathlib import Path
+                # Delete file via active storage provider (local or Supabase)
                 if upload.location:
-                    file_path = Path(upload.location)
-                    if file_path.exists():
-                        try:
-                            file_path.unlink()
-                        except Exception as e:
-                            print(f"Failed to delete file {upload.location}: {e}")
+                    try:
+                        storage.delete(upload.location)
+                    except Exception as e:
+                        logger.warning(f"Failed to delete file {upload.location}: {e}")
                 # Delete upload record
                 db.delete(upload)
         # Delete submission
@@ -187,6 +187,7 @@ async def get_assignment_submission_with_details(db: Session, submission_id: int
     
     # Get writer verification status if forensic analysis completed
     writer_status = None
+    writer_score = None
     if db_submission.forensic_analysis_completed:
         verification = db.query(WriterVerificationResult).filter(
             WriterVerificationResult.submission_id == submission_id
@@ -202,14 +203,26 @@ async def get_assignment_submission_with_details(db: Session, submission_id: int
                 writer_status = "review_needed"
             else:
                 writer_status = verification.confidence_level
+            writer_score = float(verification.similarity_score) * 100
         else:
             # Forensic analysis completed but no writer verification exists
             # This can happen if writer verification failed/errored
             writer_status = "pending"
     
-    # Set the computed field on the ORM object
-    # This will be picked up by Pydantic serialization
+    # Plagiarism: highest similarity score across all checks for this submission
+    from sqlalchemy import func as sqlfunc
+    from app.models.handwriting_forensics import PlagiarismCheck
+    top_plagiarism = db.query(
+        sqlfunc.max(PlagiarismCheck.similarity_score)
+    ).filter(
+        PlagiarismCheck.submission_id == submission_id
+    ).scalar()
+
+    # Set the computed fields on the ORM object
+    # These will be picked up by Pydantic serialization
     db_submission.writer_verification_status = writer_status
+    db_submission.writer_similarity_score = writer_score
+    db_submission.plagiarism_score = float(top_plagiarism) if top_plagiarism is not None else None
     
     return db_submission
 
@@ -229,7 +242,10 @@ async def create_assignment_submission(
         raise HTTPException(status_code=403, detail="You must be enrolled in this course to submit assignments")
     
     # Check if assignment is locked
-    if assignment.lock_after_deadline and datetime.now(timezone.utc) > assignment.deadline:
+    deadline = assignment.deadline
+    if deadline.tzinfo is None:
+        deadline = deadline.replace(tzinfo=timezone.utc)
+    if assignment.lock_after_deadline and datetime.now(timezone.utc) > deadline:
         raise HTTPException(
             status_code=400, 
             detail="Assignment deadline has passed and submissions are locked"
@@ -267,7 +283,7 @@ async def create_assignment_submission(
         if assignment.requires_handwriting:
             logger.info(f"Triggering forensic analysis for resubmission {existing_submission.id}")
             try:
-                await forensic_analyzer.run_forensic_analysis(existing_submission.id, db)
+                await forensic_orchestrator.run_forensic_analysis(existing_submission.id, db)
             except Exception as e:
                 logger.error(f"Forensic analysis failed: {str(e)}")
                 # Don't fail the submission if forensic analysis fails
@@ -303,7 +319,7 @@ def get_submissions_by_assignment(db: Session, assignment_id: int, skip: int, li
     if assignment is None:
         raise HTTPException(status_code=404, detail="Assignment not found")
     
-    return (
+    submissions = (
         db.query(AssignmentSubmissionModel)
         .options(
             joinedload(AssignmentSubmissionModel.student),
@@ -318,6 +334,45 @@ def get_submissions_by_assignment(db: Session, assignment_id: int, skip: int, li
         .limit(limit)
         .all()
     )
+
+    # Attach forensic quick-overview scores to each submission
+    from app.models.handwriting_forensics import WriterVerificationResult, PlagiarismCheck
+    from sqlalchemy import func as sqlfunc
+
+    for sub in submissions:
+        # Writer verification status + similarity score
+        writer_status = None
+        writer_score = None
+        if sub.forensic_analysis_completed:
+            verification = db.query(WriterVerificationResult).filter(
+                WriterVerificationResult.submission_id == sub.id
+            ).first()
+            if verification:
+                if verification.flagged:
+                    writer_status = "flagged"
+                elif verification.confidence_level == "verified":
+                    writer_status = "verified"
+                elif verification.confidence_level in ["review_needed", "uncertain"]:
+                    writer_status = "review_needed"
+                else:
+                    writer_status = verification.confidence_level
+                # Convert 0-1 score to 0-100 percentage
+                writer_score = float(verification.similarity_score) * 100
+            else:
+                writer_status = "pending"
+
+        sub.writer_verification_status = writer_status
+        sub.writer_similarity_score = writer_score
+
+        # Plagiarism: highest similarity score across all checks for this submission
+        top_plagiarism = db.query(
+            sqlfunc.max(PlagiarismCheck.similarity_score)
+        ).filter(
+            PlagiarismCheck.submission_id == sub.id
+        ).scalar()
+        sub.plagiarism_score = float(top_plagiarism) if top_plagiarism is not None else None
+
+    return submissions
 
 
 def get_submissions_by_student(db: Session, student_id: int, skip: int, limit: int):

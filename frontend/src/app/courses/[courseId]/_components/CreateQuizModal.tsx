@@ -36,6 +36,7 @@ export default function CreateQuizModal({
         lock_after_deadline: values.lock_after_deadline,
         total_marks: values.total_marks || "2.00",
         time_limit_minutes: values.time_limit_minutes ? parseInt(values.time_limit_minutes) : undefined,
+        difficulty: values.difficulty || "Medium",
         questions: values.questions.map((q: any, index: number) => ({
           question_text: q.question_text,
           marks: q.marks || "1.00",
@@ -57,6 +58,7 @@ export default function CreateQuizModal({
           lock_after_deadline: quizData.lock_after_deadline,
           total_marks: quizData.total_marks,
           time_limit_minutes: quizData.time_limit_minutes,
+          difficulty: quizData.difficulty,
         });
       } else {
         await createQuiz(quizData);
@@ -79,6 +81,7 @@ export default function CreateQuizModal({
     lock_after_deadline: quiz?.lock_after_deadline ?? true,
     total_marks: quiz?.total_marks || "2.00",
     time_limit_minutes: quiz?.time_limit_minutes?.toString() || "",
+    difficulty: quiz?.difficulty || "Medium",
     questions: quiz?.questions?.map((q) => ({
       question_text: q.question_text,
       marks: q.marks || "1.00",
@@ -161,6 +164,25 @@ export default function CreateQuizModal({
                   className={className}
                   required
                 />
+              )}
+            </FormField>
+
+            <FormField label="Difficulty Level" labelFor="difficulty">
+              {({ className }) => (
+                <Field name="difficulty" id="difficulty">
+                  {({ field }: any) => (
+                    <select
+                      {...field}
+                      className={className}
+                      value={values.difficulty}
+                      onChange={(e) => setFieldValue("difficulty", e.target.value)}
+                    >
+                      <option value="Easy">Easy — Recall & foundational understanding</option>
+                      <option value="Medium">Medium — Application & light analysis</option>
+                      <option value="Hard">Hard — Scenario-based & synthesis</option>
+                    </select>
+                  )}
+                </Field>
               )}
             </FormField>
 

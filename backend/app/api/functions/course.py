@@ -1,7 +1,13 @@
+import json
+import threading
 from datetime import datetime
 from fastapi import HTTPException
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 from sqlalchemy import func
+
+# Serialises the check-then-insert window so concurrent registrations can't
+# both pass the seat check before either commits.
+_seat_lock = threading.Lock()
 
 from app.models.course import Course as CourseModel
 from app.models.registered_course import RegisteredCourse as RegisteredCourseModel
@@ -144,17 +150,30 @@ def create_course(db: Session, course: CourseCreate):
         semester = semester or config.current_semester
         year = year or config.current_year
     
+    # Normalize + validate the per-day schedule (falls back to legacy fields),
+    # then resolve rooms against the admin-managed registry.
+    norm_slots = _slots_from_course_create(course)
+    resolve_slot_rooms(db, norm_slots)
+
+    # Clash detection before inserting (per-day: room + instructor).
+    check_schedule_clash(
+        db,
+        semester=semester,
+        year=year,
+        slots=norm_slots,
+        instructor_id=course.instructor_id,
+    )
+
     new_course = CourseModel(
         name=course.name,
         instructor_id=course.instructor_id,
         semester=semester,
         year=year,
-        room_number=course.room_number,
-        schedule_days=course.schedule_days,
-        schedule_time=course.schedule_time,
         max_seats=course.max_seats,
         prerequisite_names=course.prerequisite_names,
     )
+    # Persist per-day rows + sync legacy summary columns.
+    apply_course_schedules(db, new_course, norm_slots)
     db.add(new_course)
     db.commit()
     db.refresh(new_course)
@@ -172,13 +191,13 @@ def get_all_courses_with_instructor(db: Session, skip: int, limit: int):
     
     courses = (
         db.query(CourseModel)
-        .options(joinedload(CourseModel.instructor))
+        .options(joinedload(CourseModel.instructor), selectinload(CourseModel.schedules))
         .offset(skip)
         .limit(limit)
         .all()
     )
     _attach_enrolled_counts(db, courses)
-    
+
     return {
         "items": courses,
         "total": total,
@@ -193,7 +212,7 @@ def get_current_semester_courses_with_instructor(db: Session, skip: int, limit: 
     
     query = (
         db.query(CourseModel)
-        .options(joinedload(CourseModel.instructor))
+        .options(joinedload(CourseModel.instructor), selectinload(CourseModel.schedules))
         .filter(
             CourseModel.is_active == True,
             CourseModel.semester == config.current_semester,
@@ -215,16 +234,58 @@ def get_current_semester_courses_with_instructor(db: Session, skip: int, limit: 
 
 async def update_course(db: Session, course_id: int, course: CourseUpdate):
     db_course = await get_course_by_id(db, course_id)
-    
+
     if course.instructor_id is not None:
         instructor = db.query(UserModel).filter(UserModel.id == course.instructor_id).first()
         if instructor is None:
             raise HTTPException(status_code=404, detail="Instructor not found")
-    
+
     updated_data = course.model_dump(exclude_unset=True)
+    schedules_provided = "schedules" in updated_data
+    incoming_schedules = updated_data.pop("schedules", None)
+    # Apply scalar fields (name, instructor, semester, legacy schedule fields, etc.)
     for key, value in updated_data.items():
         setattr(db_course, key, value)
-    
+
+    # Determine the effective per-day schedule after this update:
+    #  - schedules explicitly provided → use them
+    #  - else if legacy schedule fields were touched → re-derive from them
+    #  - else keep the course's existing per-day rows
+    if schedules_provided:
+        norm_slots = validate_and_normalize_slots(incoming_schedules or [])
+        resolve_slot_rooms(db, norm_slots)
+    elif "schedule_days" in updated_data or "schedule_time" in updated_data or "room_number" in updated_data:
+        norm_slots = _slots_from_course_create(db_course)
+        resolve_slot_rooms(db, norm_slots)
+    else:
+        # Unchanged schedule: rebuild slot dicts from the existing rows
+        # (check_schedule_clash expects dicts, not _course_day_slots tuples).
+        # No room re-resolution here — the rows are already canonical, and a
+        # room deactivated after booking must not break unrelated updates.
+        norm_slots = [
+            {
+                "day": s.day,
+                "room_id": s.room_id,
+                "room_number": s.room_number,
+                "schedule_time": s.schedule_time,
+            }
+            for s in (db_course.schedules or [])
+        ]
+
+    # Clash check using merged state (after applying updates)
+    check_schedule_clash(
+        db,
+        semester=db_course.semester,
+        year=db_course.year,
+        slots=norm_slots,
+        instructor_id=db_course.instructor_id,
+        exclude_course_id=course_id,
+    )
+
+    # Persist schedule rows only when the schedule actually changed.
+    if schedules_provided or "schedule_days" in updated_data or "schedule_time" in updated_data or "room_number" in updated_data:
+        apply_course_schedules(db, db_course, norm_slots)
+
     db.add(db_course)
     db.commit()
     db.refresh(db_course)
@@ -261,12 +322,288 @@ def get_courses_by_name(db: Session, course_name: str):
     )
 
 
+# ── Schedule Clash Detection (per-day) ─────────────────────────────
+
+# Weekdays a class can be scheduled on. Keep in sync with the frontend WEEK_DAYS.
+ALLOWED_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+
+def _parse_time_range(schedule_time: str) -> tuple[int, int] | None:
+    """Parse "HH:MM-HH:MM" → (start_minutes, end_minutes). None if unparseable."""
+    try:
+        parts = schedule_time.strip().split("-")
+        if len(parts) != 2:
+            return None
+        start_h, start_m = map(int, parts[0].strip().split(":"))
+        end_h, end_m = map(int, parts[1].strip().split(":"))
+        for h, m in ((start_h, start_m), (end_h, end_m)):
+            if not (0 <= h <= 23 and 0 <= m <= 59):
+                return None
+        return (start_h * 60 + start_m, end_h * 60 + end_m)
+    except Exception:
+        return None
+
+
+def _parse_days(schedule_days: str) -> set[str]:
+    """Parse JSON day string e.g. '["Mon","Wed"]' → {"Mon","Wed"}."""
+    try:
+        days = json.loads(schedule_days)
+        return {d.strip() for d in days if isinstance(d, str)}
+    except Exception:
+        return set()
+
+
+def _times_overlap(r1: tuple[int, int], r2: tuple[int, int]) -> bool:
+    """True if two [start, end) ranges overlap. Adjacent slots do NOT clash."""
+    return r1[0] < r2[1] and r2[0] < r1[1]
+
+
+def _course_day_slots(c: CourseModel) -> list[tuple[str, str | None, tuple[int, int]]]:
+    """Normalize a course's schedule to [(day, room, (start_min, end_min))].
+
+    Prefers the per-day `schedules` rows (source of truth); falls back to the
+    legacy schedule_days × schedule_time columns for courses not yet re-saved.
+    """
+    out: list[tuple[str, str | None, tuple[int, int]]] = []
+    slots = list(getattr(c, "schedules", None) or [])
+    if slots:
+        for s in slots:
+            tr = _parse_time_range(s.schedule_time or "")
+            if s.day and tr:
+                out.append((s.day.strip(), s.room_number, tr))
+        return out
+    # Legacy fallback: expand days × single time range.
+    if c.schedule_days and c.schedule_time:
+        tr = _parse_time_range(c.schedule_time)
+        if tr:
+            for d in _parse_days(c.schedule_days):
+                out.append((d, c.room_number, tr))
+    return out
+
+
+def validate_and_normalize_slots(slots_input) -> list[dict]:
+    """Validate incoming schedule slots → list of {day, room_number, schedule_time}.
+
+    Rules: 1-6 slots, one per weekday (no duplicate days), valid day, valid
+    "HH:MM-HH:MM" range with end after start. Raises HTTP 400 on any violation.
+    """
+    norm: list[dict] = []
+    seen_days: set[str] = set()
+    for s in slots_input:
+        if isinstance(s, dict):
+            day = (s.get("day") or "").strip()
+            room = s.get("room_number")
+            time = (s.get("schedule_time") or "").strip()
+        else:
+            day = (getattr(s, "day", "") or "").strip()
+            room = getattr(s, "room_number", None)
+            time = (getattr(s, "schedule_time", "") or "").strip()
+        room_id = s.get("room_id") if isinstance(s, dict) else getattr(s, "room_id", None)
+        if day not in ALLOWED_DAYS:
+            raise HTTPException(status_code=400, detail=f"Invalid schedule day: '{day}'")
+        if day in seen_days:
+            raise HTTPException(status_code=400, detail=f"Duplicate day in schedule: '{day}' (one session per day)")
+        tr = _parse_time_range(time)
+        if not tr:
+            raise HTTPException(status_code=400, detail=f"Invalid time for {day}: '{time}' (expected HH:MM-HH:MM)")
+        if tr[0] >= tr[1]:
+            raise HTTPException(status_code=400, detail=f"Invalid time for {day}: end must be after start")
+        seen_days.add(day)
+        norm.append({
+            "day": day,
+            "room_id": (int(room_id) if room_id is not None else None),
+            "room_number": (room.strip() if isinstance(room, str) and room.strip() else None),
+            "schedule_time": time,
+        })
+    if len(norm) > len(ALLOWED_DAYS):
+        raise HTTPException(status_code=400, detail="Too many schedule days")
+    return norm
+
+
+def resolve_slot_rooms(db: Session, norm_slots: list[dict]) -> None:
+    """Resolve each slot's room against the admin-managed registry (in place).
+
+    Rooms are registry-only: a slot may omit the room entirely, but any room
+    it names MUST be a registered, active room.
+    - room_id given → must exist and be active; room_number is set to the
+      registry name (kept in sync for legacy readers + the clash check).
+    - room_number given → linked to the matching registry room
+      (case-insensitive, name canonicalized). No match → 400; a match on a
+      deactivated room → 400.
+    """
+    from app.models.room import Room as RoomModel
+
+    for s in norm_slots:
+        rid = s.get("room_id")
+        if rid is not None:
+            room = db.query(RoomModel).filter(RoomModel.id == rid).first()
+            if room is None:
+                raise HTTPException(status_code=404, detail=f"Room id {rid} not found in the room registry")
+            if not room.is_active:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Room '{room.name}' is deactivated and cannot be scheduled ({s['day']})",
+                )
+            s["room_number"] = room.name
+        elif s.get("room_number"):
+            room = (
+                db.query(RoomModel)
+                .filter(func.lower(RoomModel.name) == s["room_number"].strip().lower())
+                .first()
+            )
+            if room is None:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Room '{s['room_number']}' is not in the room registry — "
+                    f"create it in Room Management first ({s['day']})",
+                )
+            if not room.is_active:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Room '{room.name}' is deactivated and cannot be scheduled ({s['day']})",
+                )
+            s["room_id"] = room.id
+            s["room_number"] = room.name
+
+
+def _sync_legacy_schedule_fields(course: CourseModel, norm_slots: list[dict]) -> None:
+    """Keep the legacy denormalized columns in sync from per-day slots so
+    backward-compatible readers (admin panel, audit, old clients) still work."""
+    if not norm_slots:
+        course.schedule_days = None
+        course.room_number = None
+        course.schedule_time = None
+        return
+    course.schedule_days = json.dumps([s["day"] for s in norm_slots])
+    rooms = {s["room_number"] for s in norm_slots if s["room_number"]}
+    times = {s["schedule_time"] for s in norm_slots}
+    course.room_number = (rooms.pop() if len(rooms) == 1 else (norm_slots[0]["room_number"] if rooms else None))
+    course.schedule_time = (times.pop() if len(times) == 1 else norm_slots[0]["schedule_time"])
+
+
+def apply_course_schedules(db: Session, course: CourseModel, norm_slots: list[dict]) -> None:
+    """Replace a course's per-day schedule rows and sync legacy columns."""
+    from app.models.course import CourseSchedule
+    course.schedules = [
+        CourseSchedule(
+            day=s["day"],
+            room_id=s.get("room_id"),
+            room_number=s["room_number"],
+            schedule_time=s["schedule_time"],
+        )
+        for s in norm_slots
+    ]
+    _sync_legacy_schedule_fields(course, norm_slots)
+
+
+def _slots_from_course_create(course) -> list[dict]:
+    """Derive normalized slots for a create/update payload.
+
+    Prefers the explicit per-day `schedules`; falls back to legacy
+    schedule_days × schedule_time so older API clients keep working.
+    """
+    if getattr(course, "schedules", None):
+        return validate_and_normalize_slots(course.schedules)
+    # Legacy payload → synthesize one slot per listed day with the single time.
+    days = _parse_days(course.schedule_days) if getattr(course, "schedule_days", None) else set()
+    time = (getattr(course, "schedule_time", None) or "").strip()
+    if days and time:
+        return validate_and_normalize_slots(
+            [{"day": d, "room_number": getattr(course, "room_number", None), "schedule_time": time} for d in days]
+        )
+    return []
+
+
+def check_schedule_clash(
+    db: Session,
+    semester: str,
+    year: int,
+    slots: list[dict],
+    instructor_id: int,
+    exclude_course_id: int | None = None,
+) -> None:
+    """
+    Raise HTTP 400 if any day's room or instructor is double-booked in the same
+    semester. Per-day: two courses only clash on a day they SHARE with overlapping
+    time. Checks room double-booking and instructor double-booking.
+    """
+    if not slots:
+        return
+
+    query = (
+        db.query(CourseModel)
+        .options(joinedload(CourseModel.schedules))
+        .filter(CourseModel.semester == semester, CourseModel.year == year)
+    )
+    if exclude_course_id is not None:
+        query = query.filter(CourseModel.id != exclude_course_id)
+
+    for c in query.all():
+        c_slots = _course_day_slots(c)
+        if not c_slots:
+            continue
+        for (c_day, c_room, c_time) in c_slots:
+            for ns in slots:
+                if ns["day"] != c_day:
+                    continue
+                n_time = _parse_time_range(ns["schedule_time"])
+                if not n_time or not _times_overlap(n_time, c_time):
+                    continue
+                n_room = ns.get("room_number")
+                if n_room and c_room and n_room.strip().lower() == c_room.strip().lower():
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Room clash: '{n_room}' is already booked for '{c.name}' on {c_day} at {c.schedule_time or _fmt(c_time)} ({semester} {year})",
+                    )
+                if instructor_id == c.instructor_id:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Instructor clash: instructor already teaches '{c.name}' on {c_day} at {_fmt(c_time)} ({semester} {year})",
+                    )
+
+
+def _fmt(tr: tuple[int, int]) -> str:
+    return f"{tr[0] // 60:02d}:{tr[0] % 60:02d}-{tr[1] // 60:02d}:{tr[1] % 60:02d}"
+
+
+def check_student_schedule_clash(db: Session, user_id: int, new_course: CourseModel) -> None:
+    """Raise HTTP 400 if the student's enrolled courses clash with new_course on
+    any shared day + overlapping time (per-day aware)."""
+    if not new_course.semester or not new_course.year:
+        return
+    new_slots = _course_day_slots(new_course)
+    if not new_slots:
+        return
+
+    existing_courses = (
+        db.query(CourseModel)
+        .options(joinedload(CourseModel.schedules))
+        .join(RegisteredCourseModel, RegisteredCourseModel.course_id == CourseModel.id)
+        .filter(
+            RegisteredCourseModel.user_id == user_id,
+            CourseModel.semester == new_course.semester,
+            CourseModel.year == new_course.year,
+            CourseModel.id != new_course.id,
+        )
+        .all()
+    )
+
+    for c in existing_courses:
+        for (c_day, _c_room, c_time) in _course_day_slots(c):
+            for (n_day, _n_room, n_time) in new_slots:
+                if n_day == c_day and _times_overlap(n_time, c_time):
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Schedule clash: '{new_course.name}' conflicts with your enrolled course '{c.name}' on {c_day} at {_fmt(c_time)}",
+                    )
+
+
 # ── Registration / Enrollment ──────────────────────────────────────
 
 def _check_seats(db: Session, course: CourseModel):
-    """Raise 400 if course is full."""
+    """Raise 400 if course is full. max_seats=0 means no seats available."""
     enrolled = _get_enrolled_count(db, course.id)
-    if course.max_seats and enrolled >= course.max_seats:
+    if course.max_seats is not None and enrolled >= course.max_seats:
         raise HTTPException(
             status_code=400,
             detail=f"Course is full ({enrolled}/{course.max_seats} seats taken)"
@@ -376,7 +713,14 @@ def create_registered_course(db: Session, registration: RegisteredCourseCreate):
 
 
 def self_register_for_course(db: Session, user_id: int, course_id: int):
-    """Student self-enrollment — checks seats + prerequisites."""
+    """Student self-enrollment — checks the registration window, seats + prerequisites."""
+    config = get_or_create_semester_config(db)
+    if not config.is_self_registration_open:
+        raise HTTPException(
+            status_code=403,
+            detail="Self-registration is currently closed for this semester",
+        )
+
     user = db.query(UserModel).filter(UserModel.id == user_id).first()
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
@@ -399,20 +743,21 @@ def self_register_for_course(db: Session, user_id: int, course_id: int):
     )
     if existing:
         raise HTTPException(status_code=400, detail="Already enrolled in this course")
-    
-    # Check seats
-    _check_seats(db, course)
-    
-    # Check prerequisites
+
+    # Check prerequisites and schedule outside the lock (read-only, no race risk)
     _check_prerequisites(db, user_id, course)
-    
-    new_registration = RegisteredCourseModel(
-        user_id=user_id,
-        course_id=course_id,
-    )
-    db.add(new_registration)
-    db.commit()
-    db.refresh(new_registration)
+    check_student_schedule_clash(db, user_id, course)
+
+    # Lock so seat check + insert is atomic (prevents TOCTOU race)
+    with _seat_lock:
+        _check_seats(db, course)
+        new_registration = RegisteredCourseModel(
+            user_id=user_id,
+            course_id=course_id,
+        )
+        db.add(new_registration)
+        db.commit()
+        db.refresh(new_registration)
     return new_registration
 
 def get_registered_courses_by_user(db: Session, user_id: int, skip: int, limit: int):

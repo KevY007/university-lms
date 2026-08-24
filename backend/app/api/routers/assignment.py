@@ -8,7 +8,7 @@ from app.api.functions import auth as auth_functions
 from app.api.functions import assignment as assignment_functions
 from app.api.functions import course as course_functions
 from app.api.functions import course_upload as upload_functions
-from app.api.functions import forensic_analyzer
+from app.api.functions import forensic_orchestrator
 
 from app.core.dependencies import get_db
 from app.core.rolechecker import RoleChecker
@@ -42,6 +42,9 @@ async def create_assignment(
     lock_after_deadline: bool = Form(True),
     total_marks: str = Form("2.00"),
     requires_handwriting: bool = Form(False),
+    requires_typed_plagiarism: bool = Form(False),
+    is_coding_assignment: bool = Form(False),
+    difficulty: Optional[str] = Form('Medium'),
     file: Optional[UploadFile] = File(default=None),
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
@@ -101,10 +104,21 @@ async def create_assignment(
         lock_after_deadline=lock_after_deadline,
         total_marks=total_marks,
         requires_handwriting=requires_handwriting,
+        requires_typed_plagiarism=requires_typed_plagiarism,
+        is_coding_assignment=is_coding_assignment,
+        difficulty=difficulty or 'Medium',
         assignment_file_id=assignment_file_id,
     )
 
-    return assignment_functions.create_assignment(db, assignment_data, current_user.id)
+    created = assignment_functions.create_assignment(db, assignment_data, current_user.id)
+    from app.utils.audit import log_audit
+    log_audit(
+        user_id=current_user.id, user_email=current_user.email, user_role=str(current_user.role),
+        action="CREATE", resource_type="ASSIGNMENT", resource_id=created.id,
+        resource_name=title, course_id=course_id,
+        details={"total_marks": str(total_marks), "difficulty": difficulty},
+    )
+    return created
 
 
 @router.get("/course/{course_id}/", response_model=list[AssignmentWithDetails])
@@ -163,6 +177,9 @@ async def update_assignment(
     lock_after_deadline: Optional[bool] = Form(None),
     total_marks: Optional[str] = Form(None),
     requires_handwriting: Optional[bool] = Form(None),
+    requires_typed_plagiarism: Optional[bool] = Form(None),
+    is_coding_assignment: Optional[bool] = Form(None),
+    difficulty: Optional[str] = Form(None),
     file: Optional[UploadFile] = File(default=None),
     remove_file: bool = Form(False),
     db: Session = Depends(get_db),
@@ -232,6 +249,12 @@ async def update_assignment(
         update_dict['total_marks'] = total_marks
     if requires_handwriting is not None:
         update_dict['requires_handwriting'] = requires_handwriting
+    if requires_typed_plagiarism is not None:
+        update_dict['requires_typed_plagiarism'] = requires_typed_plagiarism
+    if is_coding_assignment is not None:
+        update_dict['is_coding_assignment'] = is_coding_assignment
+    if difficulty is not None:
+        update_dict['difficulty'] = difficulty
     if should_update_file:
         update_dict['assignment_file_id'] = file_id_to_set
     
@@ -262,7 +285,14 @@ async def delete_assignment(
             detail="You can only delete assignments for your own courses"
         )
     
-    return await assignment_functions.delete_assignment(db, assignment_id)
+    result = await assignment_functions.delete_assignment(db, assignment_id)
+    from app.utils.audit import log_audit
+    log_audit(
+        user_id=current_user.id, user_email=current_user.email, user_role=str(current_user.role),
+        action="DELETE", resource_type="ASSIGNMENT", resource_id=assignment_id,
+        resource_name=db_assignment.title, course_id=db_assignment.course_id,
+    )
+    return result
 
 
 # Submission endpoints
@@ -286,32 +316,31 @@ async def create_assignment_submission(
     # Get assignment to check if forensics required
     assignment = await assignment_functions.get_assignment_by_id(db, submission.assignment_id)
 
-    # Queue forensic analysis as background task if required
-    if assignment.requires_handwriting:
-        # Create a new database session for the background task
-        from app.core.database import SessionLocal
-        from app.utils.task_manager import task_manager
-        import asyncio
-        import logging
-        logger = logging.getLogger(__name__)
+    from app.utils.audit import log_audit
+    log_audit(
+        user_id=current_user.id, user_email=current_user.email, user_role=str(current_user.role),
+        action="SUBMIT", resource_type="ASSIGNMENT", resource_id=submission.assignment_id,
+        resource_name=assignment.title, course_id=assignment.course_id,
+        details={"submission_id": new_submission.id},
+    )
 
+    # Queue forensic analysis as background task if required
+    from app.core.database import SessionLocal
+    from app.utils.task_manager import task_manager
+    import asyncio
+    import logging
+    logger = logging.getLogger(__name__)
+
+    if assignment.requires_handwriting:
         def run_forensics_background():
-            """Run forensic analysis in background with separate DB session"""
             bg_db = SessionLocal()
             try:
-                # Create new event loop for this thread
                 loop = asyncio.new_event_loop()
                 asyncio.set_event_loop(loop)
-
-                # Create and register the task
-                task = loop.create_task(forensic_analyzer.run_forensic_analysis(new_submission.id, bg_db))
+                task = loop.create_task(forensic_orchestrator.run_forensic_analysis(new_submission.id, bg_db))
                 task_manager.register_task(new_submission.id, task)
-
-                logger.info(f"[SUBMIT] 🚀 Forensic analysis task registered and started for submission {new_submission.id}")
-
-                # Run the task
+                logger.info(f"[SUBMIT] 🚀 Handwriting forensic analysis started for submission {new_submission.id}")
                 loop.run_until_complete(task)
-
             except asyncio.CancelledError:
                 logger.info(f"[FORENSICS] ⛔ Forensic analysis cancelled for submission {new_submission.id}")
             except Exception as e:
@@ -323,8 +352,30 @@ async def create_assignment_submission(
                     pass
                 bg_db.close()
 
-        # Add to FastAPI background tasks (non-blocking)
         background_tasks.add_task(run_forensics_background)
+
+    if assignment.requires_typed_plagiarism:
+        def run_text_plagiarism_background():
+            bg_db = SessionLocal()
+            try:
+                loop = asyncio.new_event_loop()
+                asyncio.set_event_loop(loop)
+                task = loop.create_task(forensic_orchestrator.run_text_plagiarism_analysis(new_submission.id, bg_db))
+                task_manager.register_task(new_submission.id, task)
+                logger.info(f"[SUBMIT] 🚀 Text plagiarism analysis started for submission {new_submission.id}")
+                loop.run_until_complete(task)
+            except asyncio.CancelledError:
+                logger.info(f"[TEXT_PLAGIARISM] ⛔ Text plagiarism analysis cancelled for submission {new_submission.id}")
+            except Exception as e:
+                logger.error(f"[TEXT_PLAGIARISM] ❌ Background text plagiarism analysis failed: {e}")
+            finally:
+                try:
+                    loop.close()
+                except:
+                    pass
+                bg_db.close()
+
+        background_tasks.add_task(run_text_plagiarism_background)
 
     return new_submission
 
@@ -443,7 +494,7 @@ async def grade_assignment_submission(
     )
 
 
-@router.get("/submissions/assignment/{assignment_id}/student/{student_id}/", response_model=AssignmentSubmissionWithDetails)
+@router.get("/submissions/assignment/{assignment_id}/student/{student_id}/", response_model=Optional[AssignmentSubmissionWithDetails])
 async def get_student_submission_for_assignment(
     assignment_id: int,
     student_id: int,
@@ -475,10 +526,7 @@ async def get_student_submission_for_assignment(
     
     if submission:
         return await assignment_functions.get_assignment_submission_with_details(db, submission.id)
-    raise HTTPException(
-        status_code=404,
-        detail="No submission found for this assignment"
-    )
+    return None  # 200 with null body — avoids browser console 404 noise for unsubmitted checks
 
 
 @router.delete("/submissions/{submission_id}/")

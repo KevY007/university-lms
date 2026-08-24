@@ -4,11 +4,27 @@ from typing import Optional, List
 from pydantic import BaseModel
 
 
+class CourseScheduleSlot(BaseModel):
+    """One weekday's class session: its own room + time range.
+
+    `schedule_time` is a "HH:MM-HH:MM" range (same format as the legacy field),
+    so a course can meet at different times / rooms on different days.
+    """
+    day: str                       # "Mon".."Sat"
+    room_id: int | None = None     # registry room (preferred; room_number mirrors its name)
+    room_number: str | None = None
+    schedule_time: str             # "HH:MM-HH:MM"
+
+    class Config:
+        from_attributes = True
+
+
 class CourseBase(BaseModel):
     name: str
     instructor_id: int
     semester: str | None = None
     year: int | None = None
+    # Legacy denormalized summary (kept in sync from `schedules`). Optional on input.
     room_number: str | None = None
     schedule_days: str | None = None
     schedule_time: str | None = None
@@ -17,7 +33,8 @@ class CourseBase(BaseModel):
 
 
 class CourseCreate(CourseBase):
-    pass
+    # Per-day schedule (source of truth). 1-6 slots, one per weekday.
+    schedules: Optional[List[CourseScheduleSlot]] = None
 
 
 class CourseUpdate(BaseModel):
@@ -31,6 +48,8 @@ class CourseUpdate(BaseModel):
     schedule_time: str | None = None
     max_seats: int | None = None
     prerequisite_names: str | None = None
+    # If provided, replaces the course's per-day schedule wholesale.
+    schedules: Optional[List[CourseScheduleSlot]] = None
 
 
 class Course(CourseBase):
@@ -38,6 +57,7 @@ class Course(CourseBase):
     is_active: bool
     created_at: datetime
     updated_at: datetime
+    schedules: List[CourseScheduleSlot] = []
 
     class Config:
         from_attributes = True

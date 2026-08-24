@@ -30,6 +30,7 @@ interface ScheduledEvent {
   endMinutes: number;
   startTimeStr: string;
   endTimeStr: string;
+  room: string | null;   // this day's room (per-day)
   // For overlap handling
   col?: number;
   colSpan?: number;
@@ -63,36 +64,38 @@ export default function SchedulePage() {
 
         const parsedEvents: ScheduledEvent[] = [];
         myCourses.forEach(course => {
-          if (!course.schedule_days || !course.schedule_time) return;
+          // Per-day slots (source of truth); fall back to legacy days × single time.
+          const slots = (course.schedules && course.schedules.length > 0)
+            ? course.schedules
+            : (course.schedule_days && course.schedule_time
+                ? (() => {
+                    try {
+                      const d = JSON.parse(course.schedule_days as string);
+                      return (Array.isArray(d) ? d : []).map((day: string) => ({
+                        day,
+                        schedule_time: course.schedule_time as string,
+                        room_number: course.room_number,
+                      }));
+                    } catch { return []; }
+                  })()
+                : []);
 
-          let days: string[] = [];
-          try {
-            days = JSON.parse(course.schedule_days);
-            if (!Array.isArray(days)) days = [course.schedule_days];
-          } catch {
-            days = [course.schedule_days];
-          }
-
-          const timeMatch = course.schedule_time.match(/(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})/);
-          if (timeMatch) {
+          slots.forEach((slot) => {
+            const day = normalizeDay(slot.day);
+            if (!DAYS.includes(day)) return;
+            const timeMatch = (slot.schedule_time || "").match(/(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})/);
+            if (!timeMatch) return;
             const [, startStr, endStr] = timeMatch;
-            const startMinutes = timeToMinutes(startStr);
-            const endMinutes = timeToMinutes(endStr);
-
-            days.forEach((rawDay: string) => {
-              const day = normalizeDay(rawDay);
-              if (DAYS.includes(day)) {
-                parsedEvents.push({
-                  course,
-                  day,
-                  startMinutes,
-                  endMinutes,
-                  startTimeStr: startStr,
-                  endTimeStr: endStr
-                });
-              }
+            parsedEvents.push({
+              course,
+              day,
+              startMinutes: timeToMinutes(startStr),
+              endMinutes: timeToMinutes(endStr),
+              startTimeStr: startStr,
+              endTimeStr: endStr,
+              room: slot.room_number ?? null,
             });
-          }
+          });
         });
 
         setEvents(parsedEvents);
@@ -263,7 +266,7 @@ export default function SchedulePage() {
                           </div>
                           <div className="text-[10px] text-gray-500 dark:text-gray-400 mt-1 flex flex-col gap-0.5">
                             <div className="flex items-center gap-1">
-                              <span className="bg-white/50 dark:bg-black/20 px-1 rounded truncate max-w-[60px]">{event.course.room_number || 'N/A'}</span>
+                              <span className="bg-white/50 dark:bg-black/20 px-1 rounded truncate max-w-[60px]">{event.room || 'N/A'}</span>
                             </div>
                             <div className="font-mono text-[9px] opacity-70">ID: {event.course.id}</div>
                           </div>
@@ -293,7 +296,7 @@ export default function SchedulePage() {
                         <span className="font-black text-sm">{e.course.name}</span>
                         <span className="text-xs font-mono bg-gray-100 dark:bg-slate-700 px-2 py-1 rounded">{e.startTimeStr}</span>
                       </div>
-                      <div className="text-xs text-gray-500 mt-1">Room: {e.course.room_number} · Prof. {e.course.instructor?.last_name}</div>
+                      <div className="text-xs text-gray-500 mt-1">Room: {e.room || 'N/A'} · Prof. {e.course.instructor?.last_name}</div>
                     </CardBox>
                   ))}
                 </div>

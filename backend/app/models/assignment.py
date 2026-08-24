@@ -19,7 +19,10 @@ class Assignment(ConcreteDataModel):
     total_marks = Column(Numeric(10, 2), nullable=False, default=2.00)
     assignment_file_id = Column(Integer, ForeignKey("course_uploads.id"), nullable=True)
     requires_handwriting = Column(Boolean, default=False, nullable=False)
-    
+    requires_typed_plagiarism = Column(Boolean, default=False, nullable=False)
+    is_coding_assignment = Column(Boolean, default=False, nullable=False)
+    difficulty = Column(String(20), nullable=True, default='Medium')  # Easy, Medium, Hard
+
     # Relationships
     course = relationship("Course", foreign_keys=[course_id])
     created_by = relationship("User", foreign_keys=[created_by_id])
