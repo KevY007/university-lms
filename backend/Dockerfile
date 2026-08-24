@@ -10,7 +10,7 @@ ENV ENVIRONMENT=production
 ENV PORT=7860
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        libpq-dev gcc libc6-dev python3-dev libgl1 libglib2.0-0 tesseract-ocr \
+        libpq-dev gcc libc6-dev python3-dev libglib2.0-0 tesseract-ocr \
     && rm -rf /var/lib/apt/lists/*
 
 RUN useradd -m -u 1000 user

@@ -1,0 +1,41 @@
+# Virtualenv — MUST be excluded. `COPY . .` runs after `uv sync` builds /app/.venv,
+# so copying a host venv over it replaces the container's Linux venv and breaks the image.
+.venv
+venv
+env
+
+# Python bytecode / caches
+__pycache__/
+*.py[cod]
+*.egg-info/
+.ruff_cache/
+.mypy_cache/
+
+# Tests & coverage artifacts — not needed at runtime (image installs with --no-dev)
+.pytest_cache/
+htmlcov/
+.coverage
+coverage.xml
+tests/
+
+# Local runtime data — production uses Supabase Storage + pgvector
+data/
+chroma_db/
+
+# Secrets — provided as Space secrets, never baked into the image
+.env
+.env.*
+!.env.example
+
+# Local dev helpers, not used inside the container
+start.sh
+start.cmd
+migrate.sh
+migrate.cmd
+.pre-commit-config.yaml
+
+# VCS / editor
+.git
+.gitignore
+.vscode/
+.idea/
