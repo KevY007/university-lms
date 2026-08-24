@@ -74,7 +74,6 @@ dependencies = [
     "pymupdf>=1.24.0",
     "transformers>=4.57.0",
     "torch>=2.9.0,<2.10",
-    "torchvision>=0.24,<0.25",
     "scikit-learn>=1.6.0",
     "pytesseract>=0.3.10",
     "google-generativeai>=0.8.6",
@@ -104,7 +103,8 @@ explicit = true
 # Linux-only, and torch only. The Docker image is Linux, so it gets the CPU build
 # instead of the default CUDA one (which drags in ~3 GB of nvidia-*/triton wheels that
 # can never run on a CPU-only Space). Windows/macOS keep the PyPI build for local dev.
-# torchvision is deliberately NOT pinned here: the CPU index has no linux-x86_64 wheel
-# for it, and pinning it makes `uv sync --locked` fail inside the Docker build.
+# torchvision is not a dependency at all: its only importer is the disabled MobileNet
+# branch, and PyPI's build links against the CUDA torch ABI, so mixing it with torch+cpu
+# fails at import with "operator torchvision::nms does not exist".
 [tool.uv.sources]
 torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
