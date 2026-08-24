@@ -121,7 +121,7 @@ def parse_outline(outline_text: str) -> dict:
 
     logger.info("[OutlineParser] Sending %d chars to Groq…", len(outline_text))
     response = client.chat.completions.create(
-        model="llama-3.3-70b-versatile",
+        model="openai/gpt-oss-120b",
         messages=[{"role": "user", "content": prompt}],
         temperature=0.2,
         max_tokens=4096,

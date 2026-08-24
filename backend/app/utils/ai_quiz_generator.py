@@ -41,7 +41,7 @@ class QuizGenerator:
 
         print("[AI Quiz Generator] Initializing Groq LLM...")
         self.llm = ChatGroq(
-            model="llama-3.3-70b-versatile",
+            model="openai/gpt-oss-120b",
             api_key=self.groq_api_key
         )
         print("[AI Quiz Generator] LLM initialized")

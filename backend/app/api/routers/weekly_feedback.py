@@ -75,7 +75,7 @@ def _run_sentiment(text: str) -> Optional[float]:
     try:
         client = Groq(api_key=key)
         resp = client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model="openai/gpt-oss-120b",
             messages=[{
                 "role": "user",
                 "content": (
@@ -83,7 +83,9 @@ def _run_sentiment(text: str) -> Optional[float]:
                     f"to 1.0 (very positive). Reply with only a decimal number.\n\nText: {text}"
                 ),
             }],
-            max_tokens=10,
+            # 256 not 10: gpt-oss reasons before emitting, and a tiny budget
+            # returns empty content, which float() then rejects.
+            max_tokens=256,
         )
         return float(resp.choices[0].message.content.strip())
     except Exception:
@@ -100,7 +102,7 @@ def _run_ai_summary(texts: list[str], confidence_label: str, week_label: str) ->
         combined = "\n- ".join(texts[:20])
         client = Groq(api_key=key)
         resp = client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model="openai/gpt-oss-120b",
             messages=[{
                 "role": "user",
                 "content": (

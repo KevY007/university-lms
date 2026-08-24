@@ -25,7 +25,7 @@ class AssignmentGenerator:
 
         print("[AI Assignment Generator] Initializing Groq LLM...")
         self.llm = ChatGroq(
-            model="llama-3.3-70b-versatile",
+            model="openai/gpt-oss-120b",
             api_key=self.groq_api_key
         )
         print("[AI Assignment Generator] LLM initialized")

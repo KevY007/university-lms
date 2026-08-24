@@ -215,10 +215,12 @@ async def _run_sentiment(text: str) -> float:
             f"Review: {text[:500]}"
         )
         resp = client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model="openai/gpt-oss-120b",
             messages=[{"role": "user", "content": prompt}],
             temperature=0.0,
-            max_tokens=10,
+            # 256 not 10: gpt-oss reasons before emitting, and a tiny budget
+            # returns empty content, which float() then rejects.
+            max_tokens=256,
         )
         raw = resp.choices[0].message.content.strip()
         val = float(raw)
@@ -245,7 +247,7 @@ async def _run_ai_course_summary(reviews: list) -> str:
             f"Reviews:\n{blob}"
         )
         resp = client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model="openai/gpt-oss-120b",
             messages=[{"role": "user", "content": prompt}],
             temperature=0.3,
             max_tokens=200,

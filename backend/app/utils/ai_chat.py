@@ -141,7 +141,7 @@ def _get_llm():
     api_key = os.environ.get("GROQ_API_KEY")
     if not api_key:
         raise ValueError("GROQ_API_KEY not found")
-    return ChatGroq(model="llama-3.3-70b-versatile", api_key=api_key)
+    return ChatGroq(model="openai/gpt-oss-120b", api_key=api_key)
 
 
 def _is_teacher_role(user_role: str) -> bool:
