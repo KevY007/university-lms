@@ -1,5 +1,6 @@
 from fastapi import HTTPException
 from passlib.context import CryptContext
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.user import User as UserModel
@@ -9,7 +10,12 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
 async def get_user_by_email(db: Session, email: str):
-    return db.query(UserModel).filter(UserModel.email == email).first()
+    """Global lookup: emails are unique across the whole platform (one account = one
+    institution), so this deliberately ignores tenant scoping."""
+    from app.core.tenancy import unscoped
+
+    with unscoped(db):
+        return db.query(UserModel).filter(func.lower(UserModel.email) == (email or "").strip().lower()).first()
 
 
 async def get_user_by_id(db: Session, user_id: int):
@@ -19,6 +25,45 @@ async def get_user_by_id(db: Session, user_id: int):
     return db_user
 
 
+def logo_url(institution) -> str | None:
+    """Public URL of an institution's logo (served unauthenticated for the branded login)."""
+    if institution is None or not institution.logo_key:
+        return None
+    stamp = int(institution.updated_at.timestamp()) if institution.updated_at else 0
+    return f"/public/institutions/{institution.slug}/logo?v={stamp}"
+
+
+def build_me(db: Session, user: UserModel) -> dict:
+    """Current-user payload: profile + institution branding + flags the UI needs."""
+    from app.core.tenancy import IMPERSONATOR_ID, unscoped
+    from app.models.institution import Institution
+
+    institution = None
+    if user.institution_id is not None:
+        with unscoped(db):
+            institution = db.query(Institution).filter(Institution.id == user.institution_id).first()
+    return {
+        "id": user.id,
+        "email": user.email,
+        "first_name": user.first_name,
+        "last_name": user.last_name,
+        "role": user.role,
+        "is_active": user.is_active,
+        "is_platform_admin": bool(user.is_platform_admin),
+        "must_change_password": bool(user.must_change_password),
+        "institution_id": user.institution_id,
+        "institution": (
+            {"id": institution.id, "name": institution.name, "slug": institution.slug, "logo_url": logo_url(institution)}
+            if institution
+            else None
+        ),
+        "impersonated_by": IMPERSONATOR_ID.get(),
+        "created_at": user.created_at,
+        "updated_at": user.updated_at,
+        "last_login_at": user.last_login_at,
+    }
+
+
 def create_new_user(db: Session, user: UserCreate):
     from app.utils.constant.globals import UserRole
     
@@ -26,7 +71,7 @@ def create_new_user(db: Session, user: UserCreate):
     user_role = user.role if user.role is not None else UserRole.STUDENT
     
     new_user = UserModel(
-        email=user.email,
+        email=(user.email or "").strip().lower(),
         password=hashed_password,
         first_name=user.first_name,
         last_name=user.last_name,

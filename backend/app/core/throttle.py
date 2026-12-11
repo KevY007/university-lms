@@ -41,5 +41,42 @@ def enforce_ai_limit(user_id: int, bucket: str, window_s: float = 60.0) -> None:
     q.append(now)
 
 
-def reset() -> None:
+
+
+# ── per-IP limits for unauthenticated endpoints (login, signup, invites) ────────
+
+_ip_hits: Dict[Tuple[str, str], Deque[float]] = defaultdict(deque)
+
+
+def client_ip(request) -> str:
+    """Best-effort client address (first X-Forwarded-For hop when behind a proxy)."""
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def enforce_ip_limit(request, bucket: str, limit: int, window_s: float = 60.0) -> None:
+    """429 when one address calls an unauthenticated endpoint more than ``limit`` times per window.
+
+    Test hook: set env ``IP_LIMITS_DISABLED=1`` to switch it off."""
+    if limit <= 0 or os.environ.get("IP_LIMITS_DISABLED") == "1":
+        return
+    ip = client_ip(request)
+    now = time.monotonic()
+    q = _ip_hits[(bucket, ip)]
+    while q and now - q[0] > window_s:
+        q.popleft()
+    if len(q) >= limit:
+        retry = int(window_s - (now - q[0])) + 1
+        raise HTTPException(
+            status_code=429,
+            detail="Too many attempts. Please wait a moment and try again.",
+            headers={"Retry-After": str(retry)},
+        )
+    q.append(now)
+
+
+def reset() -> None:  # noqa: F811 - extends the earlier reset
     _hits.clear()
+    _ip_hits.clear()

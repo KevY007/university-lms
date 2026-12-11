@@ -1,9 +1,9 @@
 from sqlalchemy import Boolean, Column, Date, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 
-from .common import ConcreteDataModel
+from .common import ConcreteDataModel, TenantMixin
 
 
-class WeeklyCourseFeedback(ConcreteDataModel):
+class WeeklyCourseFeedback(TenantMixin, ConcreteDataModel):
     """
     One feedback entry per student per course per week.
     week_start is the Monday (ISO date) of the class week.

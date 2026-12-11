@@ -1,10 +1,10 @@
 from sqlalchemy import Boolean, Column, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import relationship
 
-from .common import ConcreteDataModel
+from .common import ConcreteDataModel, TenantMixin
 
 
-class MediaComment(ConcreteDataModel):
+class MediaComment(TenantMixin, ConcreteDataModel):
     __tablename__ = "media_comments"
 
     upload_id           = Column(Integer, ForeignKey("course_uploads.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -24,7 +24,7 @@ class MediaComment(ConcreteDataModel):
         return f"MediaComment(id={self.id}, upload={self.upload_id}, author={self.author_id})"
 
 
-class MediaCommentLike(ConcreteDataModel):
+class MediaCommentLike(TenantMixin, ConcreteDataModel):
     __tablename__ = "media_comment_likes"
     __table_args__ = (UniqueConstraint("comment_id", "user_id", name="uq_media_comment_like"),)
 
@@ -32,7 +32,7 @@ class MediaCommentLike(ConcreteDataModel):
     user_id    = Column(Integer, ForeignKey("users.id",          ondelete="CASCADE"), nullable=False, index=True)
 
 
-class MediaCommentReport(ConcreteDataModel):
+class MediaCommentReport(TenantMixin, ConcreteDataModel):
     __tablename__ = "media_comment_reports"
     __table_args__ = (UniqueConstraint("comment_id", "user_id", name="uq_media_comment_report"),)
 

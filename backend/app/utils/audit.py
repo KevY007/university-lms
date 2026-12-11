@@ -21,6 +21,8 @@ def log_audit(
     course_id: Optional[int] = None,
     details: Optional[Dict[str, Any]] = None,
     ip_address: Optional[str] = None,
+    institution_id: Optional[int] = None,
+    platform: bool = False,
 ) -> None:
     """
     Write an audit log entry in an independent DB transaction.
@@ -29,8 +31,11 @@ def log_audit(
     Resource types: USER, COURSE, QUIZ, ASSIGNMENT, UPLOAD, EXAM, CHAT_SESSION
     """
     try:
-        from app.core.database import SessionLocal
+        from sqlalchemy import select
+
+        from app.core import database
         from app.models.audit_log import AuditLog
+        from app.models.user import User
 
         # Callers often pass str(user.role), which for the str-Enum renders as
         # "UserRole.ADMIN". Store the clean value ("Admin") so UI role badges
@@ -40,7 +45,27 @@ def log_audit(
         if user_role and user_role.isupper():
             user_role = user_role.capitalize()
 
+        from app.core.tenancy import IMPERSONATOR_ID
+
+        db = database.SessionLocal()
+        try:
+            # The audit row belongs to the acting user's institution; platform-level actions
+            # (``platform=True``) are stored with no institution.
+            if platform:
+                institution_id = None
+            elif institution_id is None and user_id is not None:
+                institution_id = db.execute(
+                    select(User.institution_id).where(User.id == user_id)
+                ).scalar_one_or_none()
+            impersonator = IMPERSONATOR_ID.get()
+            if impersonator is not None:
+                details = {**(details or {}), "impersonated_by": impersonator}
+        except Exception:
+            db.close()
+            raise
+
         record = AuditLog(
+            institution_id=institution_id,
             user_id=user_id,
             user_email=user_email,
             user_role=user_role,
@@ -52,7 +77,6 @@ def log_audit(
             details=details,
             ip_address=ip_address,
         )
-        db = SessionLocal()
         try:
             db.add(record)
             db.commit()

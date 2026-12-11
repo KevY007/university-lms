@@ -26,7 +26,8 @@ import os
 import re
 import time
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from contextvars import ContextVar
+from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
 from fastapi import HTTPException
@@ -91,6 +92,38 @@ class LLMResult:
     @property
     def model_id(self) -> str:
         return f"{self.provider}:{self.model}"
+
+
+# ── Usage attribution (per institution) ───────────────────────────────────────
+
+_usage_ctx: ContextVar[Optional[Tuple[int, int]]] = ContextVar("llm_usage_ctx", default=None)
+
+
+def set_usage_context(institution_id: int, user_id: Optional[int]) -> None:
+    """Attribute subsequent LLM calls in this request to an institution (for quotas/usage)."""
+    _usage_ctx.set((institution_id, user_id or 0))
+
+
+def clear_usage_context() -> None:
+    _usage_ctx.set(None)
+
+
+def _record_usage(task: str, model_id: str) -> None:
+    ctx = _usage_ctx.get()
+    if not ctx:
+        return
+    try:
+        from app.core import database
+        from app.models.institution import AiUsage
+
+        db = database.SessionLocal()
+        try:
+            db.add(AiUsage(institution_id=ctx[0], user_id=ctx[1] or None, task=task, model=model_id))
+            db.commit()
+        finally:
+            db.close()
+    except Exception as exc:  # never fail an AI answer because accounting failed
+        logger.warning("[LLM] could not record usage: %s", exc)
 
 
 # ── Token helpers ─────────────────────────────────────────────────────────────
@@ -379,6 +412,7 @@ def complete(
                 latency = time.monotonic() - t0
                 attempts.append({"model": ref.id, "status": "ok", "latency_s": round(latency, 2)})
                 logger.info("[LLM] task=%s model=%s ok in %.1fs (attempts=%d)", task, ref.id, latency, len(attempts))
+                _record_usage(task, ref.id)
                 return LLMResult(text=text, provider=ref.provider, model=ref.model, latency_s=latency, attempts=attempts)
             except _Retryable as e:
                 status = e.status

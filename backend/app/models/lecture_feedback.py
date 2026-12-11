@@ -1,8 +1,8 @@
 from sqlalchemy import Column, Integer, Float, String, Text, ForeignKey, UniqueConstraint
-from .common import ConcreteDataModel
+from .common import ConcreteDataModel, TenantMixin
 
 
-class LectureFeedback(ConcreteDataModel):
+class LectureFeedback(TenantMixin, ConcreteDataModel):
     __tablename__ = "lecture_feedbacks"
     __table_args__ = (
         UniqueConstraint("student_id", "upload_id", name="uq_one_feedback_per_lecture"),

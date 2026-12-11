@@ -1,9 +1,10 @@
 from sqlalchemy import Column, DateTime, ForeignKey, Integer, JSON, String, func
 
 from app.core.database import Base
+from app.models.common import OptionalTenantMixin
 
 
-class AuditLog(Base):
+class AuditLog(OptionalTenantMixin, Base):
     __tablename__ = "audit_logs"
 
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)

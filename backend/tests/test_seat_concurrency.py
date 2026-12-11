@@ -41,7 +41,19 @@ def file_db(tmp_path):
         connect_args={"check_same_thread": False},
     )
     Base.metadata.create_all(bind=engine)
-    Session = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    _Base = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+
+    def Session():
+        """Sessions share one default institution so created rows are stamped with it."""
+        s = _Base()
+        s.info["default_tenant"] = 1
+        return s
+
+    from app.models.institution import Institution
+    seed = _Base()
+    seed.add(Institution(id=1, name="Default Institution", slug="default"))
+    seed.commit()
+    seed.close()
     yield Session
     Base.metadata.drop_all(bind=engine)
 

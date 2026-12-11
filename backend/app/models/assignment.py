@@ -4,10 +4,10 @@ from sqlalchemy.orm import relationship
 from app.core.database import Base
 from app.models.course import Course
 from app.models.user import User
-from .common import ConcreteDataModel
+from .common import ConcreteDataModel, TenantMixin
 
 
-class Assignment(ConcreteDataModel):
+class Assignment(TenantMixin, ConcreteDataModel):
     __tablename__ = "assignments"
 
     course_id = Column(Integer, ForeignKey("courses.id"), nullable=False)
@@ -34,7 +34,7 @@ class Assignment(ConcreteDataModel):
         return f"Assignment(id={self.id}, course_id={self.course_id}, title={self.title})"
 
 
-class AssignmentSubmission(ConcreteDataModel):
+class AssignmentSubmission(TenantMixin, ConcreteDataModel):
     __tablename__ = "assignment_submissions"
 
     assignment_id = Column(Integer, ForeignKey("assignments.id"), nullable=False)

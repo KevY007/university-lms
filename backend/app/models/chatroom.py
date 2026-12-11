@@ -4,9 +4,10 @@ from sqlalchemy import (
 from sqlalchemy.orm import relationship
 
 from app.core.database import Base
+from app.models.common import TenantMixin
 
 
-class ChatRoomMessage(Base):
+class ChatRoomMessage(TenantMixin, Base):
     __tablename__ = "chatroom_messages"
 
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
@@ -41,7 +42,7 @@ class ChatRoomMessage(Base):
     poll = relationship("ChatRoomPoll", foreign_keys=[poll_id])
 
 
-class ChatRoomPoll(Base):
+class ChatRoomPoll(TenantMixin, Base):
     __tablename__ = "chatroom_polls"
 
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
@@ -58,7 +59,7 @@ class ChatRoomPoll(Base):
     creator = relationship("User", foreign_keys=[created_by_id])
 
 
-class ChatRoomPollVote(Base):
+class ChatRoomPollVote(TenantMixin, Base):
     __tablename__ = "chatroom_poll_votes"
 
     id = Column(Integer, primary_key=True, autoincrement=True)

@@ -15,14 +15,15 @@ from app.models.admin import UserAdmin
 from app.api.routers.main_router import router
 from app.core.settings import config
 from app.utils.env import SECRET_KEY
+from app.core.impersonation import ImpersonationAuditMiddleware
 
 def init_routers(app_: FastAPI) -> None:
     app_.include_router(router)
-    admin = Admin(app_, engine)
-    if config.ENVIRONMENT == "production":
-        pass
-    else:
-    	admin.add_view(UserAdmin)
+    # SQLAdmin has no authentication of its own and shows every institution's rows, so it is
+    # only mounted in development.
+    if config.ENVIRONMENT == "development":
+        admin = Admin(app_, engine)
+        admin.add_view(UserAdmin)
 
 # CORS origins - when allow_credentials=True, we cannot use "*"
 # We need to specify actual origins. For development, we allow common localhost ports
@@ -50,6 +51,7 @@ else:
 
 def make_middleware() -> List[Middleware]:
     middleware = [
+        Middleware(ImpersonationAuditMiddleware),
         Middleware(
             SessionMiddleware,
             secret_key=SECRET_KEY

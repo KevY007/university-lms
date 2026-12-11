@@ -100,6 +100,25 @@ def collection_exists(upload_id: int) -> bool:
     return d.exists() and any(d.iterdir())
 
 
+def delete_embeddings(upload_id: int) -> None:
+    """Remove an upload's vector index (best effort; used when an institution is deleted)."""
+    try:
+        if USE_PGVECTOR:
+            from sqlalchemy import text
+
+            with _get_engine().begin() as conn:
+                conn.execute(
+                    text("DELETE FROM langchain_pg_collection WHERE name = :n"),
+                    {"n": _collection_name(upload_id)},
+                )
+        else:
+            import shutil
+
+            shutil.rmtree(get_embed_dir(upload_id), ignore_errors=True)
+    except Exception as e:  # never block a deletion on index cleanup
+        logger.warning("[EmbeddingStore] could not delete embeddings for upload %s: %s", upload_id, e)
+
+
 def _load_pdf_splits(pdf_path: str, upload_id: int | None = None, file_name: str | None = None):
     """Load a PDF into overlapping chunks tagged with their source (file name + page)."""
     from langchain_community.document_loaders import PyPDFLoader

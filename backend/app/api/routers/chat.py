@@ -16,7 +16,7 @@ from app.api.functions import course as course_functions
 from app.api.functions import course_upload as upload_functions
 from app.core import llm
 from app.core.dependencies import get_db
-from app.core.throttle import enforce_ai_limit
+from app.core.ai_access import enforce_ai_access
 from app.core.storage import get_storage
 from app.models.chat import ChatMessage, ChatSession
 from app.models.course import Course as CourseModel
@@ -204,7 +204,7 @@ def send_message(
 ):
     """Send a message and receive the AI tutor response, with citations to the course material."""
     _require_course_access(db, course_id, current_user)
-    enforce_ai_limit(current_user.id, "chat")
+    enforce_ai_access(db, current_user, "chat")
 
     if not body.content.strip():
         raise HTTPException(status_code=400, detail="Message cannot be empty")

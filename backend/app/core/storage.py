@@ -24,9 +24,31 @@ from fastapi import UploadFile
 logger = logging.getLogger(__name__)
 
 
+def tenant_key(institution_id: Optional[int], key: str) -> str:
+    """Prefix a storage key with the owning institution (``i<id>/``). Keys written before
+    multi-institution support have no prefix and stay valid."""
+    key = key.replace("\\", "/").lstrip("/")
+    if institution_id is None or key.startswith(f"i{institution_id}/"):
+        return key
+    return f"i{institution_id}/{key}"
+
+
+def key_institution(key: str) -> Optional[int]:
+    """Institution id encoded in a key's ``i<id>/`` prefix (also after a leading ``data/``)."""
+    normalized = (key or "").replace("\\", "/").lstrip("/")
+    if normalized.startswith("data/"):
+        normalized = normalized[len("data/"):]
+    head = normalized.split("/", 1)[0]
+    if head.startswith("i") and head[1:].isdigit():
+        return int(head[1:])
+    return None
+
+
 class StorageProvider(ABC):
     @abstractmethod
-    async def save(self, file: UploadFile, course_id: int, upload_id: int) -> str:
+    async def save(
+        self, file: UploadFile, course_id: int, upload_id: int, institution_id: Optional[int] = None
+    ) -> str:
         """Persist file and return the location string stored in DB."""
 
     @abstractmethod
@@ -44,6 +66,10 @@ class StorageProvider(ABC):
     def delete(self, location: str) -> None:
         """Remove the file at *location*."""
 
+    @abstractmethod
+    def delete_prefix(self, prefix: str) -> None:
+        """Remove every object under *prefix* (used when an institution is deleted)."""
+
     def get_signed_url(self, location: str, expires_in: int = 3600) -> Optional[str]:
         """Return a URL the browser can fetch directly. Local provider returns
         None so callers fall back to streaming via the API."""
@@ -58,17 +84,26 @@ class LocalStorageProvider(StorageProvider):
     def __init__(self, base_dir: Path) -> None:
         self._base = base_dir
 
-    async def save(self, file: UploadFile, course_id: int, upload_id: int) -> str:
+    async def save(
+        self, file: UploadFile, course_id: int, upload_id: int, institution_id: Optional[int] = None
+    ) -> str:
         ext = Path(file.filename).suffix if file.filename else ""
-        rel = f"data/course_uploads/{course_id}/{upload_id}{ext}"
-        abs_path = self._base / rel
+        rel = "data/" + tenant_key(institution_id, f"course_uploads/{course_id}/{upload_id}{ext}")
+        abs_path = self._safe(rel)
         abs_path.parent.mkdir(parents=True, exist_ok=True)
         abs_path.write_bytes(await file.read())
         await file.seek(0)
         return rel
 
+    def _safe(self, location: str) -> Path:
+        """Path under the storage root; refuses anything that escapes it (``..``, absolute)."""
+        candidate = (self._base / location).resolve()
+        if not candidate.is_relative_to(self._base.resolve()):
+            raise ValueError("Storage key escapes the storage root")
+        return candidate
+
     def save_path(self, local_path: Path, key: str, content_type: Optional[str] = None) -> str:
-        dest = self._base / key
+        dest = self._safe(key)
         dest.parent.mkdir(parents=True, exist_ok=True)
         src = Path(local_path)
         if dest.resolve() != src.resolve():
@@ -78,6 +113,8 @@ class LocalStorageProvider(StorageProvider):
     def resolve(self, location: str) -> Optional[Path]:
         """Local path for ``location``. Uploads are saved under ``data/`` while callers
         often pass the bare key (``course_uploads/…``, as Supabase keys look), so try both."""
+        if ".." in Path(location.replace("\\", "/")).parts:
+            return None
         direct = self._base / location
         if direct.exists():
             return direct
@@ -92,6 +129,20 @@ class LocalStorageProvider(StorageProvider):
         path = self.resolve(location)
         if path and path.exists():
             path.unlink()
+
+    def delete_prefix(self, prefix: str) -> None:
+        import shutil as _shutil
+
+        normalized = prefix.replace("\\", "/").strip("/")
+        if not normalized or ".." in normalized.split("/"):
+            return
+        for root in (self._base / normalized, self._base / "data" / normalized):
+            try:
+                target = root.resolve()
+            except OSError:
+                continue
+            if target.is_relative_to(self._base.resolve()) and target.is_dir() and target != self._base.resolve():
+                _shutil.rmtree(target, ignore_errors=True)
 
 
 class SupabaseStorageProvider(StorageProvider):
@@ -118,9 +169,11 @@ class SupabaseStorageProvider(StorageProvider):
     def _object_url(self, location: str) -> str:
         return f"{self._url}/storage/v1/object/{self._bucket}/{location}"
 
-    async def save(self, file: UploadFile, course_id: int, upload_id: int) -> str:
+    async def save(
+        self, file: UploadFile, course_id: int, upload_id: int, institution_id: Optional[int] = None
+    ) -> str:
         ext = Path(file.filename).suffix if file.filename else ""
-        key = f"course_uploads/{course_id}/{upload_id}{ext}"
+        key = tenant_key(institution_id, f"course_uploads/{course_id}/{upload_id}{ext}")
         data = await file.read()
         await file.seek(0)
         mime = file.content_type or "application/octet-stream"
@@ -173,6 +226,28 @@ class SupabaseStorageProvider(StorageProvider):
         cached = self._cache / f"{cache_key}{ext}"
         if cached.exists():
             cached.unlink()
+
+    def delete_prefix(self, prefix: str) -> None:
+        prefix = prefix.strip("/")
+        if not prefix:
+            return
+        listing = requests.post(
+            f"{self._url}/storage/v1/object/list/{self._bucket}",
+            headers={**self._headers, "Content-Type": "application/json"},
+            json={"prefix": prefix, "limit": 1000, "offset": 0},
+            timeout=30,
+        )
+        if listing.status_code >= 400:
+            logger.warning("Supabase list failed [%s]: %s", listing.status_code, listing.text)
+            return
+        for entry in listing.json():
+            name = entry.get("name")
+            if not name:
+                continue
+            if entry.get("id") is None:  # a folder: recurse
+                self.delete_prefix(f"{prefix}/{name}")
+            else:
+                self.delete(f"{prefix}/{name}")
 
     def get_signed_url(self, location: str, expires_in: int = 3600) -> Optional[str]:
         if not location:

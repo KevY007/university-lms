@@ -3,10 +3,10 @@
 from sqlalchemy import Column, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import relationship
 
-from .common import ConcreteDataModel
+from .common import ConcreteDataModel, TenantMixin
 
 
-class Announcement(ConcreteDataModel):
+class Announcement(TenantMixin, ConcreteDataModel):
     __tablename__ = "announcements"
     __table_args__ = (Index("idx_announcements_course_created", "course_id", "created_at"),)
 

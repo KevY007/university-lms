@@ -18,9 +18,9 @@ from uuid import uuid4
 
 from app.core import llm
 from app.core.dependencies import get_db
-from app.core.throttle import enforce_ai_limit
+from app.core.ai_access import enforce_ai_access
 from app.core.settings import config
-from app.core.storage import get_storage
+from app.core.storage import get_storage, tenant_key
 from app.utils.constant.globals import UserRole
 
 
@@ -397,7 +397,7 @@ async def generate_quiz(
             status_code=403,
             detail="Only faculty can generate quizzes"
         )
-    enforce_ai_limit(current_user.id, "generate")
+    enforce_ai_access(db, current_user, "generate")
 
     # Get the course upload (PDF file)
     try:
@@ -564,7 +564,7 @@ async def generate_assignment(
             status_code=403,
             detail="Only faculty members can generate assignments"
         )
-    enforce_ai_limit(current_user.id, "generate")
+    enforce_ai_access(db, current_user, "generate")
 
     try:
         print(f"\n{'='*50}")
@@ -684,7 +684,7 @@ async def generate_assignment(
         db.refresh(new_upload)
 
         file_extension = ".docx"
-        storage_key = f"course_uploads/{course.id}/{new_upload.id}{file_extension}"
+        storage_key = tenant_key(new_upload.institution_id, f"course_uploads/{course.id}/{new_upload.id}{file_extension}")
         stored_key = get_storage().save_path(
             assignment_docx_path,
             storage_key,
@@ -807,7 +807,7 @@ async def generate_exam(
 
     if current_user.role != UserRole.FACULTY:
         raise HTTPException(status_code=403, detail="Only faculty members can generate exams")
-    enforce_ai_limit(current_user.id, "generate")
+    enforce_ai_access(db, current_user, "generate")
 
     if not (request.include_mcq or request.include_scenario_written or request.include_conceptual_written):
         raise HTTPException(status_code=400, detail="Select at least one exam section to generate")
@@ -977,7 +977,7 @@ async def generate_practice_quiz_endpoint(
             raise HTTPException(status_code=403, detail="You are not enrolled in this course")
     elif not can_manage_course(current_user, course):
         raise HTTPException(status_code=403, detail="Access denied")
-    enforce_ai_limit(current_user.id, "practice")
+    enforce_ai_access(db, current_user, "practice")
 
     uploads = upload_functions.get_course_pdf_uploads(db, course.id)
     try:

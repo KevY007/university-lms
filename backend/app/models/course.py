@@ -3,10 +3,10 @@ from sqlalchemy.orm import relationship
 
 from app.core.database import Base
 from app.models.user import User
-from .common import CommonModel, ConcreteDataModel
+from .common import CommonModel, ConcreteDataModel, TenantMixin
 
 
-class Course(CommonModel):
+class Course(TenantMixin, CommonModel):
     __tablename__ = "courses"
 
     name = Column(String(100), nullable=False)
@@ -46,7 +46,7 @@ class Course(CommonModel):
         return f"Course(name={self.name}, instructor_id={self.instructor_id}, semester={self.semester}, year={self.year})"
 
 
-class CourseSchedule(ConcreteDataModel):
+class CourseSchedule(TenantMixin, ConcreteDataModel):
     """One class session per weekday for a course.
 
     Each row is a single day's meeting with its own room and time range, so a

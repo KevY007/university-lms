@@ -49,6 +49,7 @@ router = APIRouter()
 @router.get("/semester/current/", response_model=SemesterConfigResponse)
 async def get_current_semester(
     db: Session = Depends(get_db),
+    current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
     """Get current active semester info"""
     config = course_functions.get_or_create_semester_config(db)
@@ -83,6 +84,7 @@ async def toggle_registration(
 @router.get("/semester/unique/", response_model=list[dict])
 async def get_unique_semesters(
     db: Session = Depends(get_db),
+    current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
     """Get all unique (semester, year) pairs available in courses"""
     return course_functions.get_unique_semesters(db)

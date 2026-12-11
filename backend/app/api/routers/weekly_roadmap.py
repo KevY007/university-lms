@@ -78,9 +78,9 @@ async def parse_course_outline(
     try:
         from fastapi.concurrency import run_in_threadpool
         from app.core import llm
-        from app.core.throttle import enforce_ai_limit
+        from app.core.ai_access import enforce_ai_access
         from app.utils.outline_parser import parse_outline
-        enforce_ai_limit(current_user.id, "generate")
+        enforce_ai_access(db, current_user, "generate")
         result = await run_in_threadpool(parse_outline, outline_text)
     except HTTPException:
         raise

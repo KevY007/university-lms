@@ -2,10 +2,10 @@ from sqlalchemy import Boolean, Column, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
 
 from app.core.database import Base
-from .common import ConcreteDataModel
+from .common import ConcreteDataModel, TenantMixin
 
 
-class WeeklyRoadmap(ConcreteDataModel):
+class WeeklyRoadmap(TenantMixin, ConcreteDataModel):
     __tablename__ = "weekly_roadmaps"
 
     course_id    = Column(Integer, ForeignKey("courses.id", ondelete="CASCADE"), nullable=False, index=True)

@@ -1,8 +1,10 @@
 import uuid
 
-from sqlalchemy import Boolean, Column, DateTime, Integer, String, func
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, func
+from sqlalchemy.orm import declared_attr
 
 from app.core.database import Base
+from app.core.tenancy import TenantScoped
 
 
 class CommonModel(Base):
@@ -27,3 +29,34 @@ class ConcreteDataModel(Base):
     updated_at = Column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+
+class TenantMixin(TenantScoped):
+    """Row belongs to exactly one institution (``institution_id`` NOT NULL).
+
+    Stamped automatically on insert and filtered automatically on every query by
+    ``app.core.tenancy``. Put it FIRST in the class bases.
+    """
+
+    @declared_attr
+    def institution_id(cls):
+        return Column(
+            Integer,
+            ForeignKey("institutions.id", ondelete="CASCADE"),
+            nullable=False,
+            index=True,
+        )
+
+
+class OptionalTenantMixin(TenantScoped):
+    """Like ``TenantMixin`` but nullable: platform admins and platform-level audit rows
+    belong to no institution."""
+
+    @declared_attr
+    def institution_id(cls):
+        return Column(
+            Integer,
+            ForeignKey("institutions.id", ondelete="CASCADE"),
+            nullable=True,
+            index=True,
+        )

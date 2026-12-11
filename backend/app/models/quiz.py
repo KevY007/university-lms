@@ -4,10 +4,10 @@ from sqlalchemy.orm import relationship
 from app.core.database import Base
 from app.models.course import Course
 from app.models.user import User
-from .common import ConcreteDataModel
+from .common import ConcreteDataModel, TenantMixin
 
 
-class Quiz(ConcreteDataModel):
+class Quiz(TenantMixin, ConcreteDataModel):
     __tablename__ = "quizzes"
 
     course_id = Column(Integer, ForeignKey("courses.id"), nullable=False)
@@ -32,7 +32,7 @@ class Quiz(ConcreteDataModel):
         return f"Quiz(id={self.id}, course_id={self.course_id}, title={self.title})"
 
 
-class QuizQuestion(ConcreteDataModel):
+class QuizQuestion(TenantMixin, ConcreteDataModel):
     __tablename__ = "quiz_questions"
 
     quiz_id = Column(Integer, ForeignKey("quizzes.id"), nullable=False)
@@ -49,7 +49,7 @@ class QuizQuestion(ConcreteDataModel):
         return f"QuizQuestion(id={self.id}, quiz_id={self.quiz_id}, order={self.order})"
 
 
-class QuizOption(ConcreteDataModel):
+class QuizOption(TenantMixin, ConcreteDataModel):
     __tablename__ = "quiz_options"
 
     question_id = Column(Integer, ForeignKey("quiz_questions.id"), nullable=False)
@@ -65,7 +65,7 @@ class QuizOption(ConcreteDataModel):
         return f"QuizOption(id={self.id}, question_id={self.question_id}, is_correct={self.is_correct})"
 
 
-class QuizSubmission(ConcreteDataModel):
+class QuizSubmission(TenantMixin, ConcreteDataModel):
     __tablename__ = "quiz_submissions"
 
     quiz_id = Column(Integer, ForeignKey("quizzes.id"), nullable=False)
@@ -92,7 +92,7 @@ class QuizSubmission(ConcreteDataModel):
         return f"QuizSubmission(id={self.id}, quiz_id={self.quiz_id}, student_id={self.student_id})"
 
 
-class QuizSubmissionAnswer(ConcreteDataModel):
+class QuizSubmissionAnswer(TenantMixin, ConcreteDataModel):
     __tablename__ = "quiz_submission_answers"
 
     submission_id = Column(Integer, ForeignKey("quiz_submissions.id"), nullable=False)

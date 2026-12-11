@@ -1,10 +1,10 @@
 from sqlalchemy import Boolean, Column, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
 
-from .common import ConcreteDataModel
+from .common import ConcreteDataModel, TenantMixin
 
 
-class ChatSession(ConcreteDataModel):
+class ChatSession(TenantMixin, ConcreteDataModel):
     __tablename__ = "chat_sessions"
 
     course_id = Column(Integer, ForeignKey("courses.id"), nullable=False)
@@ -25,7 +25,7 @@ class ChatSession(ConcreteDataModel):
         return f"ChatSession(id={self.id}, course_id={self.course_id}, user_id={self.user_id})"
 
 
-class ChatMessage(ConcreteDataModel):
+class ChatMessage(TenantMixin, ConcreteDataModel):
     __tablename__ = "chat_messages"
 
     session_id = Column(Integer, ForeignKey("chat_sessions.id"), nullable=False)

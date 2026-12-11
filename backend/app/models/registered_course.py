@@ -3,10 +3,10 @@ from sqlalchemy.orm import relationship
 
 from app.core.database import Base
 from app.models.user import User
-from .common import ConcreteDataModel
+from .common import ConcreteDataModel, TenantMixin
 
 
-class RegisteredCourse(ConcreteDataModel):
+class RegisteredCourse(TenantMixin, ConcreteDataModel):
     __tablename__ = "registered_courses"
 
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)

@@ -152,13 +152,15 @@ class CreatePollRequest(BaseModel):
 
 def _check_room_access(db: Session, course_id: int, user) -> None:
     """Raise 403 if user cannot access the course chatroom."""
-    if user.role == UserRole.ADMIN:
-        return
+    # The course must exist inside the caller's institution for EVERY role (admins included):
+    # the session is scoped, so another institution's course id is simply "not found".
     course = db.query(
         __import__("app.models.course", fromlist=["Course"]).Course
     ).filter_by(id=course_id).first()
     if not course:
         raise HTTPException(404, "Course not found")
+    if user.role == UserRole.ADMIN:
+        return
     if user.role == UserRole.FACULTY:
         return  # all faculty can access course chatrooms
     # Student

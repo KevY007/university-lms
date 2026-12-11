@@ -1,6 +1,8 @@
 from typing import Any, Dict
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
+
+from app.core.path_guard import tenant_path_guard
 
 from app.api.routers import auth, user, course, course_upload, assignment, quiz, ai_assistant, files, chat, course_objective, audit_log, chatroom
 from app.api.routers import weekly_roadmap
@@ -10,12 +12,15 @@ from app.api.routers import lecture_feedback
 from app.api.routers import weekly_feedback as weekly_feedback_router
 from app.api.routers import room as room_router
 from app.api.routers import announcement as announcement_router
+from app.api.routers import institution as institution_router
+from app.api.routers import platform as platform_router
+from app.api.routers import public as public_router
 
 NOT_FOUND_RESPONSE: Dict[int | str, Dict[str, Any]] = {
     404: {"description": "Not found"}
 }
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(tenant_path_guard)])
 
 router.include_router(
     auth.router,
@@ -160,5 +165,29 @@ router.include_router(
     announcement_router.router,
     prefix="/announcements",
     tags=["announcements"],
+    responses=NOT_FOUND_RESPONSE,
+)
+
+
+router.include_router(
+    institution_router.router,
+    prefix="/institution",
+    tags=["institution"],
+    responses=NOT_FOUND_RESPONSE,
+)
+
+
+router.include_router(
+    platform_router.router,
+    prefix="/platform",
+    tags=["platform"],
+    responses=NOT_FOUND_RESPONSE,
+)
+
+
+router.include_router(
+    public_router.router,
+    prefix="/public",
+    tags=["public"],
     responses=NOT_FOUND_RESPONSE,
 )

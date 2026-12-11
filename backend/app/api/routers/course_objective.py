@@ -26,6 +26,21 @@ from app.utils.constant.globals import UserRole
 router = APIRouter()
 
 
+def _validated_clo_ids(db: Session, clo_ids: List[int], course_id: int) -> List[int]:
+    """Every CLO must exist (in the caller's institution) and belong to the same course."""
+    wanted = list(dict.fromkeys(clo_ids))
+    if not wanted:
+        return []
+    found = {
+        row.id
+        for row in db.query(CLOModel.id).filter(CLOModel.id.in_(wanted), CLOModel.course_id == course_id).all()
+    }
+    missing = [c for c in wanted if c not in found]
+    if missing:
+        raise HTTPException(status_code=404, detail="Learning objective not found")
+    return wanted
+
+
 # ── CRUD ────────────────────────────────────────────────────────────
 
 @router.post("/courses/{course_id}/clos/", response_model=CourseObjective)
@@ -113,10 +128,15 @@ async def set_quiz_clos(
     if current_user.role == UserRole.FACULTY and course.instructor_id != current_user.id:
         raise HTTPException(status_code=403, detail="Not your course")
 
+    clo_ids = _validated_clo_ids(db, body.clo_ids, quiz.course_id)
+
     # Replace all links
-    db.execute(quiz_clos.delete().where(quiz_clos.c.quiz_id == quiz_id))
-    for clo_id in body.clo_ids:
-        db.execute(quiz_clos.insert().values(quiz_id=quiz_id, clo_id=clo_id))
+    db.execute(quiz_clos.delete().where(
+        quiz_clos.c.quiz_id == quiz_id,
+        quiz_clos.c.institution_id == quiz.institution_id,
+    ))
+    for clo_id in clo_ids:
+        db.execute(quiz_clos.insert().values(quiz_id=quiz_id, clo_id=clo_id, institution_id=quiz.institution_id))
     db.commit()
     return {"detail": "Updated", "clo_ids": body.clo_ids}
 
@@ -130,7 +150,8 @@ async def get_quiz_clos(
     quiz = db.query(Quiz).filter(Quiz.id == quiz_id).first()
     if not quiz:
         raise HTTPException(status_code=404, detail="Quiz not found")
-    rows = db.execute(quiz_clos.select().where(quiz_clos.c.quiz_id == quiz_id)).fetchall()
+    rows = db.execute(quiz_clos.select().where(
+        quiz_clos.c.quiz_id == quiz_id, quiz_clos.c.institution_id == quiz.institution_id)).fetchall()
     clo_ids = [r.clo_id for r in rows]
     return db.query(CLOModel).filter(CLOModel.id.in_(clo_ids)).all()
 
@@ -149,9 +170,15 @@ async def set_assignment_clos(
     if current_user.role == UserRole.FACULTY and course.instructor_id != current_user.id:
         raise HTTPException(status_code=403, detail="Not your course")
 
-    db.execute(assignment_clos.delete().where(assignment_clos.c.assignment_id == assignment_id))
-    for clo_id in body.clo_ids:
-        db.execute(assignment_clos.insert().values(assignment_id=assignment_id, clo_id=clo_id))
+    clo_ids = _validated_clo_ids(db, body.clo_ids, assignment.course_id)
+
+    db.execute(assignment_clos.delete().where(
+        assignment_clos.c.assignment_id == assignment_id,
+        assignment_clos.c.institution_id == assignment.institution_id,
+    ))
+    for clo_id in clo_ids:
+        db.execute(assignment_clos.insert().values(
+            assignment_id=assignment_id, clo_id=clo_id, institution_id=assignment.institution_id))
     db.commit()
     return {"detail": "Updated", "clo_ids": body.clo_ids}
 
@@ -165,7 +192,9 @@ async def get_assignment_clos(
     assignment = db.query(Assignment).filter(Assignment.id == assignment_id).first()
     if not assignment:
         raise HTTPException(status_code=404, detail="Assignment not found")
-    rows = db.execute(assignment_clos.select().where(assignment_clos.c.assignment_id == assignment_id)).fetchall()
+    rows = db.execute(assignment_clos.select().where(
+        assignment_clos.c.assignment_id == assignment_id,
+        assignment_clos.c.institution_id == assignment.institution_id)).fetchall()
     clo_ids = [r.clo_id for r in rows]
     return db.query(CLOModel).filter(CLOModel.id.in_(clo_ids)).all()
 
@@ -195,7 +224,8 @@ async def get_clo_attainment(
         assessment_count = 0
 
         # Quiz contributions
-        quiz_rows = db.execute(quiz_clos.select().where(quiz_clos.c.clo_id == clo.id)).fetchall()
+        quiz_rows = db.execute(quiz_clos.select().where(
+            quiz_clos.c.clo_id == clo.id, quiz_clos.c.institution_id == clo.institution_id)).fetchall()
         for row in quiz_rows:
             quiz = db.query(Quiz).filter(Quiz.id == row.quiz_id).first()
             if not quiz or quiz.status == "draft":
@@ -212,7 +242,8 @@ async def get_clo_attainment(
             total_earned += sum(float(s.total_score) for s in earned)
 
         # Assignment contributions
-        asgn_rows = db.execute(assignment_clos.select().where(assignment_clos.c.clo_id == clo.id)).fetchall()
+        asgn_rows = db.execute(assignment_clos.select().where(
+            assignment_clos.c.clo_id == clo.id, assignment_clos.c.institution_id == clo.institution_id)).fetchall()
         for row in asgn_rows:
             assignment = db.query(Assignment).filter(Assignment.id == row.assignment_id).first()
             if not assignment or assignment.status == "draft":

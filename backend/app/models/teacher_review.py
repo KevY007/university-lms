@@ -1,10 +1,10 @@
 from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import relationship
 
-from .common import ConcreteDataModel
+from .common import ConcreteDataModel, TenantMixin
 
 
-class TeacherReview(ConcreteDataModel):
+class TeacherReview(TenantMixin, ConcreteDataModel):
     __tablename__ = "teacher_reviews"
     __table_args__ = (
         UniqueConstraint("reviewer_id", "course_id", "semester", "year", name="uq_review_once_per_course_sem"),
@@ -47,7 +47,7 @@ class TeacherReview(ConcreteDataModel):
         return f"TeacherReview(teacher={self.teacher_id}, course={self.course_id}, sem={self.semester}/{self.year})"
 
 
-class ReviewDispute(ConcreteDataModel):
+class ReviewDispute(TenantMixin, ConcreteDataModel):
     __tablename__ = "review_disputes"
 
     review_id    = Column(Integer, ForeignKey("teacher_reviews.id", ondelete="CASCADE"), nullable=False, index=True)

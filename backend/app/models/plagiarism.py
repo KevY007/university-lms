@@ -3,10 +3,10 @@
 from sqlalchemy import Boolean, Column, ForeignKey, Integer, Numeric, String, Text
 from sqlalchemy.orm import relationship
 
-from app.models.common import ConcreteDataModel
+from app.models.common import ConcreteDataModel, TenantMixin
 
 
-class PlagiarismCheck(ConcreteDataModel):
+class PlagiarismCheck(TenantMixin, ConcreteDataModel):
     """
     Plagiarism detection result for one assignment submission.
     Each row is the comparison of the submission against one other submission.

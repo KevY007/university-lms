@@ -1,7 +1,8 @@
 from datetime import datetime
-from sqlalchemy import Column, Integer, String, Boolean
+from sqlalchemy import Column, Integer, String, Boolean, UniqueConstraint
 
 from app.core.database import Base
+from app.models.common import TenantMixin
 
 
 def get_default_semester():
@@ -13,15 +14,16 @@ def get_default_semester():
     return "Summer"
 
 
-class SemesterConfig(Base):
+class SemesterConfig(TenantMixin, Base):
     """Singleton-style table to track the current active semester.
     
     Semester order per year: Spring -> Summer -> Fall
     When admin advances, the next semester is calculated automatically.
     """
     __tablename__ = "semester_config"
+    __table_args__ = (UniqueConstraint("institution_id", name="uq_semester_config_institution"),)
 
-    id = Column(Integer, primary_key=True, default=1)
+    id = Column(Integer, primary_key=True, autoincrement=True)
     current_semester = Column(String(20), nullable=False, default=get_default_semester)
     current_year = Column(Integer, nullable=False, default=lambda: datetime.now().year)
     is_self_registration_open = Column(Boolean, nullable=False, default=True)

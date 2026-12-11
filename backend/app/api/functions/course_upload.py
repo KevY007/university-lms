@@ -60,7 +60,7 @@ async def create_course_upload(
 
     try:
         storage = get_storage()
-        location = await storage.save(file, upload.course_id, new_upload.id)
+        location = await storage.save(file, upload.course_id, new_upload.id, institution_id=new_upload.institution_id)
         new_upload.location = location
         db.add(new_upload)
         db.commit()

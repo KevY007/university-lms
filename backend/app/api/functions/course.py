@@ -41,7 +41,7 @@ def get_or_create_semester_config(db: Session) -> SemesterConfig:
         current_semester = "Summer"
 
     if not config:
-        config = SemesterConfig(id=1, current_semester=current_semester, current_year=year)
+        config = SemesterConfig(current_semester=current_semester, current_year=year)
         db.add(config)
         db.commit()
         db.refresh(config)

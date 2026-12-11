@@ -7,6 +7,7 @@ import logging
 
 from app.core.modules import init_routers, make_middleware
 from app.core.settings import config
+from app.core.tenancy import TenantContextError
 from app.seeders.database_seeder import DatabaseSeeder
 
 # Configure logging to show INFO level messages with immediate output
@@ -47,6 +48,20 @@ def create_app() -> FastAPI:
             headers=headers,
         )
     
+    @app_.exception_handler(TenantContextError)
+    async def tenant_exception_handler(request: Request, exc: TenantContextError):
+        # A request tried to touch another institution's data. To the caller that data does not
+        # exist, so answer exactly like a missing row.
+        logging.getLogger(__name__).warning("Tenant boundary violation on %s %s: %s", request.method, request.url.path, exc)
+        return JSONResponse(
+            status_code=status.HTTP_404_NOT_FOUND,
+            content={"detail": "Not found"},
+            headers={
+                "Access-Control-Allow-Origin": request.headers.get("origin", "*"),
+                "Access-Control-Allow-Credentials": "true",
+            },
+        )
+
     @app_.exception_handler(RequestValidationError)
     async def validation_exception_handler(request: Request, exc: RequestValidationError):
         return JSONResponse(

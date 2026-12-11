@@ -7,10 +7,10 @@ from app.core.database import Base
 from app.models.course import Course
 from app.models.user import User
 from app.utils.constant.globals import UserRole
-from .common import ConcreteDataModel
+from .common import ConcreteDataModel, TenantMixin
 
 
-class CourseUpload(ConcreteDataModel):
+class CourseUpload(TenantMixin, ConcreteDataModel):
     __tablename__ = "course_uploads"
 
     course_id = Column(Integer, ForeignKey("courses.id"), nullable=False)

@@ -1,9 +1,9 @@
-from sqlalchemy import Column, Integer, String, Text
+from sqlalchemy import Column, Integer, String, Text, UniqueConstraint
 
-from .common import CommonModel
+from .common import CommonModel, TenantMixin
 
 
-class Room(CommonModel):
+class Room(TenantMixin, CommonModel):
     """A physical room in the university's registry.
 
     Admin-managed. Course schedules reference rooms via
@@ -15,7 +15,9 @@ class Room(CommonModel):
 
     __tablename__ = "rooms"
 
-    name = Column(String(50), nullable=False, unique=True, index=True)  # e.g. "CS-201"
+    __table_args__ = (UniqueConstraint("institution_id", "name", name="uq_room_institution_name"),)
+
+    name = Column(String(50), nullable=False, index=True)  # e.g. "CS-201"
     building = Column(String(100), nullable=True)
     capacity = Column(Integer, nullable=True)
     room_type = Column(String(30), nullable=False, default="classroom")  # classroom | lab | auditorium | other

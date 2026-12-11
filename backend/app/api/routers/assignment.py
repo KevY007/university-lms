@@ -388,15 +388,18 @@ async def create_assignment_submission(
     )
 
     # Queue the typed-document plagiarism check as a background task if required
-    from app.core.database import SessionLocal
+    from app.core.tenancy import tenant_session
     from app.utils.task_manager import task_manager
     import asyncio
     import logging
     logger = logging.getLogger(__name__)
 
     if assignment.requires_typed_plagiarism:
+        institution_id = new_submission.institution_id
+
         def run_text_plagiarism_background():
-            bg_db = SessionLocal()
+            # background jobs run on their own session, scoped to the submission's institution
+            bg_db = tenant_session(institution_id)
             try:
                 loop = asyncio.new_event_loop()
                 asyncio.set_event_loop(loop)

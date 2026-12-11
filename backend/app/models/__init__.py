@@ -1,3 +1,4 @@
+from .institution import Institution, PlatformSetting, UserInvite, AiUsage
 from .user import User
 from .room import Room
 from .course import Course, CourseSchedule
@@ -19,6 +20,10 @@ from .lecture_feedback import LectureFeedback
 from .weekly_feedback import WeeklyCourseFeedback
 
 __all__ = [
+    "Institution",
+    "PlatformSetting",
+    "UserInvite",
+    "AiUsage",
     "User",
     "Room",
     "Course",

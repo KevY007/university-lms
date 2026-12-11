@@ -1,12 +1,21 @@
-from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse, RedirectResponse
 from pathlib import Path
+from typing import Optional
 
-from app.core.storage import get_storage
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.security import OAuth2PasswordBearer
+from sqlalchemy.orm import Session
+
+from app.api.functions import auth as auth_functions
+from app.core.dependencies import get_db
+from app.core.storage import get_storage, key_institution
+from app.models.course_upload import CourseUpload
 
 router = APIRouter(prefix="/api/files", tags=["files"])
 
 BASE_DATA_DIR = Path("data")
+
+_optional_bearer = OAuth2PasswordBearer(tokenUrl="auth/login", auto_error=False)
 
 _media_types = {
     ".jpg": "image/jpeg",
@@ -21,13 +30,39 @@ _media_types = {
 }
 
 
-@router.get("/{file_path:path}")
-async def serve_file(file_path: str):
-    """Serve files from storage.
+def _owns(db: Session, institution_id: int, file_path: str) -> bool:
+    """A stored file belongs to the caller's institution when its key carries their ``i<id>/``
+    prefix, or (for keys written before multi-institution support) when one of the caller's own
+    uploads points at it."""
+    prefix_owner = key_institution(file_path)
+    if prefix_owner is not None:
+        return prefix_owner == institution_id
+    normalized = file_path.replace("\\", "/").lstrip("/")
+    variants = {normalized, f"data/{normalized}"}
+    if normalized.startswith("data/"):
+        variants.add(normalized[len("data/"):])
+    return db.query(CourseUpload.id).filter(CourseUpload.location.in_(variants)).first() is not None
 
-    If the active storage provider supports signed URLs (e.g. Supabase),
-    redirect the browser to the signed URL. Otherwise stream the local file.
-    """
+
+@router.get("/{file_path:path}")
+async def serve_file(
+    file_path: str,
+    request: Request,
+    token: Optional[str] = Query(None, description="Bearer token, for <img>/<video> sources"),
+    header_token: Optional[str] = Depends(_optional_bearer),
+    db: Session = Depends(get_db),
+):
+    """Serve a stored file to a signed-in member of the institution that owns it.
+
+    If the active storage provider supports signed URLs (e.g. Supabase), the browser is redirected
+    to a short-lived signed URL; otherwise the local file is streamed."""
+    raw = header_token or token
+    if not raw:
+        raise HTTPException(status_code=401, detail="Authentication required", headers={"WWW-Authenticate": "Bearer"})
+    user = await auth_functions.verify_token(raw, db)
+    if not _owns(db, user.institution_id, file_path):
+        raise HTTPException(status_code=404, detail="File not found")
+
     storage = get_storage()
 
     if signed_url := storage.get_signed_url(file_path):
@@ -44,5 +79,5 @@ async def serve_file(file_path: str):
         return FileResponse(path=str(full_path), media_type=media_type, filename=full_path.name)
     except HTTPException:
         raise
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error serving file: {str(e)}")
+    except Exception:
+        raise HTTPException(status_code=500, detail="Error serving file")
