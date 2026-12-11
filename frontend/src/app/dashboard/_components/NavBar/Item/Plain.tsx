@@ -4,6 +4,8 @@ type Props = {
   display?: string;
   useMargin?: boolean;
   children: ReactNode;
+  /** Required for icon-only items so assistive tech can name them. */
+  ariaLabel?: string;
   onClick?: (e: React.MouseEvent) => void;
 };
 
@@ -11,14 +13,14 @@ export default function NavBarItemPlain({
   display = "flex",
   useMargin = false,
   onClick,
+  ariaLabel,
   children,
 }: Props) {
-  const classBase = "items-center cursor-pointer  ";
-  const classAddon = `${display} navbar-item-label ${useMargin ? "my-2 mx-3" : "py-2 px-3"}`;
+  const classAddon = `${display} navbar-item-label ${useMargin ? "my-2 mx-3" : "min-h-11 min-w-11 justify-center px-3"}`;
 
   return (
-    <div className={`${classBase} ${classAddon}`} onClick={onClick}>
+    <button type="button" aria-label={ariaLabel} className={`items-center cursor-pointer ${classAddon}`} onClick={onClick}>
       {children}
-    </div>
+    </button>
   );
 }

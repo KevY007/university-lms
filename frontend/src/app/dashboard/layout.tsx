@@ -101,12 +101,14 @@ export default function LayoutAuthenticated({ children }: Props) {
         >
           <NavBarItemPlain
             display="flex lg:hidden"
+            ariaLabel={isAsideMobileExpanded ? "Close navigation" : "Open navigation"}
             onClick={() => setIsAsideMobileExpanded(!isAsideMobileExpanded)}
           >
             <Icon path={isAsideMobileExpanded ? mdiBackburger : mdiForwardburger} size="24" />
           </NavBarItemPlain>
           <NavBarItemPlain
             display="hidden lg:flex xl:hidden"
+            ariaLabel="Open navigation"
             onClick={() => setIsAsideLgActive(true)}
           >
             <Icon path={mdiMenu} size="24" />

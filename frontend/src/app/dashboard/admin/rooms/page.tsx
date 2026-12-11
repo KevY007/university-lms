@@ -1,13 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { mdiDoorOpen, mdiPlus, mdiPencil, mdiDelete, mdiCalendarClock, mdiRefresh } from "@mdi/js";
-import Icon from "@mdi/react";
+import { mdiPlus, mdiPencil, mdiDelete, mdiCalendarClock } from "@mdi/js";
 import SectionMain from "../../../_components/Section/Main";
 import SectionTitleLineWithButton from "../../../_components/Section/TitleLineWithButton";
 import CardBox from "../../../_components/CardBox";
 import CardBoxModal from "../../../_components/CardBox/Modal";
 import Button from "../../../_components/Button";
+import StatStrip from "../../../_components/StatStrip";
+import EmptyState from "../../../_components/EmptyState";
+import { SkeletonRows } from "../../../_components/Skeleton";
+import { plural } from "../../../_lib/schedule";
 import {
   ApiError,
   Room,
@@ -160,150 +163,146 @@ export default function AdminRoomsPage() {
     }
   };
 
-  const inputCls =
-    "px-2 py-1.5 border rounded-md text-sm w-full  ";
+  const inputCls = "w-full rounded-md border-gray-300 px-3 py-2 text-sm";
   const items = data?.items ?? [];
   const activeCount = items.filter((r) => r.is_active).length;
   const totalBookings = items.reduce((acc, r) => acc + (r.bookings_count || 0), 0);
 
   return (
     <SectionMain>
-      <SectionTitleLineWithButton icon={mdiDoorOpen} title="Room Management" main>
-        <Button icon={mdiPlus} label="New Room" color="info" onClick={openCreate} small />
+      <SectionTitleLineWithButton title="Rooms" description="The registry courses are scheduled into." main>
+        <Button icon={mdiPlus} label="New room" color="info" onClick={openCreate} />
       </SectionTitleLineWithButton>
 
       {error && (
-        <div className="p-4 text-red-600 bg-red-50   rounded mb-4">{error}</div>
+        <div role="alert" className="mb-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>
       )}
 
-      {/* Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
-        <CardBox><div className="text-center"><div className="text-2xl font-bold">{items.length}</div><div className="text-sm text-gray-500">Rooms</div></div></CardBox>
-        <CardBox><div className="text-center"><div className="text-2xl font-bold">{activeCount}</div><div className="text-sm text-gray-500">Active</div></div></CardBox>
-        <CardBox><div className="text-center"><div className="text-2xl font-bold">{totalBookings}</div><div className="text-sm text-gray-500">Bookings ({data?.semester} {data?.year})</div></div></CardBox>
-      </div>
+      <StatStrip
+        stats={[
+          { label: "Rooms", value: items.length },
+          { label: "Active", value: activeCount },
+          { label: `Bookings${data?.semester ? ` (${data.semester} ${data.year})` : ""}`, value: totalBookings },
+        ]}
+      />
 
       {/* Term filter */}
-      <CardBox className="mb-4">
-        <div className="flex flex-wrap items-end gap-3">
-          <div>
-            <label className="block text-xs font-medium mb-1">Semester</label>
-            <select value={semester} onChange={(e) => setSemester(e.target.value)} className={inputCls}>
-              <option value="Spring">Spring</option>
-              <option value="Summer">Summer</option>
-              <option value="Fall">Fall</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-medium mb-1">Year</label>
-            <input type="number" value={year} onChange={(e) => setYear(e.target.value)} className={`${inputCls} w-28`} />
-          </div>
-          <label className="flex items-center gap-2 text-sm pb-2 cursor-pointer">
-            <input type="checkbox" checked={includeInactive} onChange={(e) => setIncludeInactive(e.target.checked)} className="rounded" />
-            Show inactive
-          </label>
-          <Button icon={mdiRefresh} label="Refresh" onClick={load} small color="lightDark" />
+      <div className="mb-4 flex flex-wrap items-end gap-x-4 gap-y-3">
+        <div>
+          <label htmlFor="room-semester" className="mb-1 block text-sm text-gray-700">Semester</label>
+          <select id="room-semester" value={semester} onChange={(e) => setSemester(e.target.value)} className={`${inputCls} w-36`}>
+            <option value="Spring">Spring</option>
+            <option value="Summer">Summer</option>
+            <option value="Fall">Fall</option>
+          </select>
         </div>
-      </CardBox>
+        <div>
+          <label htmlFor="room-year" className="mb-1 block text-sm text-gray-700">Year</label>
+          <input id="room-year" type="number" value={year} onChange={(e) => setYear(e.target.value)} className={`${inputCls} w-28`} />
+        </div>
+        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm sm:min-h-0 sm:pb-2">
+          <input type="checkbox" checked={includeInactive} onChange={(e) => setIncludeInactive(e.target.checked)} className="rounded" />
+          Show inactive rooms
+        </label>
+      </div>
 
       {/* Rooms table */}
       <CardBox className="mb-6" hasTable>
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-sm">
-            <thead>
-              <tr className="bg-gray-50  text-left text-xs uppercase text-gray-500">
-                <th className="px-4 py-3">Room</th>
-                <th className="px-4 py-3">Building</th>
-                <th className="px-4 py-3">Type</th>
-                <th className="px-4 py-3">Capacity</th>
-                <th className="px-4 py-3">Bookings</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100 ">
-              {loading ? (
-                <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-500">Loading rooms…</td></tr>
-              ) : items.length === 0 ? (
-                <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-500">No rooms yet — create the first one.</td></tr>
-              ) : (
-                items.map((room: RoomWithUsage) => (
-                  <tr key={room.id} className={!room.is_active ? "opacity-60" : ""}>
-                    <td data-label="Room" className="px-4 py-3 font-medium">{room.name}</td>
-                    <td data-label="Building" className="px-4 py-3">{room.building || "—"}</td>
-                    <td data-label="Type" className="px-4 py-3 capitalize">{room.room_type}</td>
-                    <td data-label="Capacity" className="px-4 py-3">{room.capacity ?? "—"}</td>
-                    <td data-label="Bookings" className="px-4 py-3">{room.bookings_count}</td>
-                    <td data-label="Status" className="px-4 py-3">
+        {loading ? (
+          <div className="p-6"><SkeletonRows rows={4} /></div>
+        ) : items.length === 0 ? (
+          <div className="p-6">
+            <EmptyState title="No rooms yet" action={<Button icon={mdiPlus} label="New room" color="info" onClick={openCreate} />}>
+              Add the rooms your courses meet in. Scheduling then offers only rooms that are free.
+            </EmptyState>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-sm">
+              <thead>
+                <tr>
+                  <th>Room</th>
+                  <th>Building</th>
+                  <th>Type</th>
+                  <th>Capacity</th>
+                  <th>Bookings</th>
+                  <th>Status</th>
+                  <th><span className="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((room: RoomWithUsage) => (
+                  <tr key={room.id} className={!room.is_active ? "text-gray-600" : ""}>
+                    <td data-label="Room" className="font-medium text-ink">{room.name}</td>
+                    <td data-label="Building">{room.building || "\u2014"}</td>
+                    <td data-label="Type" className="capitalize">{room.room_type}</td>
+                    <td data-label="Capacity">{room.capacity ?? "\u2014"}</td>
+                    <td data-label="Bookings">{room.bookings_count}</td>
+                    <td data-label="Status">
                       <button
+                        type="button"
                         onClick={() => toggleActive(room)}
-                        className={`px-2 py-0.5 rounded-full text-xs font-medium ${
-                          room.is_active
-                            ? "bg-green-100 text-green-700  "
-                            : "bg-gray-200 text-gray-600  "
-                        }`}
-                        title="Toggle active"
+                        aria-pressed={room.is_active}
+                        title={room.is_active ? "Click to deactivate" : "Click to activate"}
+                        className="-mx-2 inline-flex min-h-9 items-center gap-2 rounded-md px-2 hover:bg-gray-100"
                       >
-                        {room.is_active ? "Active" : "Inactive"}
+                        <span aria-hidden="true" className={`h-2 w-2 rounded-full ${room.is_active ? "bg-green-600" : "bg-gray-400"}`} />
+                        <span className={room.is_active ? "text-green-700" : "text-gray-700"}>{room.is_active ? "Active" : "Inactive"}</span>
                       </button>
                     </td>
-                    <td data-label="Actions" className="px-4 py-3">
-                      <div className="flex gap-1">
-                        <Button icon={mdiCalendarClock} small color="info" outline onClick={() => openOccupancy(room.id)} />
-                        <Button icon={mdiPencil} small color="lightDark" outline onClick={() => openEdit(room)} />
-                        <Button icon={mdiDelete} small color="danger" outline onClick={() => setDeleting(room)} />
+                    <td data-label="Actions">
+                      <div className="flex gap-2 lg:justify-end">
+                        <Button icon={mdiCalendarClock} small ariaLabel={`See bookings for ${room.name}`} title="Bookings" onClick={() => openOccupancy(room.id)} />
+                        <Button icon={mdiPencil} small ariaLabel={`Edit ${room.name}`} title="Edit" onClick={() => openEdit(room)} />
+                        <Button icon={mdiDelete} small color="danger" outline ariaLabel={`Delete ${room.name}`} title="Delete" onClick={() => setDeleting(room)} />
                       </div>
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </CardBox>
 
       {/* Occupancy panel */}
       {(occupancy || occupancyLoading) && (
         <CardBox className="mb-6">
           {occupancyLoading || !occupancy ? (
-            <p className="text-gray-500 text-sm">Loading occupancy…</p>
+            <SkeletonRows rows={3} />
           ) : (
             <div>
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="font-semibold flex items-center gap-2">
-                  <Icon path={mdiCalendarClock} size={0.8} />
-                  {occupancy.room.name} — {occupancy.semester} {occupancy.year}
-                </h3>
-                <div className="text-sm text-gray-500">
-                  {occupancy.total_bookings} booking{occupancy.total_bookings === 1 ? "" : "s"} · {occupancy.utilization_percent}% utilized
-                  <button onClick={() => setOccupancy(null)} className="ml-3 text-xs text-blue-600 hover:underline">close</button>
-                </div>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-xl font-semibold">
+                  {occupancy.room.name} <span className="font-normal text-gray-700">&middot; {occupancy.semester} {occupancy.year}</span>
+                </h2>
+                <p className="text-sm text-gray-700">
+                  {plural(occupancy.total_bookings, "booking")} &middot; {occupancy.utilization_percent}% used
+                  <button onClick={() => setOccupancy(null)} className="ml-3 font-medium text-blue-700 underline">Close</button>
+                </p>
               </div>
-              <div className="space-y-2">
+              <ul className="divide-y divide-gray-200">
                 {occupancy.days.map((d) => (
-                  <div key={d.day} className="flex flex-col sm:flex-row sm:items-start gap-1 sm:gap-3 border-b border-gray-100  pb-2">
-                    <div className="w-12 font-medium text-sm shrink-0">{d.day}</div>
-                    <div className="flex-1 flex flex-wrap gap-1.5">
+                  <li key={d.day} className="grid gap-1 py-2.5 text-sm sm:grid-cols-[3.5rem_1fr_minmax(0,16rem)] sm:gap-4">
+                    <span className="font-semibold">{d.day}</span>
+                    <span className="space-y-0.5">
                       {d.bookings.length === 0 ? (
-                        <span className="text-xs text-gray-500">Free all day</span>
+                        <span className="text-gray-700">Free all day</span>
                       ) : (
                         d.bookings.map((b, i) => (
-                          <span key={i} className="px-2 py-1 rounded bg-blue-50 text-blue-700   text-xs">
-                            {b.schedule_time} · {b.course_name}{b.instructor_name ? ` (${b.instructor_name})` : ""}
+                          <span key={i} className="block">
+                            <span className="font-medium">{b.schedule_time}</span> {b.course_name}
+                            {b.instructor_name ? <span className="text-gray-700"> ({b.instructor_name})</span> : null}
                           </span>
                         ))
                       )}
-                    </div>
-                    <div className="flex flex-wrap gap-1 sm:max-w-[40%]">
-                      {d.free_windows.map((w, i) => (
-                        <span key={i} className="px-1.5 py-0.5 rounded bg-green-50 text-green-700   text-[11px]">
-                          free {w}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
+                    </span>
+                    <span className="text-green-700">
+                      {d.free_windows.length > 0 && <>Free {d.free_windows.join(", ")}</>}
+                    </span>
+                  </li>
                 ))}
-              </div>
+              </ul>
             </div>
           )}
         </CardBox>
@@ -320,12 +319,12 @@ export default function AdminRoomsPage() {
           onCancel={() => setFormOpen(false)}
         >
           {formError && (
-            <div className="mb-3 p-2 bg-red-100 text-red-700 rounded   text-sm">{formError}</div>
+            <div role="alert" className="mb-3 rounded-md border border-red-200 bg-red-50 p-2 text-sm text-red-800">{formError}</div>
           )}
           <div className="space-y-3">
             <div>
-              <label className="block text-sm font-medium mb-1">Name *</label>
-              <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. CS-201" className={inputCls} />
+              <label htmlFor="room-name" className="mb-1 block text-sm font-medium">Name *</label>
+              <input id="room-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. CS-201" className={inputCls} />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>

@@ -60,6 +60,20 @@ export default function NavBarItem({ item, ...props }: Props) {
             : ""
         }`}
         onClick={handleMenuClick}
+        {...(item.menu || item.isLogout
+          ? {
+              role: "button",
+              tabIndex: 0,
+              "aria-expanded": item.menu ? isDropdownActive : undefined,
+              "aria-haspopup": item.menu ? ("menu" as const) : undefined,
+              onKeyDown: (e: React.KeyboardEvent) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  handleMenuClick();
+                }
+              },
+            }
+          : {})}
       >
         {item.isCurrentUser && <UserAvatarCurrentUser size={40} className="mr-3 inline-flex h-9 w-9" />}
         {item.icon && <Icon path={item.icon} className="transition-colors" />}

@@ -108,9 +108,9 @@ export default function UnenrollModalWithDrag({
 
   return (
     <CardBoxModal
-      title={`Unenroll Students from ${courseName}`}
+      title={`Unenrol students from ${courseName}`}
       buttonColor="warning"
-      buttonLabel={isSubmitting ? 'Unenrolling...' : 'Unenroll Selected'}
+      buttonLabel={isSubmitting ? 'Unenrolling\u2026' : 'Unenrol selected'}
       isActive={isActive}
       onConfirm={handleSubmit}
       onCancel={onCancel}

@@ -1,6 +1,5 @@
 "use client";
 
-import { mdiBookPlus, mdiLockAlert, mdiCheckDecagram } from "@mdi/js";
 import SectionMain from "../../../_components/Section/Main";
 import SectionTitleLineWithButton from "../../../_components/Section/TitleLineWithButton";
 import CardBox from "../../../_components/CardBox";
@@ -19,7 +18,8 @@ import {
   ApiError,
   User
 } from "@/lib/api";
-import Icon from "@/app/_components/Icon";
+import EmptyState from "../../../_components/EmptyState";
+import { SkeletonRows } from "../../../_components/Skeleton";
 
 function semesterLabel(course: Course): string {
   if (!course.semester || !course.year) return "";
@@ -159,7 +159,7 @@ export default function StudentRegistrationPage() {
         for (const cs of courseSlots(c)) {
           for (const ns of newSlots) {
             if (ns.day === cs.day && overlaps(ns.schedule_time, cs.schedule_time)) {
-              setError(`Schedule Clash Detected: overlaps your enrolled course "${c.name}" on ${cs.day}.`);
+              setError(`This clashes with "${c.name}" on ${cs.day}. Pick a different section or drop that course first.`);
               clashFound = true;
               break;
             }
@@ -172,7 +172,7 @@ export default function StudentRegistrationPage() {
 
       // 2. Proceed with enrollment
       await selfRegisterForCourse(course.id);
-      setSuccessMsg(`Successfully enrolled in ${course.name}!`);
+      setSuccessMsg(`You are now registered for ${course.name}.`);
       setEnrollModalActive(false);
       setSelectedCourseForEnroll(null);
       
@@ -180,29 +180,29 @@ export default function StudentRegistrationPage() {
       await loadData();
       
     } catch (err) {
-      const msg = err instanceof ApiError ? err.message : "Failed to enroll in course";
+      const msg = err instanceof ApiError ? err.message : "Registration failed. Please try again.";
       setError(msg);
       // Keep modal open so user sees the error
     }
   };
 
-  if (loading) return <SectionMain><p>Loading...</p></SectionMain>;
-  
+  if (loading) {
+    return (
+      <SectionMain>
+        <SectionTitleLineWithButton title="Course registration" main />
+        <CardBox><SkeletonRows rows={5} /></CardBox>
+      </SectionMain>
+    );
+  }
+
   if (config && !config.is_self_registration_open) {
     return (
       <SectionMain>
-        <SectionTitleLineWithButton icon={mdiBookPlus} title="Course Registration" main />
-        <CardBox className="py-24 flex flex-col items-center justify-center text-center bg-gray-50/50  min-h-[400px]">
-          <div className="flex flex-col items-center gap-6 max-w-lg mx-auto">
-            <svg className="w-20 h-20 text-red-500 mb-2" viewBox="0 0 24 24">
-              <path fill="currentColor" d="M12 17A2 2 0 0 0 14 15A2 2 0 0 0 12 13A2 2 0 0 0 10 15A2 2 0 0 0 12 17M18 8A2 2 0 0 1 20 10V20A2 2 0 0 1 18 22H6A2 2 0 0 1 4 20V10C4 8.89 4.9 8 6 8H7V6A5 5 0 0 1 12 1A5 5 0 0 1 17 6V8H18M12 3A3 3 0 0 0 9 6V8H15V6A3 3 0 0 0 12 3Z" />
-            </svg>
-            <h2 className="text-4xl font-black tracking-tight text-gray-800  italic uppercase">Registration is Closed</h2>
-            <p className="text-gray-500  text-lg leading-relaxed">
-              The self-registration period for <span className="font-bold text-gray-700 ">{config.current_semester} {config.current_year}</span> is currently closed. If you believe this is an error or need a manual adjustment, please contact the administration.
-            </p>
-          </div>
-        </CardBox>
+        <SectionTitleLineWithButton title="Course registration" main />
+        <EmptyState title="Registration is closed">
+          Self-registration for {config.current_semester} {config.current_year} is closed. If you need a change to your
+          courses, contact the administration office.
+        </EmptyState>
       </SectionMain>
     );
   }
@@ -211,129 +211,106 @@ export default function StudentRegistrationPage() {
 
   return (
     <SectionMain>
-      <SectionTitleLineWithButton icon={mdiBookPlus} title="Course Registration" main />
+      <SectionTitleLineWithButton
+        title="Course registration"
+        description={config ? `Open courses for ${config.current_semester} ${config.current_year}.` : undefined}
+        main
+      />
 
-      {error && (
-        <div className="mb-4 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative">
-          <span className="block sm:inline">{error}</span>
-        </div>
+      {error && !enrollModalActive && (
+        <div role="alert" className="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>
       )}
-      
       {successMsg && (
-        <div className="mb-4 bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded relative">
-          <span className="block sm:inline">{successMsg}</span>
-        </div>
+        <div role="status" className="mb-4 rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{successMsg}</div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {Array.from(groupedAvailable.entries()).map(([courseName, variants]) => (
-          <CardBox key={courseName} className="border-l-4 border-l-blue-500 flex flex-col h-full">
-            <h3 className="text-lg font-bold  mb-4">
-              {courseName}
-            </h3>
-            
-            <div className="space-y-3 flex-1 flex flex-col">
-              {variants.map(course => {
-                const full = isFull(course);
-                const missingPrereqs = getMissingPrereqs(course, myCourses);
-                const prereqBlocked = missingPrereqs.length > 0;
-                const blocked = full || prereqBlocked;
-                return (
-                  <div key={course.id} className={`p-4 border rounded-lg flex flex-col gap-3 relative flex-1 ${prereqBlocked ? 'bg-red-50/50  border-red-200 ' : 'bg-gray-50 '}`}>
-                    {/* Badge Overlay */}
-                    {full && (
-                      <div className="absolute top-2 right-2 px-2 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-800   shadow-sm border border-red-200 ">
-                        FULL
-                      </div>
-                    )}
-                    {!full && prereqBlocked && (
-                      <div className="absolute top-2 right-2 px-2 py-0.5 rounded-full text-xs font-bold bg-orange-100 text-orange-800   shadow-sm border border-orange-200 ">
-                        LOCKED
-                      </div>
-                    )}
-
-                    <div className="flex flex-col gap-1 pr-14">
-                      <span className="text-sm font-semibold truncate" title={course.instructor?.email}>
-                        Prof. {course.instructor?.first_name} {course.instructor?.last_name}
-                      </span>
-                      {scheduleLabel(course) && (
-                        <span className="text-xs text-gray-600 ">
-                          {scheduleLabel(course)}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="flex items-center justify-between mt-auto pt-2 border-t border-gray-200 ">
-                      <div className="text-xs text-gray-500 ">
-                        Seats: <span className={`font-semibold ${full ? 'text-red-600 ' : 'text-blue-600 '}`}>{seatsLabel(course)}</span>
+      {availableCourses.length === 0 ? (
+        <EmptyState title="No courses to register for right now">
+          Courses you are not yet enrolled in will be listed here while registration is open.
+        </EmptyState>
+      ) : (
+        <CardBox>
+          <div className="divide-y divide-gray-300">
+          {Array.from(groupedAvailable.entries()).map(([courseName, variants]) => (
+            <section key={courseName} className="py-5 first:pt-0 last:pb-0">
+              <h2 className="text-xl font-semibold">{courseName}</h2>
+              <ul className="mt-1 divide-y divide-gray-200">
+                {variants.map((course) => {
+                  const full = isFull(course);
+                  const missingPrereqs = getMissingPrereqs(course, myCourses);
+                  const prereqBlocked = missingPrereqs.length > 0;
+                  const blocked = full || prereqBlocked;
+                  const instructor = `${course.instructor?.first_name ?? ""} ${course.instructor?.last_name ?? ""}`.trim();
+                  return (
+                    <li key={course.id} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 py-4">
+                      <div className="min-w-0">
+                        {instructor && <p className="font-medium" title={course.instructor?.email}>{instructor}</p>}
+                        {scheduleLabel(course) && <p className="text-sm text-gray-700">{scheduleLabel(course)}</p>}
+                        <p className="mt-1 text-sm">
+                          <span className={full ? "font-semibold text-red-700" : "text-gray-700"}>
+                            {full ? "Full" : "Seats"} {seatsLabel(course)}
+                          </span>
+                          {prereqBlocked ? (
+                            <span className="ml-3 font-medium text-red-700">Needs first: {missingPrereqs.join(", ")}</span>
+                          ) : course.prerequisite_names ? (
+                            <span className="ml-3 text-green-700">Prerequisites met</span>
+                          ) : null}
+                        </p>
                       </div>
                       <Button
                         color="info"
-                        label="Enroll"
-                        small
+                        label={full ? "Full" : prereqBlocked ? "Locked" : "Register"}
                         disabled={blocked}
                         onClick={() => {
+                          setError(null);
                           setSelectedCourseForEnroll(course);
                           setEnrollModalActive(true);
                         }}
                       />
-                    </div>
-                    {prereqBlocked && (
-                      <div className="text-xs text-red-700  bg-red-50  p-2 rounded border border-red-200 ">
-                        <span className="font-bold">Prerequisites not met:</span>{" "}
-                        {missingPrereqs.join(", ")}
-                      </div>
-                    )}
-                    {!prereqBlocked && course.prerequisite_names && (
-                      <div className="text-xs text-green-700  bg-green-50  p-2 rounded border border-green-200 ">
-                        <span className="font-bold">Prerequisites met</span>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </CardBox>
-        ))}
-      </div>
-      {availableCourses.length === 0 && (
-        <div className="p-12 text-center text-gray-500 border-2 border-dashed rounded-xl ">
-          No courses available to register for right now.
-        </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+          </div>
+        </CardBox>
       )}
 
       {enrollModalActive && selectedCourseForEnroll && (
         <CardBoxModal
-          title="Confirm Enrollment"
+          title="Confirm registration"
           buttonColor="info"
-          buttonLabel="Confirm Enrollment"
+          buttonLabel="Register"
           isActive={enrollModalActive}
           onConfirm={() => onEnroll(selectedCourseForEnroll)}
           onCancel={() => { setEnrollModalActive(false); setSelectedCourseForEnroll(null); setError(null); }}
         >
           {error && (
-            <div className="mb-4 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative">
-              {error}
-            </div>
+            <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{error}</div>
           )}
-          <div className="space-y-4">
-             <p className="text-gray-600 ">
-               Confirm registration for <strong>{selectedCourseForEnroll.name}</strong>?
-             </p>
-             <div className="p-3 bg-blue-50  rounded-lg text-sm">
-               <div className="font-bold">Prof. {selectedCourseForEnroll.instructor?.first_name} {selectedCourseForEnroll.instructor?.last_name}</div>
-               <div className="text-gray-500">{scheduleLabel(selectedCourseForEnroll)}</div>
-               <div className="text-gray-500 text-[10px] mt-1 italic">ID: {selectedCourseForEnroll.id}</div>
-             </div>
-             {selectedCourseForEnroll.prerequisite_names && (
-               <div className="p-3 bg-yellow-50  border border-yellow-200  rounded text-xs">
-                 <p className="text-yellow-800  font-bold mb-1">Prerequisites Warning:</p>
-                 <p className="text-yellow-700 ">
-                   Ensure you have completed: {selectedCourseForEnroll.prerequisite_names}
-                 </p>
-               </div>
-             )}
-          </div>
+          <p>
+            Register for <strong>{selectedCourseForEnroll.name}</strong>?
+          </p>
+          <dl className="divide-y divide-gray-200 rounded-md border border-gray-200 text-sm">
+            <div className="flex justify-between gap-4 px-3 py-2">
+              <dt className="text-gray-700">Teacher</dt>
+              <dd className="font-medium">
+                {selectedCourseForEnroll.instructor?.first_name} {selectedCourseForEnroll.instructor?.last_name}
+              </dd>
+            </div>
+            {scheduleLabel(selectedCourseForEnroll) && (
+              <div className="flex justify-between gap-4 px-3 py-2">
+                <dt className="text-gray-700">When</dt>
+                <dd className="text-right font-medium">{scheduleLabel(selectedCourseForEnroll)}</dd>
+              </div>
+            )}
+          </dl>
+          {selectedCourseForEnroll.prerequisite_names && (
+            <p className="rounded-md border border-yellow-200 bg-yellow-50 px-3 py-2 text-sm text-yellow-800">
+              Prerequisites: {selectedCourseForEnroll.prerequisite_names}
+            </p>
+          )}
         </CardBoxModal>
       )}
     </SectionMain>

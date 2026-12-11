@@ -10,6 +10,9 @@ import {
 import SectionMain from "../_components/Section/Main";
 import SectionTitleLineWithButton from "../_components/Section/TitleLineWithButton";
 import CardBox from "../_components/CardBox";
+import EmptyState from "../_components/EmptyState";
+import { SkeletonRows } from "../_components/Skeleton";
+import { plural } from "../_lib/schedule";
 import CardBoxModal from "../_components/CardBox/Modal";
 import Button from "../_components/Button";
 import Buttons from "../_components/Buttons";
@@ -174,25 +177,13 @@ export default function UsersPage() {
     return user.email;
   };
 
-  const getRoleColor = (role: string) => {
-    switch (role) {
-      case "Admin":
-        return "bg-purple-100 text-purple-800  ";
-      case "Faculty":
-        return "bg-blue-100 text-blue-800  ";
-      case "Student":
-        return "bg-green-100 text-green-800  ";
-      default:
-        return "bg-gray-100 text-gray-800  ";
-    }
-  };
-
   if (loading) {
     return (
       <SectionMain>
-        <div className="flex items-center justify-center h-64">
-          <div className="text-lg">Loading...</div>
-        </div>
+        <SectionTitleLineWithButton title="Users" main />
+        <CardBox>
+          <SkeletonRows rows={6} />
+        </CardBox>
       </SectionMain>
     );
   }
@@ -200,11 +191,8 @@ export default function UsersPage() {
   if (currentUser?.role !== "Admin") {
     return (
       <SectionMain>
-        <div className="flex items-center justify-center h-64">
-          <div className="text-lg text-red-600">
-            Unauthorized: Only admins can access this page
-          </div>
-        </div>
+        <SectionTitleLineWithButton title="Users" main />
+        <EmptyState title="Administrators only">This page manages accounts and is not available for your role.</EmptyState>
       </SectionMain>
     );
   }
@@ -212,72 +200,50 @@ export default function UsersPage() {
   return (
     <SectionMain>
       <SectionTitleLineWithButton
-        icon={mdiAccountGroup}
-        title="Users Management"
+        title="Users"
+        description={`${plural(filteredUsers.length, "account")}${roleFilter === "all" ? "" : ` with the role ${roleFilter}`}`}
         main
       >
-        <Button
-          icon={mdiPlus}
-          label="Add User"
-          color="info"
-          roundedFull
-          small
-          onClick={() => setIsAddModalActive(true)}
-        />
+        <label htmlFor="roleFilter" className="sr-only">Filter by role</label>
+        <select
+          id="roleFilter"
+          value={roleFilter}
+          onChange={(e) => setRoleFilter(e.target.value)}
+          className="rounded-md border-gray-300 py-2 pr-8 text-sm"
+        >
+          <option value="all">All roles</option>
+          <option value="Admin">Admin</option>
+          <option value="Faculty">Faculty</option>
+          <option value="Student">Student</option>
+        </select>
+        <Button icon={mdiPlus} label="Add user" color="info" onClick={() => setIsAddModalActive(true)} />
       </SectionTitleLineWithButton>
 
       {error && (
-        <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-md  ">
+        <div role="alert" className="mb-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">
           {error}
         </div>
       )}
-
-      <CardBox className="mb-6">
-        <div className="pt-2 pb-1 flex items-center justify-between">
-          <div className="flex items-center space-x-4">
-            <label
-              htmlFor="roleFilter"
-              className="text-sm font-medium text-gray-700 "
-            >
-              Filter by Role:
-            </label>
-            <select
-              id="roleFilter"
-              value={roleFilter}
-              onChange={(e) => setRoleFilter(e.target.value)}
-              className="pr-8 py-1.5 text-sm border border-gray-300 rounded-md    focus:outline-none  "
-            >
-              <option value="all">All Roles</option>
-              <option value="Admin">Admin</option>
-              <option value="Faculty">Faculty</option>
-              <option value="Student">Student</option>
-            </select>
-          </div>
-        </div>
-      </CardBox>
 
       <CardBox hasTable>
         <table>
           <thead>
             <tr>
-              <th />
+              <th><span className="sr-only">Avatar</span></th>
               <th>Account ID</th>
               <th>Name</th>
               <th>Email</th>
               <th>Role</th>
               <th>Status</th>
               <th>Created</th>
-              <th />
+              <th><span className="sr-only">Actions</span></th>
             </tr>
           </thead>
           <tbody>
             {usersPaginated.length === 0 ? (
               <tr>
-                <td
-                  colSpan={8}
-                  className="text-center py-8 text-gray-500 "
-                >
-                  No users found
+                <td colSpan={8} className="py-8 text-center text-gray-700">
+                  No users match this filter.
                 </td>
               </tr>
             ) : (
@@ -286,9 +252,9 @@ export default function UsersPage() {
                   <td className="border-b-0 before:hidden lg:w-6">
                     {/* <UserAvatar username={getDisplayName(user)} className="" /> */}
                     {/* <UserAvatarCurrentUser size={30} className="" /> */}
-                    <UserAvatar name={user ? `${user.first_name} ${user.last_name}` : "User"} size={30} className={"mx-auto h-24 w-24 lg:h-6 lg:w-6"} />
+                    <UserAvatar name={user ? `${user.first_name} ${user.last_name}` : "User"} size={30} className="mx-auto lg:mx-0" />
                   </td>
-                  <td data-label="Account ID" className="font-mono text-sm">
+                  <td data-label="Account ID" className="text-sm text-gray-700">
                     {user.id}
                   </td>
                   <td data-label="Name" className="font-semibold">
@@ -296,33 +262,27 @@ export default function UsersPage() {
                   </td>
                   <td data-label="Email">{user.email}</td>
                   <td data-label="Role">
-                    <span
-                      className={`px-2 py-1 rounded-full text-xs font-semibold ${getRoleColor(user.role || "")}`}
-                    >
+                    <span className="rounded-full border border-gray-300 px-2.5 py-0.5 text-xs font-medium text-gray-800">
                       {user.role || "N/A"}
                     </span>
                   </td>
                   <td data-label="Status">
-                    <span
-                      className={`px-2 py-1 rounded-full text-xs font-semibold ${
-                        user.is_active
-                          ? "bg-green-100 text-green-800  "
-                          : "bg-red-100 text-red-800  "
-                      }`}
-                    >
+                    <span className={`inline-flex items-center gap-2 text-sm ${user.is_active ? "text-green-700" : "text-gray-700"}`}>
+                      <span aria-hidden="true" className={`h-2 w-2 rounded-full ${user.is_active ? "bg-green-600" : "bg-gray-400"}`} />
                       {user.is_active ? "Active" : "Inactive"}
                     </span>
                   </td>
                   <td data-label="Created" className="whitespace-nowrap lg:w-1">
-                    <small className="text-gray-500 ">
-                      {new Date(user.created_at).toLocaleDateString()}
-                    </small>
+                    <span className="text-sm text-gray-700">
+                      {new Date(user.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+                    </span>
                   </td>
                   <td className="whitespace-nowrap before:hidden lg:w-1">
-                    <Buttons type="justify-start lg:justify-end" noWrap>
+                    <Buttons type="justify-start lg:justify-end" noWrap mb="mb-0">
                       <Button
-                        color="info"
                         icon={mdiEye}
+                        ariaLabel={`View ${getDisplayName(user)}`}
+                        title="View"
                         onClick={() => {
                           setSelectedUser(user);
                           setIsViewModalActive(true);
@@ -331,8 +291,9 @@ export default function UsersPage() {
                         isGrouped
                       />
                       <Button
-                        color="info"
                         icon={mdiPencil}
+                        ariaLabel={`Edit ${getDisplayName(user)}`}
+                        title="Edit"
                         onClick={() => {
                           setSelectedUser(user);
                           setIsEditModalActive(true);
@@ -342,7 +303,10 @@ export default function UsersPage() {
                       />
                       <Button
                         color="danger"
+                        outline
                         icon={mdiDelete}
+                        ariaLabel={`Delete ${getDisplayName(user)}`}
+                        title="Delete"
                         onClick={() => {
                           setSelectedUser(user);
                           setIsDeleteModalActive(true);
@@ -617,9 +581,7 @@ export default function UsersPage() {
                 <p className="text-sm text-gray-600  mb-1">
                   Role
                 </p>
-                <span
-                  className={`px-3 py-1 rounded-full text-xs font-semibold ${getRoleColor(selectedUser.role || "")}`}
-                >
+                <span className="rounded-full border border-gray-300 px-2.5 py-0.5 text-xs font-medium text-gray-800">
                   {selectedUser.role || "N/A"}
                 </span>
               </div>

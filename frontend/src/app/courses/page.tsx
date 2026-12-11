@@ -1,7 +1,12 @@
 "use client";
 
 import { mdiSchool, mdiBookEducation, mdiPlus, mdiDelete, mdiPencil, mdiAccountPlus, mdiAccountMinus, mdiAccountGroup, mdiCalendarClock, mdiArrowRight } from "@mdi/js";
+import Link from "next/link";
 import SectionMain from "../_components/Section/Main";
+import Tabs from "../_components/Tabs";
+import EmptyState from "../_components/EmptyState";
+import { SkeletonRows } from "../_components/Skeleton";
+import { plural } from "../_lib/schedule";
 import SectionTitleLineWithButton from "../_components/Section/TitleLineWithButton";
 import CardBox from "../_components/CardBox";
 import CardBoxModal from "../_components/CardBox/Modal";
@@ -188,7 +193,7 @@ function RoomSelect({
         )}
       </select>
       {noneAvailable && (
-        <p className="text-[11px] text-amber-600  mt-0.5">
+        <p className="mt-0.5 text-xs text-yellow-700">
           No room available for {day} {scheduleTime} — pick another time or add rooms.
         </p>
       )}
@@ -297,32 +302,45 @@ function isFull(course: Course): boolean {
 
 // ── Course Card Component ────────────────────────────────────────
 
-function CourseInfoBadges({ course }: { course: Course }) {
+function CourseMeta({ course }: { course: Course }) {
+  const full = isFull(course);
+  const schedule = scheduleLabel(course);
   return (
-    <div className="flex flex-wrap gap-2 mt-2">
-      {course.semester && course.year && (
-        <span className="px-2 py-0.5 rounded-full text-xs bg-indigo-100 text-indigo-800  ">
-          {semesterLabel(course)}
-        </span>
-      )}
-      <span className={`px-2 py-0.5 rounded-full text-xs ${
-        isFull(course) 
-          ? "bg-red-100 text-red-800  " 
-          : "bg-blue-100 text-blue-800  "
-      }`}>
-        Seats: {seatsLabel(course)} {isFull(course) && "· FULL"}
+    <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-gray-700">
+      {course.semester && course.year && <span>{semesterLabel(course)}</span>}
+      <span aria-hidden="true" className="text-gray-400">&middot;</span>
+      <span className={full ? "font-semibold text-red-700" : ""}>
+        {full ? "Full" : "Seats"} {seatsLabel(course)}
       </span>
-      {scheduleLabel(course) && (
-        <span className="px-2 py-0.5 rounded-full text-xs bg-gray-100 text-gray-700  ">
-          {scheduleLabel(course)}
-        </span>
+      {schedule && (
+        <>
+          <span aria-hidden="true" className="text-gray-400">&middot;</span>
+          <span>{schedule}</span>
+        </>
       )}
       {course.prerequisite_names && (
-        <span className="px-2 py-0.5 rounded-full text-xs bg-yellow-100 text-yellow-800  ">
-          Prereqs: {course.prerequisite_names}
-        </span>
+        <>
+          <span aria-hidden="true" className="text-gray-400">&middot;</span>
+          <span>Prerequisites: {course.prerequisite_names}</span>
+        </>
       )}
-    </div>
+    </p>
+  );
+}
+
+function instructorName(course: Course): string {
+  const i = course.instructor;
+  if (!i) return "";
+  return `${i.first_name ?? ""} ${i.last_name ?? ""}`.trim() || i.email;
+}
+
+function CourseTitle({ course }: { course: Course }) {
+  return (
+    <h3 className="text-lg font-semibold leading-snug">
+      <Link href={`/courses/${course.id}`} className="hover:text-blue-700 hover:underline">
+        {course.name}
+      </Link>
+    </h3>
   );
 }
 
@@ -525,9 +543,10 @@ export default function CoursesPage() {
   if (loading) {
     return (
       <SectionMain>
-        <div className="flex items-center justify-center h-64">
-          <div className="text-lg">Loading...</div>
-        </div>
+        <SectionTitleLineWithButton title="Courses" main />
+        <CardBox>
+          <SkeletonRows rows={4} />
+        </CardBox>
       </SectionMain>
     );
   }
@@ -542,22 +561,15 @@ export default function CoursesPage() {
     );
   }
 
-  const getIcon = () => user.role === "Admin" ? mdiSchool : mdiBookEducation;
-  const getTitle = () => {
-    if (user.role === "Admin") return "Courses Management";
-    if (user.role === "Faculty") return "My Courses";
-    return "Courses";
-  };
-
   const ErrorBanner = () => error ? (
-    <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-md  ">
-      {error}
-      <button className="ml-2 underline text-sm" onClick={() => setError(null)}>dismiss</button>
+    <div role="alert" className="mb-4 flex items-start justify-between gap-3 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+      <span>{error}</span>
+      <button className="shrink-0 font-semibold underline" onClick={() => setError(null)}>Dismiss</button>
     </div>
   ) : null;
 
   const SuccessBanner = () => successMsg ? (
-    <div className="mb-4 p-3 bg-green-100 text-green-700 rounded-md  ">
+    <div role="status" className="mb-4 rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-800">
       {successMsg}
     </div>
   ) : null;
@@ -568,196 +580,186 @@ export default function CoursesPage() {
   if (user.role === "Admin") {
     return (
       <SectionMain>
-        <SectionTitleLineWithButton icon={getIcon()} title={getTitle()} main>
-          <div className="flex space-x-2">
-            <Button
-              icon={mdiPlus}
-              label="Add Course"
-              color="info"
-              roundedFull
-              small
-              onClick={() => setIsAddModalActive(true)}
-            />
-          </div>
-        </SectionTitleLineWithButton>
-
-        <div className="flex justify-end mb-4">
+        <SectionTitleLineWithButton
+          title="Courses"
+          description={semConfig ? `Current semester: ${semConfig.current_semester} ${semConfig.current_year}` : undefined}
+          main
+        >
+          <label className="sr-only" htmlFor="semester-filter">Show courses from</label>
           <select
-            className="text-sm border rounded px-2 py-1   max-w-full"
+            id="semester-filter"
+            className="rounded-md border-gray-300 py-2 text-sm"
             value={semesterFilter}
             onChange={(e) => setSemesterFilter(e.target.value)}
           >
-            <option value="current">Current Semester Only</option>
-            {uniqueSemesters.map((s, idx) => (
-              <option key={idx} value={`${s.semester} ${s.year}`}>
-                {s.semester} {s.year}
+            <option value="current">Current semester</option>
+            {uniqueSemesters.map((sem, idx) => (
+              <option key={idx} value={`${sem.semester} ${sem.year}`}>
+                {sem.semester} {sem.year}
               </option>
             ))}
-            <option value="all">All Semesters</option>
+            <option value="all">All semesters</option>
           </select>
-        </div>
+          <Button icon={mdiPlus} label="Add course" color="info" onClick={() => setIsAddModalActive(true)} />
+        </SectionTitleLineWithButton>
 
         <ErrorBanner />
         <SuccessBanner />
 
         <CardBox>
-          <div className="space-y-4">
-            <div className="flex border-b  mb-4">
-              <button
-                onClick={() => setActiveTab("active")}
-                className={`px-4 py-2 font-semibold ${
-                  activeTab === "active"
-                    ? "border-b-2 border-blue-500 text-blue-600 "
-                    : "text-gray-600  hover:text-gray-800 "
-                }`}
-              >
-                Active Courses ({adminFilteredCourses(true).length})
-              </button>
-              <button
-                onClick={() => setActiveTab("inactive")}
-                className={`px-4 py-2 font-semibold ${
-                  activeTab === "inactive"
-                    ? "border-b-2 border-blue-500 text-blue-600 "
-                    : "text-gray-600  hover:text-gray-800 "
-                }`}
-              >
-                Inactive / Past ({courses.filter(c => !c.is_active).length})
-              </button>
-            </div>
+          <Tabs
+            ariaLabel="Course status"
+            active={activeTab}
+            onChange={setActiveTab}
+            tabs={[
+              { id: "active", label: `Active (${adminFilteredCourses(true).length})` },
+              { id: "inactive", label: `Inactive and past (${courses.filter(c => !c.is_active).length})` },
+            ]}
+          />
 
-            {activeTab === "active" ? (
-              <>
-                {adminFilteredCourses(true).length === 0 ? (
-                  <p className="text-gray-600 ">No active courses{semesterFilter === "current" ? ` for ${semConfig?.current_semester} ${semConfig?.current_year}` : ""}.</p>
-                ) : (
-                  <div className="space-y-3">
-                    {adminFilteredCourses(true).map((course) => (
-                      <div
-                        key={course.id}
-                        className="p-3 sm:p-4 border rounded-lg  hover:bg-gray-50 "
-                      >
-                        {/* Info row */}
-                        <div
-                          className="flex-1 cursor-pointer min-w-0"
-                          onClick={() => window.location.href = `/courses/${course.id}`}
-                        >
-                          <h3 className="font-semibold text-base sm:text-lg hover:text-blue-600  truncate">
-                            {course.name}
-                          </h3>
-                          {course.instructor && (
-                            <p className="text-xs sm:text-sm text-gray-500  mt-0.5 truncate">
-                              {course.instructor.first_name} {course.instructor.last_name}
-                              <span className="hidden sm:inline"> ({course.instructor.email})</span>
-                            </p>
-                          )}
-                          <CourseInfoBadges course={course} />
-                        </div>
-                        {/* Action buttons — wrap on mobile */}
-                        <div
-                          className="flex flex-wrap gap-1.5 mt-2 pt-2 border-t "
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <Button icon={mdiAccountPlus} color="success" small label="Enroll"
-                            onClick={async () => {
-                              setSelectedCourseForEnroll(course);
-                              await loadCourseStudents(course.id);
-                              setEnrollModalActive(true);
-                            }}
-                          />
-                          <Button icon={mdiAccountMinus} color="warning" small label="Unenroll"
-                            onClick={async () => {
-                              setSelectedCourseForEnroll(course);
-                              await loadCourseStudents(course.id);
-                              setUnenrollModalActive(true);
-                            }}
-                          />
-                          <Button icon={mdiAccountGroup} color="info" small
-                            label={showStudents[course.id] ? "Hide" : "Students"}
-                            onClick={async () => {
-                              if (!showStudents[course.id]) await loadCourseStudents(course.id);
-                              setShowStudents(prev => ({ ...prev, [course.id]: !prev[course.id] }));
-                            }}
-                          />
-                          <Button icon={mdiPencil} color="info" small
-                            onClick={() => { setSelectedCourse(course); setIsEditModalActive(true); }}
-                          />
-                          <Button icon={mdiDelete} color="danger" small
-                            onClick={() => { setSelectedCourse(course); setIsDeleteModalActive(true); }}
-                          />
-                        </div>
-                        {/* Enrolled students expansion */}
-                        {showStudents[course.id] && courseStudents[course.id] && (
-                          <div className="mt-3 pt-3 border-t ">
-                            <p className="text-sm font-semibold mb-2">Enrolled Students ({courseStudents[course.id].length}):</p>
-                            {courseStudents[course.id].length === 0 ? (
-                              <p className="text-sm text-gray-500 ">No enrolled students.</p>
-                            ) : (
-                              <div className="space-y-2">
-                                {courseStudents[course.id].map((reg) => (
-                                  <div key={reg.id} className="flex items-center justify-between gap-2 text-sm min-w-0">
-                                    <span className="truncate min-w-0 text-gray-700 ">
-                                      {reg.user?.first_name} {reg.user?.last_name}
-                                      <span className="hidden sm:inline text-gray-500"> ({reg.user?.email})</span>
-                                    </span>
-                                    <Button icon={mdiAccountMinus} color="danger" small label="Unenroll"
-                                      onClick={() => handleUnenrollUser(course.id, reg.user_id)}
-                                    />
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                          </div>
+          {activeTab === "active" ? (
+            adminFilteredCourses(true).length === 0 ? (
+              <EmptyState
+                title="No active courses"
+                action={<Button icon={mdiPlus} label="Add course" color="info" onClick={() => setIsAddModalActive(true)} />}
+              >
+                {semesterFilter === "current" && semConfig
+                  ? `Nothing is scheduled for ${semConfig.current_semester} ${semConfig.current_year} yet.`
+                  : "No courses match this semester."}
+              </EmptyState>
+            ) : (
+              <ul id="panel-active" role="tabpanel" aria-labelledby="tab-active" className="divide-y divide-gray-200">
+                {adminFilteredCourses(true).map((course) => (
+                  <li key={course.id} className="py-4 first:pt-0">
+                    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+                      <div className="min-w-0">
+                        <CourseTitle course={course} />
+                        {course.instructor && (
+                          <p className="text-sm text-gray-700">
+                            {instructorName(course)}
+                            <span className="hidden text-gray-600 sm:inline"> &middot; {course.instructor.email}</span>
+                          </p>
+                        )}
+                        <CourseMeta course={course} />
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          icon={mdiAccountGroup}
+                          small
+                          label={showStudents[course.id] ? "Hide students" : "Students"}
+                          onClick={async () => {
+                            if (!showStudents[course.id]) await loadCourseStudents(course.id);
+                            setShowStudents(prev => ({ ...prev, [course.id]: !prev[course.id] }));
+                          }}
+                        />
+                        <Button
+                          icon={mdiAccountPlus}
+                          small
+                          label="Enrol"
+                          onClick={async () => {
+                            setSelectedCourseForEnroll(course);
+                            await loadCourseStudents(course.id);
+                            setEnrollModalActive(true);
+                          }}
+                        />
+                        <Button
+                          icon={mdiAccountMinus}
+                          small
+                          label="Unenrol"
+                          onClick={async () => {
+                            setSelectedCourseForEnroll(course);
+                            await loadCourseStudents(course.id);
+                            setUnenrollModalActive(true);
+                          }}
+                        />
+                        <Button
+                          icon={mdiPencil}
+                          small
+                          ariaLabel={`Edit ${course.name}`}
+                          title="Edit"
+                          onClick={() => { setSelectedCourse(course); setIsEditModalActive(true); }}
+                        />
+                        <Button
+                          icon={mdiDelete}
+                          small
+                          color="danger"
+                          outline
+                          label="Deactivate"
+                          onClick={() => { setSelectedCourse(course); setIsDeleteModalActive(true); }}
+                        />
+                      </div>
+                    </div>
+
+                    {showStudents[course.id] && courseStudents[course.id] && (
+                      <div className="mt-3 rounded-lg bg-gray-100 p-4">
+                        <p className="mb-2 text-sm font-semibold">
+                          Enrolled students ({courseStudents[course.id].length})
+                        </p>
+                        {courseStudents[course.id].length === 0 ? (
+                          <p className="text-sm text-gray-700">No students are enrolled yet.</p>
+                        ) : (
+                          <ul className="divide-y divide-gray-200">
+                            {courseStudents[course.id].map((reg) => (
+                              <li key={reg.id} className="flex min-w-0 items-center justify-between gap-3 py-2 text-sm">
+                                <span className="min-w-0 truncate">
+                                  {reg.user?.first_name} {reg.user?.last_name}
+                                  <span className="hidden text-gray-700 sm:inline"> &middot; {reg.user?.email}</span>
+                                </span>
+                                <Button
+                                  small
+                                  color="danger"
+                                  outline
+                                  label="Remove"
+                                  onClick={() => handleUnenrollUser(course.id, reg.user_id)}
+                                />
+                              </li>
+                            ))}
+                          </ul>
                         )}
                       </div>
-                    ))}
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )
+          ) : courses.filter(c => !c.is_active).length === 0 ? (
+            <EmptyState title="No inactive courses">Courses you deactivate, and courses from past semesters, are kept here.</EmptyState>
+          ) : (
+            <ul id="panel-inactive" role="tabpanel" aria-labelledby="tab-inactive" className="divide-y divide-gray-200">
+              {courses.filter(c => !c.is_active).map((course) => (
+                <li key={course.id} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 py-4 first:pt-0">
+                  <div className="min-w-0">
+                    <CourseTitle course={course} />
+                    {course.instructor && <p className="text-sm text-gray-700">{instructorName(course)}</p>}
+                    <CourseMeta course={course} />
                   </div>
-                )}
-              </>
-            ) : activeTab === "inactive" ? (
-              <>
-                {courses.filter(c => !c.is_active).length === 0 ? (
-                  <p className="text-gray-600 ">No inactive courses.</p>
-                ) : (
-                  <div className="space-y-3">
-                    {courses.filter(c => !c.is_active).map((course) => (
-                      <div key={course.id} className="p-3 sm:p-4 border rounded-lg  hover:bg-gray-50 ">
-                        <div className="min-w-0">
-                          <div className="flex items-start justify-between gap-2">
-                            <h3 className="font-semibold text-base sm:text-lg truncate">{course.name}</h3>
-                            <span className="shrink-0 px-2 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-800  ">
-                              Inactive
-                            </span>
-                          </div>
-                          {course.instructor && (
-                            <p className="text-xs sm:text-sm text-gray-500  mt-0.5 truncate">
-                              {course.instructor.first_name} {course.instructor.last_name}
-                            </p>
-                          )}
-                          <CourseInfoBadges course={course} />
-                        </div>
-                        <div className="flex flex-wrap gap-1.5 mt-2 pt-2 border-t ">
-                          <Button icon={mdiPencil} color="info" small
-                            onClick={() => { setSelectedCourse(course); setIsEditModalActive(true); }}
-                          />
-                          <Button icon={mdiDelete} color="success" small label="Reactivate"
-                            onClick={async () => {
-                              try {
-                                setError(null);
-                                await updateCourse(course.id, { is_active: true });
-                                await reloadAdminCourses();
-                              } catch (err) {
-                                setError(err instanceof ApiError ? err.message : "Failed to reactivate");
-                              }
-                            }}
-                          />
-                        </div>
-                      </div>
-                    ))}
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      icon={mdiPencil}
+                      small
+                      ariaLabel={`Edit ${course.name}`}
+                      title="Edit"
+                      onClick={() => { setSelectedCourse(course); setIsEditModalActive(true); }}
+                    />
+                    <Button
+                      small
+                      color="success"
+                      label="Reactivate"
+                      onClick={async () => {
+                        try {
+                          setError(null);
+                          await updateCourse(course.id, { is_active: true });
+                          await reloadAdminCourses();
+                        } catch (err) {
+                          setError(err instanceof ApiError ? err.message : "Failed to reactivate");
+                        }
+                      }}
+                    />
                   </div>
-                )}
-              </>
-            ) : null}
-          </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </CardBox>
 
         {/* ── Add Course Modal ── */}
@@ -1069,189 +1071,124 @@ export default function CoursesPage() {
 
     return (
       <SectionMain>
-        <SectionTitleLineWithButton icon={getIcon()} title={getTitle()} main />
+        <SectionTitleLineWithButton title="Courses" description="Your enrolments and courses open for registration." main />
 
         <ErrorBanner />
         <SuccessBanner />
 
         <CardBox>
-          <div className="space-y-4">
-            {/* Tabs */}
-            <div className="flex border-b  mb-4 overflow-x-auto">
-              {[
-                { id: "my-courses", label: `Active Courses (${activeMyCourses.length})` },
-                { id: "inactive", label: `Inactive Courses (${inactiveMyCourses.length})` },
-                { id: "history", label: `Semester History (${historySemesterKeys.length} sems)` },
-                { id: "available", label: `Register (${availableCourses.length})` },
-              ].map(tab => (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`px-4 py-2 text-sm font-semibold whitespace-nowrap ${
-                    activeTab === tab.id
-                      ? "border-b-2 border-blue-500 text-blue-600 "
-                      : "text-gray-600  hover:text-gray-800 "
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
+          <Tabs
+            ariaLabel="Course lists"
+            active={activeTab}
+            onChange={setActiveTab}
+            tabs={[
+              { id: "my-courses", label: `Current (${activeMyCourses.length})` },
+              { id: "inactive", label: `Completed (${inactiveMyCourses.length})` },
+              { id: "history", label: `By semester (${historySemesterKeys.length})` },
+              { id: "available", label: `Open for registration (${availableCourses.length})` },
+            ]}
+          />
 
-            {/* Active Courses */}
-            {activeTab === "my-courses" && (
-              <>
-                {activeMyCourses.length === 0 ? (
-                  <p className="text-gray-600  py-4">No active course enrollments.</p>
-                ) : (
-                  <div className="space-y-3">
-                    {activeMyCourses.map((rc) => (
-                      <div key={rc.id} className="p-4 border rounded-lg  hover:bg-gray-50  cursor-pointer"
-                        onClick={() => rc.course_id && (window.location.href = `/courses/${rc.course_id}`)}>
-                        <div className="flex justify-between items-start">
-                          <div className="flex-1">
-                            <h3 className="font-semibold text-lg hover:text-blue-600 ">{rc.course?.name || "Unknown"}</h3>
-                            {rc.course?.instructor && (
-                              <p className="text-sm text-gray-500  mt-1">
-                                Instructor: {rc.course.instructor.first_name} {rc.course.instructor.last_name}
-                              </p>
-                            )}
-                            {rc.course && <CourseInfoBadges course={rc.course} />}
-                          </div>
-                          <span className="ml-4 px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800  ">Active</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </>
-            )}
+          {activeTab === "my-courses" && (
+            activeMyCourses.length === 0 ? (
+              <EmptyState
+                title="You are not enrolled in any course"
+                action={<Button label="See courses open for registration" color="info" onClick={() => setActiveTab("available")} />}
+              >
+                Courses you join appear here.
+              </EmptyState>
+            ) : (
+              <ul role="tabpanel" id="panel-my-courses" aria-labelledby="tab-my-courses" className="divide-y divide-gray-200">
+                {activeMyCourses.map((rc) => rc.course && (
+                  <li key={rc.id} className="py-4 first:pt-0">
+                    <CourseTitle course={rc.course} />
+                    {rc.course.instructor && <p className="text-sm text-gray-700">{instructorName(rc.course)}</p>}
+                    <CourseMeta course={rc.course} />
+                  </li>
+                ))}
+              </ul>
+            )
+          )}
 
-            {/* Inactive Courses */}
-            {activeTab === "inactive" && (
-              <>
-                {inactiveMyCourses.length === 0 ? (
-                  <p className="text-gray-600  py-4">No inactive/past course enrollments.</p>
-                ) : (
-                  <div className="space-y-3">
-                    {inactiveMyCourses.map((rc) => (
-                      <div key={rc.id} className="p-4 border rounded-lg  opacity-80">
-                        <div className="flex justify-between items-start">
-                          <div className="flex-1">
-                            <h3 className="font-semibold text-lg">{rc.course?.name || "Unknown"}</h3>
-                            {rc.course?.instructor && (
-                              <p className="text-sm text-gray-500  mt-1">
-                                Instructor: {rc.course.instructor.first_name} {rc.course.instructor.last_name}
-                              </p>
-                            )}
-                            {rc.course && (
-                              <div className="flex flex-wrap gap-2 mt-2">
-                                {rc.course.semester && rc.course.year && (
-                                  <span className="px-2 py-0.5 rounded-full text-xs bg-gray-100 text-gray-700  ">
-                                    {rc.course.semester} {rc.course.year}
-                                  </span>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                          <span className="ml-4 px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-700  ">Completed</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </>
-            )}
+          {activeTab === "inactive" && (
+            inactiveMyCourses.length === 0 ? (
+              <EmptyState title="No completed courses yet">Courses from finished semesters are listed here.</EmptyState>
+            ) : (
+              <ul role="tabpanel" id="panel-inactive" aria-labelledby="tab-inactive" className="divide-y divide-gray-200">
+                {inactiveMyCourses.map((rc) => (
+                  <li key={rc.id} className="py-4 first:pt-0">
+                    <h3 className="text-lg font-semibold leading-snug">{rc.course?.name || "Unknown course"}</h3>
+                    {rc.course?.instructor && <p className="text-sm text-gray-700">{instructorName(rc.course)}</p>}
+                    {rc.course?.semester && rc.course?.year && (
+                      <p className="mt-1 text-sm text-gray-700">{rc.course.semester} {rc.course.year}</p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )
+          )}
 
-            {/* Semester History */}
-            {activeTab === "history" && (
-              <>
-                {historySemesterKeys.length === 0 ? (
-                  <p className="text-gray-600  py-4">No past semester history yet.</p>
-                ) : (
-                  <div className="space-y-6">
-                    {historySemesterKeys.map(sem => (
-                      <div key={sem}>
-                        <h3 className="text-base font-bold text-gray-700  mb-2 flex items-center gap-2">
-                          <span className="px-2 py-0.5 rounded bg-indigo-100  text-indigo-700  text-sm">{sem}</span>
-                        </h3>
-                        <div className="space-y-2 pl-3 border-l-2 border-indigo-200 ">
-                          {historyBySemester[sem].map(rc => (
-                            <div key={rc.id} className="p-3 border rounded-lg  bg-white ">
-                              <div className="flex justify-between items-center">
-                                <div>
-                                  <p className="font-semibold">{rc.course?.name || "Unknown"}</p>
-                                  {rc.course?.instructor && (
-                                    <p className="text-xs text-gray-500 ">
-                                      {rc.course.instructor.first_name} {rc.course.instructor.last_name}
-                                    </p>
-                                  )}
-                                </div>
-                                <span className="px-2 py-0.5 rounded-full text-xs bg-gray-100 text-gray-600  ">Completed</span>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </>
-            )}
+          {activeTab === "history" && (
+            historySemesterKeys.length === 0 ? (
+              <EmptyState title="No past semesters yet">Once a semester ends, your courses from it are grouped here.</EmptyState>
+            ) : (
+              <div role="tabpanel" id="panel-history" aria-labelledby="tab-history" className="space-y-6">
+                {historySemesterKeys.map((sem) => (
+                  <section key={sem}>
+                    <h3 className="mb-1 border-b border-gray-200 pb-2 text-base font-semibold text-gray-800">{sem}</h3>
+                    <ul className="divide-y divide-gray-200">
+                      {historyBySemester[sem].map((rc) => (
+                        <li key={rc.id} className="flex items-baseline justify-between gap-3 py-2.5">
+                          <span className="font-medium">{rc.course?.name || "Unknown course"}</span>
+                          {rc.course?.instructor && <span className="text-sm text-gray-700">{instructorName(rc.course)}</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ))}
+              </div>
+            )
+          )}
 
-            {/* Available to Register */}
-            {activeTab === "available" && (
-              <>
-                {availableCourses.length === 0 ? (
-                  <p className="text-gray-600  py-4">No courses available for registration this semester.</p>
-                ) : (
-                  <div className="space-y-3">
-                    {availableCourses.map((course) => (
-                      <div key={course.id} className="p-4 border rounded-lg  hover:bg-gray-50 ">
-                        <div className="flex justify-between items-start">
-                          <div className="flex-1">
-                            <h3 className="font-semibold text-lg">{course.name}</h3>
-                            {course.instructor && (
-                              <p className="text-sm text-gray-500  mt-1">
-                                Instructor: {course.instructor.first_name} {course.instructor.last_name}
-                              </p>
-                            )}
-                            <CourseInfoBadges course={course} />
-                          </div>
-                          <button
-                            className={`ml-4 px-3 py-1.5 rounded text-sm font-semibold transition-colors ${
-                              isFull(course)
-                                ? "bg-gray-200 text-gray-500 cursor-not-allowed  "
-                                : "bg-blue-600 text-white hover:bg-blue-700"
-                            }`}
-                            disabled={isFull(course)}
-                            onClick={async () => {
-                              try {
-                                setError(null);
-                                await selfRegisterForCourse(course.id);
-                                setSuccessMsg(`Enrolled in ${course.name}!`);
-                                // Refresh
-                                const registeredCourses = await fetchMyCourses(1, 100);
-                                setAllMyCourses(registeredCourses);
-                                const enrolledIds = registeredCourses.map(rc => rc.course_id);
-                                const csResponse = await fetchCurrentSemesterCourses(1, 100);
-                                setAvailableCourses(csResponse.items.filter(c => !enrolledIds.includes(c.id)));
-                                setTimeout(() => setSuccessMsg(null), 3000);
-                              } catch (err) {
-                                setError(err instanceof ApiError ? err.message : "Registration failed");
-                              }
-                            }}
-                          >
-                            {isFull(course) ? "Full" : "Register"}
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </>
-            )}
-          </div>
+          {activeTab === "available" && (
+            availableCourses.length === 0 ? (
+              <EmptyState title="Nothing open for registration">
+                When registration opens for a course you have not joined, it will be listed here.
+              </EmptyState>
+            ) : (
+              <ul role="tabpanel" id="panel-available" aria-labelledby="tab-available" className="divide-y divide-gray-200">
+                {availableCourses.map((course) => (
+                  <li key={course.id} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 py-4 first:pt-0">
+                    <div className="min-w-0">
+                      <h3 className="text-lg font-semibold leading-snug">{course.name}</h3>
+                      {course.instructor && <p className="text-sm text-gray-700">{instructorName(course)}</p>}
+                      <CourseMeta course={course} />
+                    </div>
+                    <Button
+                      label={isFull(course) ? "Full" : "Register"}
+                      color="info"
+                      disabled={isFull(course)}
+                      onClick={async () => {
+                        try {
+                          setError(null);
+                          await selfRegisterForCourse(course.id);
+                          setSuccessMsg(`You are now registered for ${course.name}.`);
+                          const registeredCourses = await fetchMyCourses(1, 100);
+                          setAllMyCourses(registeredCourses);
+                          const enrolledIds = registeredCourses.map(rc => rc.course_id);
+                          const csResponse = await fetchCurrentSemesterCourses(1, 100);
+                          setAvailableCourses(csResponse.items.filter(c => !enrolledIds.includes(c.id)));
+                          setTimeout(() => setSuccessMsg(null), 4000);
+                        } catch (err) {
+                          setError(err instanceof ApiError ? err.message : "Registration failed");
+                        }
+                      }}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )
+          )}
         </CardBox>
       </SectionMain>
     );
@@ -1263,91 +1200,45 @@ export default function CoursesPage() {
   if (user.role === "Faculty") {
     return (
       <SectionMain>
-        <SectionTitleLineWithButton icon={getIcon()} title={getTitle()} main />
+        <SectionTitleLineWithButton title="My courses" description="Courses you teach." main />
 
         <ErrorBanner />
 
         <CardBox>
-          <div className="space-y-4">
-            <div className="flex border-b  mb-4">
-              <button
-                onClick={() => setActiveTab("teaching")}
-                className={`px-4 py-2 font-semibold ${
-                  activeTab === "teaching"
-                    ? "border-b-2 border-blue-500 text-blue-600 "
-                    : "text-gray-600  hover:text-gray-800 "
-                }`}
-              >
-                Current Courses ({courses.filter(c => c.is_active).length})
-              </button>
-              <button
-                onClick={() => setActiveTab("taught")}
-                className={`px-4 py-2 font-semibold ${
-                  activeTab === "taught"
-                    ? "border-b-2 border-blue-500 text-blue-600 "
-                    : "text-gray-600  hover:text-gray-800 "
-                }`}
-              >
-                Past Courses ({courses.filter(c => !c.is_active).length})
-              </button>
-            </div>
+          <Tabs
+            ariaLabel="Course status"
+            active={activeTab}
+            onChange={setActiveTab}
+            tabs={[
+              { id: "teaching", label: `Current (${courses.filter(c => c.is_active).length})` },
+              { id: "taught", label: `Past (${courses.filter(c => !c.is_active).length})` },
+            ]}
+          />
 
-            {activeTab === "teaching" ? (
-              <>
-                <h2 className="text-xl font-semibold mb-4">Currently Teaching</h2>
-                {courses.filter(c => c.is_active).length === 0 ? (
-                  <p className="text-gray-600 ">No active courses assigned.</p>
-                ) : (
-                  <div className="space-y-3">
-                    {courses.filter(c => c.is_active).map((course) => {
-                      const registrationCount = myCourses.filter(reg => reg.course_id === course.id).length;
-                      return (
-                        <div key={course.id} className="p-4 border rounded-lg  hover:bg-gray-50 ">
-                          <div className="flex justify-between items-start">
-                            <div className="flex-1 cursor-pointer" onClick={() => window.location.href = `/courses/${course.id}`}>
-                              <h3 className="font-semibold text-lg hover:text-blue-600 ">{course.name}</h3>
-                              <p className="text-sm text-gray-500 ">Registrations: {registrationCount}</p>
-                              <CourseInfoBadges course={course} />
-                            </div>
-                            <span className="px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800   ml-4">
-                              Active
-                            </span>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </>
-            ) : activeTab === "taught" ? (
-              <>
-                <h2 className="text-xl font-semibold mb-4">Past Courses (Read Only)</h2>
-                {courses.filter(c => !c.is_active).length === 0 ? (
-                  <p className="text-gray-600 ">No past courses.</p>
-                ) : (
-                  <div className="space-y-3">
-                    {courses.filter(c => !c.is_active).map((course) => {
-                      const registrationCount = myCourses.filter(reg => reg.course_id === course.id).length;
-                      return (
-                        <div key={course.id} className="p-4 border rounded-lg  hover:bg-gray-50 ">
-                          <div className="flex justify-between items-start">
-                            <div className="flex-1 cursor-pointer" onClick={() => window.location.href = `/courses/${course.id}`}>
-                              <h3 className="font-semibold text-lg hover:text-blue-600 ">{course.name}</h3>
-                              <p className="text-sm text-gray-500 ">Registrations: {registrationCount}</p>
-                              <CourseInfoBadges course={course} />
-                            </div>
-                            <span className="px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-800   ml-4">
-                              Inactive
-                            </span>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </>
-            ) : null}
-          </div>
+          {(() => {
+            const list = courses.filter(c => (activeTab === "teaching" ? c.is_active : !c.is_active));
+            if (list.length === 0) {
+              return activeTab === "teaching" ? (
+                <EmptyState title="No courses assigned to you">An administrator assigns teachers to courses.</EmptyState>
+              ) : (
+                <EmptyState title="No past courses">Courses from finished semesters are kept here, read only.</EmptyState>
+              );
+            }
+            return (
+              <ul role="tabpanel" id={`panel-${activeTab}`} aria-labelledby={`tab-${activeTab}`} className="divide-y divide-gray-200">
+                {list.map((course) => {
+                  const registrationCount = myCourses.filter(reg => reg.course_id === course.id).length;
+                  return (
+                    <li key={course.id} className="py-4 first:pt-0">
+                      <CourseTitle course={course} />
+                      <p className="text-sm text-gray-700">{plural(registrationCount, "student")} enrolled</p>
+                      <CourseMeta course={course} />
+                    </li>
+                  );
+                })}
+              </ul>
+            );
+          })()}
         </CardBox>
       </SectionMain>
     );

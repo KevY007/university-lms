@@ -20,6 +20,9 @@ type Props = {
   disabled?: boolean;
   roundedFull?: boolean;
   isGrouped?: boolean;
+  /** Accessible name, required for icon-only buttons. */
+  ariaLabel?: string;
+  title?: string;
   onClick?: (e: React.MouseEvent) => void;
 };
 
@@ -39,6 +42,8 @@ export default function Button({
   disabled = false,
   roundedFull = false,
   onClick,
+  ariaLabel,
+  title,
   ...props
 }: Props) {
   const componentClass = [
@@ -49,7 +54,7 @@ export default function Button({
     "transition-colors",
     "",
     "duration-150",
-    "border font-medium",
+    "border font-medium max-sm:min-h-11",
     disabled ? "cursor-not-allowed" : "cursor-pointer",
     roundedFull ? "rounded-full" : "rounded-md",
     getButtonColor(color, outline, !disabled, active),
@@ -61,9 +66,9 @@ export default function Button({
   }
 
   if (!label && icon) {
-    componentClass.push("p-1");
+    componentClass.push("p-1.5", "max-sm:min-w-11");
   } else if (small) {
-    componentClass.push("text-sm", roundedFull ? "px-3 py-1" : "p-1");
+    componentClass.push("text-sm", roundedFull ? "px-3 py-1" : "px-3 py-1.5");
   } else {
     componentClass.push("py-2", roundedFull ? "px-6" : "px-3");
   }
@@ -83,7 +88,7 @@ export default function Button({
 
   if (href && !disabled) {
     return (
-      <Link href={href} target={target} className={componentClassString}>
+      <Link href={href} target={target} className={componentClassString} aria-label={ariaLabel} title={title}>
         {componentChildren}
       </Link>
     );
@@ -94,6 +99,8 @@ export default function Button({
     {
       className: componentClassString,
       type: type ?? "button",
+      "aria-label": ariaLabel,
+      title,
       target,
       disabled,
       onClick,

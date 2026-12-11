@@ -115,9 +115,9 @@ export default function EnrollModalWithDrag({
 
   return (
     <CardBoxModal
-      title={`Enroll Students to ${courseName}`}
+      title={`Enrol students in ${courseName}`}
       buttonColor="success"
-      buttonLabel={`Enroll ${selectedUsers.length > 0 ? `(${selectedUsers.length})` : ""}`}
+      buttonLabel={`Enrol ${selectedUsers.length > 0 ? `(${selectedUsers.length})` : ""}`}
       isActive={isActive}
       onConfirm={handleSubmit}
       onCancel={() => {

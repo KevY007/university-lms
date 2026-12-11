@@ -7,8 +7,6 @@ import NavBar from "../dashboard/_components/NavBar";
 import NavBarItemPlain from "../dashboard/_components/NavBar/Item/Plain";
 import AsideMenu from "../dashboard/_components/AsideMenu";
 import FooterBar from "../dashboard/_components/FooterBar";
-import FormField from "../_components/FormField";
-import { Field, Form, Formik } from "formik";
 import { useRouter, usePathname } from "next/navigation";
 import { isAuthenticated, fetchUser, User } from "@/lib/api";
 import { getMenuAside, getMenuNavBar } from "../dashboard/_lib/menuConfig";
@@ -80,7 +78,7 @@ export default function CoursesLayout({ children }: Props) {
       <div
         className={`${layoutAsidePadding} ${
           isAsideMobileExpanded ? "ml-60 lg:ml-0" : ""
-        } min-h-screen w-screen bg-gray-50 pt-14 transition-(--transition-position) lg:w-auto  `}
+        } min-h-screen w-screen bg-paper pt-14 transition-(--transition-position) lg:w-auto`}
       >
         <NavBar
           menu={menuNavBar}
@@ -88,31 +86,17 @@ export default function CoursesLayout({ children }: Props) {
         >
           <NavBarItemPlain
             display="flex lg:hidden"
+            ariaLabel={isAsideMobileExpanded ? "Close navigation" : "Open navigation"}
             onClick={() => setIsAsideMobileExpanded(!isAsideMobileExpanded)}
           >
             <Icon path={isAsideMobileExpanded ? mdiBackburger : mdiForwardburger} size="24" />
           </NavBarItemPlain>
           <NavBarItemPlain
             display="hidden lg:flex xl:hidden"
+            ariaLabel="Open navigation"
             onClick={() => setIsAsideLgActive(true)}
           >
             <Icon path={mdiMenu} size="24" />
-          </NavBarItemPlain>
-          <NavBarItemPlain useMargin>
-            <Formik
-              initialValues={{
-                search: "",
-              }}
-              onSubmit={(values) => alert(JSON.stringify(values, null, 2))}
-            >
-              <Form>
-                <FormField isBorderless isTransparent>
-                  {({ className }) => (
-                    <Field name="search" placeholder="Search" className={className} />
-                  )}
-                </FormField>
-              </Form>
-            </Formik>
           </NavBarItemPlain>
         </NavBar>
         <AsideMenu
@@ -123,11 +107,7 @@ export default function CoursesLayout({ children }: Props) {
           onRouteChange={handleRouteChange}
         />
         {children}
-        {!isChatroom && (
-          <FooterBar>
-            The future of education
-          </FooterBar>
-        )}
+        {!isChatroom && <FooterBar />}
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { mdiCalendarClock, mdiChevronLeft, mdiChevronRight } from "@mdi/js";
+import Link from "next/link";
 import SectionMain from "../_components/Section/Main";
 import SectionTitleLineWithButton from "../_components/Section/TitleLineWithButton";
 import CardBox from "../_components/CardBox";
@@ -13,7 +13,9 @@ import {
   User, 
   ApiError 
 } from "@/lib/api";
-import Icon from "../_components/Icon";
+import EmptyState from "../_components/EmptyState";
+import { SkeletonRows } from "../_components/Skeleton";
+import { todayAbbrev } from "../_lib/schedule";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -199,111 +201,131 @@ export default function SchedulePage() {
     return rawEvents;
   };
 
-  if (loading) return <SectionMain><p>Loading schedule...</p></SectionMain>;
+  if (loading) {
+    return (
+      <SectionMain>
+        <SectionTitleLineWithButton title="Timetable" main />
+        <CardBox>
+          <SkeletonRows rows={6} />
+        </CardBox>
+      </SectionMain>
+    );
+  }
+
+  const today = todayAbbrev();
+  const hourLabel = (hour: number) => (hour === 12 ? "12 PM" : hour > 12 ? `${hour - 12} PM` : `${hour} AM`);
+  const roleNote =
+    user?.role === "Student" ? "Your classes this semester." : user?.role === "Faculty" ? "Classes you teach this semester." : "All active classes this semester.";
 
   return (
     <SectionMain>
-      <SectionTitleLineWithButton icon={mdiCalendarClock} title="Academic Schedule" main />
+      <SectionTitleLineWithButton title="Timetable" description={roleNote} main />
 
       {error && (
-        <div className="mb-4 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
+        <div role="alert" className="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
           {error}
         </div>
       )}
 
-      <CardBox className="overflow-x-auto">
-        <div className="min-w-[800px] relative">
-          {/* Header row with Days */}
-          <div className="grid grid-cols-[80px_1fr_1fr_1fr_1fr_1fr_1fr] border-b ">
-            <div className="p-4"></div>
-            {DAYS.map(day => (
-              <div key={day} className="p-4 text-center font-bold text-sm uppercase tracking-wider text-gray-500">
-                {day}
-              </div>
-            ))}
-          </div>
-
-          {/* Time Grid */}
-          <div className="relative">
-            {hours.map(hour => (
-              <div key={hour} className="grid grid-cols-[80px_1fr_1fr_1fr_1fr_1fr_1fr] h-[80px] border-b  last:border-0 items-start">
-                <div className="text-right pr-4 pt-1 text-xs text-gray-500 font-medium h-full border-r ">
-                  {hour === 12 ? '12 PM' : hour > 12 ? `${hour - 12} PM` : `${hour} AM`}
-                </div>
-                {DAYS.map(day => (
-                  <div key={`${day}-${hour}`} className="h-full border-r  last:border-0 relative bg-gray-50/30 ">
-                    {/* Vertical lines and background shading */}
+      {events.length === 0 && !error ? (
+        <EmptyState title="Nothing is timetabled yet">
+          Classes appear here once a course has days, times and a room.
+        </EmptyState>
+      ) : (
+        <>
+          {/* Week grid (large screens) */}
+          <CardBox className="hidden overflow-x-auto lg:flex">
+            <div className="relative min-w-[800px]">
+              <div className="grid grid-cols-[80px_repeat(6,1fr)] border-b border-gray-200">
+                <div className="p-3" />
+                {DAYS.map((day) => (
+                  <div
+                    key={day}
+                    className={`p-3 text-center text-sm font-semibold uppercase tracking-wide ${day === today ? "text-blue-700" : "text-gray-700"}`}
+                  >
+                    {day}
+                    {day === today && <span className="sr-only"> (today)</span>}
+                    {day === today && <span aria-hidden="true" className="mx-auto mt-1 block h-0.5 w-8 bg-blue-600" />}
                   </div>
                 ))}
               </div>
-            ))}
 
-            {/* Overlay Events */}
-            <div className="absolute inset-0 grid grid-cols-[80px_1fr_1fr_1fr_1fr_1fr_1fr] pointer-events-none">
-              <div className="col-start-1"></div>
-              {DAYS.map((day, dayIdx) => (
-                <div key={`event-col-${day}`} className="relative h-full">
-                    {processEvents(events.filter(e => e.day === day)).map((event, eventIdx) => {
-                      const isEven = dayIdx % 2 === 0;
-                      return (
-                        <div
+              <div className="relative">
+                {hours.map((hour) => (
+                  <div key={hour} className="grid h-[80px] grid-cols-[80px_repeat(6,1fr)] items-start border-b border-gray-200 last:border-0">
+                    <div className="h-full border-r border-gray-200 pr-3 pt-1 text-right text-xs font-medium text-gray-700">
+                      {hourLabel(hour)}
+                    </div>
+                    {DAYS.map((day) => (
+                      <div
+                        key={`${day}-${hour}`}
+                        className={`relative h-full border-r border-gray-200 last:border-0 ${day === today ? "bg-gray-50" : ""}`}
+                      />
+                    ))}
+                  </div>
+                ))}
+
+                <div className="pointer-events-none absolute inset-0 grid grid-cols-[80px_repeat(6,1fr)]">
+                  <div className="col-start-1" />
+                  {DAYS.map((day) => (
+                    <div key={`event-col-${day}`} className="relative h-full">
+                      {processEvents(events.filter((e) => e.day === day)).map((event, eventIdx) => (
+                        <Link
                           key={`${event.course.id}-${eventIdx}`}
-                          className={`absolute rounded-lg border p-2 shadow-sm pointer-events-auto cursor-pointer hover:shadow-md transition-all overflow-hidden ${
-                            isEven 
-                              ? "border-blue-200  bg-blue-100/90 " 
-                              : "border-indigo-200  bg-indigo-100/90 "
-                          }`}
+                          href={`/courses/${event.course.id}`}
+                          className="pointer-events-auto absolute overflow-hidden rounded-md border border-blue-200 bg-blue-50 p-2 transition-colors hover:border-blue-400 hover:bg-blue-100"
                           style={getEventStyle(event)}
-                          onClick={() => window.location.href = `/courses/${event.course.id}`}
                         >
-                          <div className={`text-[10px] font-bold uppercase mb-0.5 truncate ${
-                            isEven ? "text-blue-600 " : "text-indigo-600 "
-                          }`}>
-                            {event.startTimeStr} - {event.endTimeStr}
-                          </div>
-                          <div className="text-xs font-black text-gray-800  leading-tight">
-                            {event.course.name}
-                          </div>
-                          <div className="text-[10px] text-gray-500  mt-1 flex flex-col gap-0.5">
-                            <div className="flex items-center gap-1">
-                              <span className="bg-white/50  px-1 rounded truncate max-w-[60px]">{event.room || 'N/A'}</span>
-                            </div>
-                            <div className="font-mono text-[9px] opacity-70">ID: {event.course.id}</div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </CardBox>
-
-      {/* Mobile Friendly View List (Optional but good) */}
-      <div className="mt-8 lg:hidden">
-         <h3 className="text-lg font-bold mb-4 px-4">Daily Agenda</h3>
-         {DAYS.map(day => {
-            const dayEvents = events.filter(e => e.day === day).sort((a,b) => a.startMinutes - b.startMinutes);
-            if (dayEvents.length === 0) return null;
-            return (
-              <div key={`agenda-${day}`} className="mb-6 px-4">
-                <h4 className="font-bold text-blue-500 border-b pb-1 mb-3">{day}</h4>
-                <div className="space-y-3">
-                  {dayEvents.map((e, idx) => (
-                    <CardBox key={idx} className="!p-3 border-l-4 border-l-blue-500" onClick={() => window.location.href = `/courses/${e.course.id}`}>
-                      <div className="flex justify-between items-center">
-                        <span className="font-black text-sm">{e.course.name}</span>
-                        <span className="text-xs font-mono bg-gray-100  px-2 py-1 rounded">{e.startTimeStr}</span>
-                      </div>
-                      <div className="text-xs text-gray-500 mt-1">Room: {e.room || 'N/A'} · Prof. {e.course.instructor?.last_name}</div>
-                    </CardBox>
+                          <span className="block text-xs font-semibold text-blue-800">
+                            {event.startTimeStr}&ndash;{event.endTimeStr}
+                          </span>
+                          <span className="mt-0.5 block text-sm font-medium leading-tight text-ink">{event.course.name}</span>
+                          {event.room && <span className="mt-0.5 block truncate text-xs text-gray-700">{event.room}</span>}
+                        </Link>
+                      ))}
+                    </div>
                   ))}
                 </div>
               </div>
-            )
-         })}
-      </div>
+            </div>
+          </CardBox>
+
+          {/* Day-by-day agenda (small screens) */}
+          <div className="space-y-6 lg:hidden">
+            {DAYS.map((day) => {
+              const dayEvents = events.filter((e) => e.day === day).sort((a, b) => a.startMinutes - b.startMinutes);
+              if (dayEvents.length === 0) return null;
+              return (
+                <section key={`agenda-${day}`} aria-label={day}>
+                  <h2 className={`mb-1 border-b border-gray-300 pb-1 text-base font-semibold ${day === today ? "text-blue-700" : "text-gray-800"}`}>
+                    {day}
+                    {day === today && <span className="ml-2 text-sm font-normal">today</span>}
+                  </h2>
+                  <ul className="divide-y divide-gray-200">
+                    {dayEvents.map((e, idx) => (
+                      <li key={idx}>
+                        <Link href={`/courses/${e.course.id}`} className="grid min-h-11 grid-cols-[6.5rem_1fr] gap-3 py-3">
+                          <span className="text-sm font-semibold text-blue-800">
+                            {e.startTimeStr}&ndash;{e.endTimeStr}
+                          </span>
+                          <span>
+                            <span className="block font-medium text-ink">{e.course.name}</span>
+                            <span className="block text-sm text-gray-700">
+                              {[e.room, e.course.instructor?.last_name && `${e.course.instructor.first_name ?? ""} ${e.course.instructor.last_name}`.trim()]
+                                .filter(Boolean)
+                                .join(" \u00b7 ")}
+                            </span>
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              );
+            })}
+          </div>
+        </>
+      )}
     </SectionMain>
   );
 }

@@ -1,31 +1,14 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { mdiShieldAccount, mdiMagnify, mdiRefresh, mdiFilterOff } from "@mdi/js";
+import { mdiRefresh } from "@mdi/js";
 import SectionMain from "../../../_components/Section/Main";
 import SectionTitleLineWithButton from "../../../_components/Section/TitleLineWithButton";
 import CardBox from "../../../_components/CardBox";
 import Button from "../../../_components/Button";
+import EmptyState from "../../../_components/EmptyState";
+import { SkeletonRows } from "../../../_components/Skeleton";
 import { fetchAuditLogs, fetchAuditStats, AuditLog, AuditLogsResponse, ApiError } from "@/lib/api";
-
-const ACTION_COLORS: Record<string, string> = {
-  LOGIN: "bg-blue-100 text-blue-800  ",
-  CREATE: "bg-green-100 text-green-800  ",
-  UPDATE: "bg-yellow-100 text-yellow-800  ",
-  DELETE: "bg-red-100 text-red-800  ",
-  UPLOAD: "bg-purple-100 text-purple-800  ",
-  SUBMIT: "bg-indigo-100 text-indigo-800  ",
-  GENERATE: "bg-orange-100 text-orange-800  ",
-  CHAT: "bg-teal-100 text-teal-800  ",
-  ENROLL: "bg-cyan-100 text-cyan-800  ",
-  SESSION: "bg-slate-200 text-slate-700  ",
-};
-
-const ROLE_COLORS: Record<string, string> = {
-  Admin: "bg-red-100 text-red-700  ",
-  Faculty: "bg-blue-100 text-blue-700  ",
-  Student: "bg-green-100 text-green-700  ",
-};
 
 const ACTIONS = ["", "LOGIN", "CREATE", "UPDATE", "DELETE", "UPLOAD", "SUBMIT", "GENERATE", "CHAT", "ENROLL", "SESSION"];
 const RESOURCE_TYPES = ["", "USER", "COURSE", "ROOM", "QUIZ", "ASSIGNMENT", "UPLOAD", "EXAM", "CHAT_SESSION", "LMS"];
@@ -86,132 +69,103 @@ export default function AdminAuditLogsPage() {
   const totalPages = data ? Math.ceil(data.total / PAGE_SIZE) : 1;
 
   const statItems = [
-    { label: "Logins", key: "LOGIN", color: "text-blue-600 " },
-    { label: "Creates", key: "CREATE", color: "text-green-600 " },
-    { label: "Updates", key: "UPDATE", color: "text-yellow-600 " },
-    { label: "Deletes", key: "DELETE", color: "text-red-600 " },
-    { label: "Uploads", key: "UPLOAD", color: "text-purple-600 " },
-    { label: "Submissions", key: "SUBMIT", color: "text-indigo-600 " },
-    { label: "AI Generations", key: "GENERATE", color: "text-orange-600 " },
-    { label: "Chats", key: "CHAT", color: "text-teal-600 " },
-    { label: "Enrollments", key: "ENROLL", color: "text-cyan-600 " },
-    { label: "Session Pings", key: "SESSION", color: "text-slate-600 " },
+    { label: "Logins", key: "LOGIN" },
+    { label: "Creates", key: "CREATE" },
+    { label: "Updates", key: "UPDATE" },
+    { label: "Deletes", key: "DELETE" },
+    { label: "Uploads", key: "UPLOAD" },
+    { label: "Submissions", key: "SUBMIT" },
+    { label: "AI generations", key: "GENERATE" },
+    { label: "Chats", key: "CHAT" },
+    { label: "Enrolments", key: "ENROLL" },
+    { label: "Session pings", key: "SESSION" },
   ];
+
+  const field = "w-full rounded-md border-gray-300 px-3 py-2 text-sm";
+  const label = "mb-1 block text-sm text-gray-700";
 
   return (
     <SectionMain>
-      <SectionTitleLineWithButton icon={mdiShieldAccount} title="Audit Logs" main>
-        <Button icon={mdiRefresh} label="Refresh" color="info" onClick={load} small />
+      <SectionTitleLineWithButton title="Audit log" description="A record of who did what, and when." main>
+        <Button icon={mdiRefresh} label="Refresh" onClick={load} />
       </SectionTitleLineWithButton>
 
-      {/* Stats row — purpose-built tiles (CardBox forces p-6 + flex, too heavy here) */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 mb-6">
+      <dl className="mb-6 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-gray-200 bg-gray-200 sm:grid-cols-5">
         {statItems.map((s) => (
-          <div
-            key={s.key}
-            className="rounded-xl bg-white  border border-gray-200  px-3 py-4 flex flex-col items-center justify-center text-center min-h-[88px]"
-          >
-            <div className={`text-2xl font-bold leading-none ${s.color}`}>{stats[s.key] ?? 0}</div>
-            <div className="text-xs text-gray-500  mt-2 leading-tight">{s.label}</div>
+          <div key={s.key} className="bg-white px-4 py-3">
+            <dt className="text-sm text-gray-700">{s.label}</dt>
+            <dd className="font-serif text-xl font-semibold tabular-nums text-ink">{stats[s.key] ?? 0}</dd>
           </div>
         ))}
-      </div>
+      </dl>
 
-      <CardBox className="mb-4 p-4">
-        <div className="flex flex-wrap gap-3 items-end">
+      <CardBox className="mb-4">
+        <form
+          className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-4"
+          onSubmit={(e) => { e.preventDefault(); setPage(1); load(); }}
+        >
           <div>
-            <label className="block text-xs font-medium text-gray-600  mb-1">Action</label>
-            <select
-              value={filterAction}
-              onChange={(e) => { setFilterAction(e.target.value); setPage(1); }}
-              className="border rounded px-2 py-1.5 text-sm  "
-            >
-              {ACTIONS.map((a) => <option key={a} value={a}>{a || "All Actions"}</option>)}
+            <label htmlFor="f-action" className={label}>Action</label>
+            <select id="f-action" value={filterAction} onChange={(e) => { setFilterAction(e.target.value); setPage(1); }} className={field}>
+              {ACTIONS.map((a) => <option key={a} value={a}>{a || "All actions"}</option>)}
             </select>
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-600  mb-1">Resource</label>
-            <select
-              value={filterResourceType}
-              onChange={(e) => { setFilterResourceType(e.target.value); setPage(1); }}
-              className="border rounded px-2 py-1.5 text-sm  "
-            >
-              {RESOURCE_TYPES.map((r) => <option key={r} value={r}>{r || "All Resources"}</option>)}
+            <label htmlFor="f-resource" className={label}>Resource</label>
+            <select id="f-resource" value={filterResourceType} onChange={(e) => { setFilterResourceType(e.target.value); setPage(1); }} className={field}>
+              {RESOURCE_TYPES.map((r) => <option key={r} value={r}>{r || "All resources"}</option>)}
             </select>
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-600  mb-1">User ID</label>
-            <input
-              type="number"
-              placeholder="User ID"
-              value={filterUserId}
-              onChange={(e) => { setFilterUserId(e.target.value); setPage(1); }}
-              className="border rounded px-2 py-1.5 text-sm w-24  "
-            />
+            <label htmlFor="f-user" className={label}>User ID</label>
+            <input id="f-user" type="number" value={filterUserId} onChange={(e) => { setFilterUserId(e.target.value); setPage(1); }} className={field} />
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-600  mb-1">Course ID</label>
-            <input
-              type="number"
-              placeholder="Course ID"
-              value={filterCourseId}
-              onChange={(e) => { setFilterCourseId(e.target.value); setPage(1); }}
-              className="border rounded px-2 py-1.5 text-sm w-24  "
-            />
+            <label htmlFor="f-course" className={label}>Course ID</label>
+            <input id="f-course" type="number" value={filterCourseId} onChange={(e) => { setFilterCourseId(e.target.value); setPage(1); }} className={field} />
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-600  mb-1">From</label>
-            <input
-              type="datetime-local"
-              value={filterDateFrom}
-              onChange={(e) => { setFilterDateFrom(e.target.value); setPage(1); }}
-              className="border rounded px-2 py-1.5 text-sm  "
-            />
+            <label htmlFor="f-from" className={label}>From</label>
+            <input id="f-from" type="datetime-local" value={filterDateFrom} onChange={(e) => { setFilterDateFrom(e.target.value); setPage(1); }} className={field} />
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-600  mb-1">To</label>
-            <input
-              type="datetime-local"
-              value={filterDateTo}
-              onChange={(e) => { setFilterDateTo(e.target.value); setPage(1); }}
-              className="border rounded px-2 py-1.5 text-sm  "
-            />
+            <label htmlFor="f-to" className={label}>To</label>
+            <input id="f-to" type="datetime-local" value={filterDateTo} onChange={(e) => { setFilterDateTo(e.target.value); setPage(1); }} className={field} />
           </div>
-          <Button icon={mdiFilterOff} label="Clear" color="warning" onClick={clearFilters} small />
-          <Button icon={mdiMagnify} label="Search" color="success" onClick={() => { setPage(1); load(); }} small />
-        </div>
+          <div className="flex items-end gap-2 sm:col-span-2 lg:justify-end">
+            <Button type="submit" label="Search" color="info" />
+            <Button label="Clear filters" onClick={clearFilters} />
+          </div>
+        </form>
       </CardBox>
 
-      <CardBox>
+      <CardBox hasTable>
         {error && (
-          <div className="p-4 text-red-600 bg-red-50   rounded mb-4">{error}</div>
+          <div role="alert" className="m-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>
         )}
 
         {loading ? (
-          <div className="p-8 text-center text-gray-500">Loading audit logs...</div>
+          <div className="p-6"><SkeletonRows rows={6} /></div>
+        ) : (data?.logs.length ?? 0) === 0 ? (
+          <div className="p-6"><EmptyState title="No entries match">Change or clear the filters to see more of the log.</EmptyState></div>
         ) : (
           <>
-            <div className="text-sm text-gray-500 px-4 py-2">
-              {data?.total ?? 0} total entries · page {page} of {totalPages}
-            </div>
+            <p className="px-4 py-3 text-sm text-gray-700">
+              {data?.total ?? 0} entries &middot; page {page} of {totalPages}
+            </p>
             <div className="overflow-x-auto">
               <table className="min-w-full text-sm">
                 <thead>
-                  <tr className="bg-gray-50  text-left text-xs font-semibold text-gray-600  uppercase tracking-wider">
-                    <th className="px-4 py-3">Timestamp</th>
-                    <th className="px-4 py-3">User</th>
-                    <th className="px-4 py-3">Role</th>
-                    <th className="px-4 py-3">Action</th>
-                    <th className="px-4 py-3">Resource</th>
-                    <th className="px-4 py-3">Details</th>
+                  <tr>
+                    <th>Time</th>
+                    <th>User</th>
+                    <th>Role</th>
+                    <th>Action</th>
+                    <th>Resource</th>
+                    <th><span className="sr-only">Details</span></th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100 ">
-                  {data?.logs.length === 0 && (
-                    <tr>
-                      <td colSpan={6} className="px-4 py-8 text-center text-gray-500">No logs found</td>
-                    </tr>
-                  )}
+                <tbody>
                   {data?.logs.map((log) => (
                     <AuditRow key={log.id} log={log} />
                   ))}
@@ -220,22 +174,10 @@ export default function AdminAuditLogsPage() {
             </div>
 
             {totalPages > 1 && (
-              <div className="flex gap-2 justify-center p-4">
-                <button
-                  disabled={page <= 1}
-                  onClick={() => setPage((p) => p - 1)}
-                  className="px-3 py-1 border rounded text-sm disabled:opacity-40 "
-                >
-                  Previous
-                </button>
-                <span className="px-3 py-1 text-sm">Page {page} / {totalPages}</span>
-                <button
-                  disabled={page >= totalPages}
-                  onClick={() => setPage((p) => p + 1)}
-                  className="px-3 py-1 border rounded text-sm disabled:opacity-40 "
-                >
-                  Next
-                </button>
+              <div className="flex items-center justify-center gap-3 border-t border-gray-200 p-4">
+                <Button label="Previous" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} small />
+                <span className="text-sm text-gray-700">Page {page} of {totalPages}</span>
+                <Button label="Next" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)} small />
               </div>
             )}
           </>
@@ -245,60 +187,59 @@ export default function AdminAuditLogsPage() {
   );
 }
 
-// "UserRole.ADMIN" (leaked Python enum in older rows) → "Admin"
+// "UserRole.ADMIN" (leaked Python enum in older rows) -> "Admin"
 function normalizeRole(raw: string | null | undefined): string {
   if (!raw) return "";
   const tail = raw.includes(".") ? raw.split(".").pop()! : raw;
-  return tail === tail.toUpperCase()
-    ? tail.charAt(0) + tail.slice(1).toLowerCase()
-    : tail;
+  return tail === tail.toUpperCase() ? tail.charAt(0) + tail.slice(1).toLowerCase() : tail;
 }
 
 function AuditRow({ log }: { log: AuditLog }) {
   const [expanded, setExpanded] = useState(false);
-  const ts = new Date(log.created_at).toLocaleString();
+  const ts = new Date(log.created_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
   const role = normalizeRole(log.user_role);
-  const actionColor = ACTION_COLORS[log.action] ?? "bg-gray-100 text-gray-700  ";
-  const roleColor = ROLE_COLORS[role] ?? "bg-gray-100 text-gray-600  ";
+  const destructive = log.action === "DELETE";
 
-  // Row hover/zebra come from the global table CSS (light+dark aware);
-  // data-label drives the stacked sub-lg layout.
   return (
     <>
-      <tr className="cursor-pointer" onClick={() => setExpanded((e) => !e)}>
-        <td data-label="Timestamp" className="text-gray-500  whitespace-nowrap text-xs">{ts}</td>
+      <tr>
+        <td data-label="Time" className="whitespace-nowrap text-gray-700">{ts}</td>
         <td data-label="User">
-          <div className="font-medium text-gray-800 ">{log.user_email ?? "—"}</div>
-          {log.user_id && <div className="text-xs text-gray-500 ">id: {log.user_id}</div>}
+          <div className="font-medium text-ink">{log.user_email ?? "\u2014"}</div>
+          {log.user_id && <div className="text-xs text-gray-700">ID {log.user_id}</div>}
         </td>
-        <td data-label="Role">
-          {role ? (
-            <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${roleColor}`}>
-              {role}
-            </span>
-          ) : "—"}
-        </td>
+        <td data-label="Role">{role || "\u2014"}</td>
         <td data-label="Action">
-          <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${actionColor}`}>
-            {log.action}
-          </span>
+          <span className={`text-xs font-semibold tracking-wide ${destructive ? "text-red-700" : "text-gray-800"}`}>{log.action}</span>
         </td>
         <td data-label="Resource">
-          <div>
-            <div className="font-medium ">{log.resource_type ?? "—"}</div>
-            {log.resource_name && <div className="text-xs text-gray-500  truncate max-w-[160px]">{log.resource_name}</div>}
-            {log.resource_id && <div className="text-xs text-gray-500 ">id: {log.resource_id}</div>}
-            {log.course_id && <div className="text-xs text-gray-500 ">course: {log.course_id}</div>}
-          </div>
+          <div className="font-medium">{log.resource_type ?? "\u2014"}</div>
+          {log.resource_name && <div className="max-w-[220px] truncate text-xs text-gray-700">{log.resource_name}</div>}
+          {(log.resource_id || log.course_id) && (
+            <div className="text-xs text-gray-700">
+              {[log.resource_id && `ID ${log.resource_id}`, log.course_id && `course ${log.course_id}`].filter(Boolean).join(" \u00b7 ")}
+            </div>
+          )}
         </td>
-        <td data-label="Details" className="text-gray-500  text-xs">
-          {log.details ? "click to expand" : "—"}
+        <td data-label="Details" className="lg:text-right">
+          {log.details ? (
+            <button
+              type="button"
+              aria-expanded={expanded}
+              onClick={() => setExpanded((e) => !e)}
+              className="min-h-9 rounded-md px-2 text-sm font-medium text-blue-700 underline hover:bg-gray-100"
+            >
+              {expanded ? "Hide details" : "Show details"}
+            </button>
+          ) : (
+            <span className="text-gray-700">{"\u2014"}</span>
+          )}
         </td>
       </tr>
       {expanded && log.details && (
-        <tr className="bg-gray-50 ">
+        <tr>
           <td colSpan={6} className="!block lg:!table-cell">
-            <pre className="text-xs text-left text-gray-600  whitespace-pre-wrap font-mono bg-white  border  rounded p-3 max-h-40 overflow-auto">
+            <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-md border border-gray-200 bg-gray-100 p-3 text-left font-mono text-xs text-gray-800">
               {JSON.stringify(log.details, null, 2)}
             </pre>
           </td>

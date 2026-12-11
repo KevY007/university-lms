@@ -14,7 +14,7 @@ const Buttons = ({
   mb = "-mb-3",
   noWrap = false,
   children,
-  className,
+  className = "",
 }: Props) => {
   return (
     <div

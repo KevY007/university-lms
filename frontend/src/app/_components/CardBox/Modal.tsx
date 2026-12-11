@@ -1,5 +1,7 @@
+"use client";
+
 import { mdiClose } from "@mdi/js";
-import { ReactNode } from "react";
+import { ReactNode, useEffect, useId, useRef } from "react";
 import type { ColorButtonKey } from "../../_interfaces";
 import Button from "../Button";
 import Buttons from "../Buttons";
@@ -30,37 +32,58 @@ const CardBoxModal = ({
   size = "normal",
   isDisabled = false,
 }: Props) => {
+  const titleId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  // Escape closes; focus moves into the dialog on open and returns to the opener on close.
+  useEffect(() => {
+    if (!isActive) return;
+    const opener = document.activeElement as HTMLElement | null;
+    panelRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && onCancel) onCancel();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      opener?.focus?.();
+    };
+  }, [isActive, onCancel]);
+
   if (!isActive) {
     return null;
   }
 
   const sizeClasses = size === "large"
     ? "w-[95vw] md:w-11/12 lg:w-10/12 xl:w-5/6 max-w-7xl"
-    : "w-[95vw] md:w-4/5 lg:w-3/4 xl:w-2/3";
+    : "w-[95vw] md:w-4/5 lg:w-3/4 xl:w-2/3 max-w-3xl";
 
   return (
     <OverlayLayer onClick={onCancel} className={onCancel ? "cursor-pointer" : ""}>
-      <CardBox
-        className={`z-50 max-h-[calc(100dvh-80px)] ${sizeClasses} animate-fade-in shadow-lg transition-transform flex flex-col`}
-        isModal
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className={`z-50 flex max-h-[calc(100dvh-40px)] cursor-auto flex-col rounded-xl border border-gray-300 bg-white shadow-xl outline-none animate-fade-in ${sizeClasses}`}
       >
-        <CardBoxComponentTitle title={title}>
+        <div className="flex items-start justify-between gap-4 border-b border-gray-200 px-5 py-4 sm:px-6">
+          <h2 id={titleId} className="text-xl font-semibold text-ink">{title}</h2>
           {!!onCancel && (
-            <Button icon={mdiClose} color="whiteDark" onClick={onCancel} small roundedFull />
+            <Button icon={mdiClose} color="whiteDark" onClick={onCancel} small ariaLabel="Close dialog" title="Close" />
           )}
-        </CardBoxComponentTitle>
+        </div>
 
-        <div className="flex-1 space-y-3 overflow-y-auto max-h-[calc(100dvh-200px)] px-3 sm:px-6 pb-4">{children}</div>
-        
-        <div className="border-t  p-4">
+        <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4 sm:px-6">{children}</div>
+
+        <div className="border-t border-gray-200 px-5 py-3 sm:px-6">
           <Buttons>
             <Button label={buttonLabel} color={buttonColor} onClick={onConfirm} disabled={isDisabled} isGrouped />
-            {!!onCancel && (
-              <Button label="Cancel" color={buttonColor} outline onClick={onCancel} isGrouped />
-            )}
+            {!!onCancel && <Button label="Cancel" color="white" onClick={onCancel} isGrouped />}
           </Buttons>
         </div>
-      </CardBox>
+      </div>
     </OverlayLayer>
   );
 };

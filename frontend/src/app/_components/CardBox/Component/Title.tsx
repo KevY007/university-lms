@@ -8,7 +8,7 @@ type Props = {
 const CardBoxComponentTitle = ({ title, children }: Props) => {
   return (
     <div className="mb-3 flex items-center justify-between">
-      <h1 className="text-2xl">{title}</h1>
+      <h2 className="text-xl font-semibold">{title}</h2>
       {children}
     </div>
   );

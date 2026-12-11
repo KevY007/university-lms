@@ -12,7 +12,7 @@ export default function OverlayLayer({
   zIndex = "z-50",
   type = "flex",
   children,
-  className,
+  className = "",
   ...props
 }: Props) {
   const handleClick = (e: React.MouseEvent) => {

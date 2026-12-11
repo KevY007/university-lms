@@ -1,21 +1,6 @@
 "use client";
 
-import {
-  mdiAccountMultiple,
-  mdiBookEducation,
-  mdiChartTimelineVariant,
-  mdiSchool,
-  mdiAccountGroup,
-  mdiFileDocument,
-  mdiCalendarClock,
-  mdiCalendarSync,
-  mdiTrophy,
-} from "@mdi/js";
-import Icon from "../_components/Icon";
-import SectionMain from "../_components/Section/Main";
-import SectionTitleLineWithButton from "../_components/Section/TitleLineWithButton";
-import CardBoxWidget from "../_components/CardBox/Widget";
-import CardBox from "../_components/CardBox";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
   Chart as ChartJS,
@@ -23,36 +8,75 @@ import {
   LinearScale,
   PointElement,
   LineElement,
-  BarElement,
-  Title,
   Tooltip,
   Legend,
-  Filler,
 } from "chart.js";
 import { Line } from "react-chartjs-2";
-import { fetchUser, User, fetchMyCourses, fetchCourses, fetchActiveCourses, Course, RegisteredCourse, UsersResponse, fetchUsers, fetchAllRegisteredCourses, fetchCourseStudents, fetchAllAssignmentsByCourse, fetchAllQuizzesByCourse, getStudentSubmissionForAssignment, getStudentSubmissionForQuiz, fetchAssignmentSubmissions, fetchQuizSubmissions, fetchCurrentSemester, SemesterConfig, fetchMyPerformanceSummary, StudentPerformanceSummary, fetchMyAssessmentHistory, AssessmentAttemptItem } from "@/lib/api";
+import SectionMain from "../_components/Section/Main";
+import SectionTitleLineWithButton from "../_components/Section/TitleLineWithButton";
+import CardBox from "../_components/CardBox";
+import Button from "../_components/Button";
+import StatStrip from "../_components/StatStrip";
+import DayLoad from "../_components/DayLoad";
+import EmptyState from "../_components/EmptyState";
+import { PageSkeleton, SkeletonRows } from "../_components/Skeleton";
+import { plural, scheduleSummary, todayAbbrev, weekdayCounts } from "../_lib/schedule";
+import { fetchUser, User, fetchMyCourses, fetchCourses, fetchActiveCourses, Course, RegisteredCourse, fetchUsers, fetchAllRegisteredCourses, fetchCourseStudents, fetchAllAssignmentsByCourse, fetchAllQuizzesByCourse, getStudentSubmissionForAssignment, getStudentSubmissionForQuiz, fetchAssignmentSubmissions, fetchQuizSubmissions, fetchCurrentSemester, SemesterConfig, fetchMyPerformanceSummary, StudentPerformanceSummary, fetchMyAssessmentHistory, AssessmentAttemptItem } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useDispatch } from "react-redux";
 import { setUser } from "../_stores/mainSlice";
 
-ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, Title, Tooltip, Legend, Filler);
+ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend);
+
+type PendingCounts = { [courseId: number]: { submissions: number; grading: number } };
+
+function CourseRows({
+  items,
+  pendingLabel,
+}: {
+  items: { course: Course; pending: number }[];
+  pendingLabel: (n: number) => string;
+}) {
+  return (
+    <ul className="-mx-2 divide-y divide-gray-200">
+      {items.map(({ course, pending }) => (
+        <li key={course.id}>
+          <Link
+            href={`/courses/${course.id}`}
+            className="flex items-start justify-between gap-4 rounded-md px-2 py-3 transition-colors hover:bg-gray-100"
+          >
+            <span className="min-w-0">
+              <span className="block font-medium text-ink">{course.name}</span>
+              <span className="mt-0.5 block text-sm text-gray-700">{scheduleSummary(course)}</span>
+            </span>
+            {pending > 0 && (
+              <span className="mt-0.5 shrink-0 rounded-full bg-yellow-100 px-2.5 py-0.5 text-xs font-medium text-yellow-800">
+                {pendingLabel(pending)}
+              </span>
+            )}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function SectionHeading({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
+  return (
+    <div className="mb-3 flex items-center justify-between gap-3">
+      <h2 className="text-xl font-semibold text-ink">{children}</h2>
+      {action}
+    </div>
+  );
+}
 
 export default function DashboardPage() {
-  const getScheduleDays = (daysJson?: string) => {
-    if (!daysJson) return "";
-    try {
-      const days = JSON.parse(daysJson);
-      return Array.isArray(days) ? days.join(", ") : days;
-    } catch {
-      return daysJson?.split(',').map(d => d.trim()).join(", ") || "";
-    }
-  }
   const [user, setUserState] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [courses, setCourses] = useState<Course[]>([]);
   const [myCourses, setMyCourses] = useState<RegisteredCourse[]>([]);
   const [coursesLoading, setCoursesLoading] = useState(false);
-  const [coursePendingCounts, setCoursePendingCounts] = useState<{ [courseId: number]: { submissions: number; grading: number } }>({});
+  const [coursePendingCounts, setCoursePendingCounts] = useState<PendingCounts>({});
   const [usersCount, setUsersCount] = useState({ active: 0, inactive: 0 });
   const [coursesCount, setCoursesCount] = useState({ active: 0, inactive: 0 });
   const [registrationsCount, setRegistrationsCount] = useState(0);
@@ -61,7 +85,7 @@ export default function DashboardPage() {
   const [assessmentHistory, setAssessmentHistory] = useState<AssessmentAttemptItem[]>([]);
   const router = useRouter();
   const dispatch = useDispatch();
-  const currentDay = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date().getDay()];
+  const currentDay = todayAbbrev();
 
   useEffect(() => {
     const getUser = async () => {
@@ -244,299 +268,83 @@ export default function DashboardPage() {
     getUser();
   }, [router, dispatch]);
 
+  useEffect(() => {
+    // Charts draw on canvas, which cannot read CSS variables: resolve the page font and ink once.
+    ChartJS.defaults.font.family = getComputedStyle(document.body).fontFamily;
+    ChartJS.defaults.color = "#5f4f3b";
+  }, []);
+
   if (loading) {
-    return (
-      <SectionMain>
-        <div className="flex items-center justify-center h-64">
-          <div className="text-lg">Loading...</div>
-        </div>
-      </SectionMain>
-    );
+    return <PageSkeleton />;
   }
 
   if (!user) return null;
 
-  const getDisplayName = (user: User): string => {
-    if (user.first_name || user.last_name) {
-      return `${user.first_name || ''} ${user.last_name || ''}`.trim();
-    }
-    return user.email;
-  };
+  const getDisplayName = (u: User): string =>
+    u.first_name || u.last_name ? `${u.first_name || ""} ${u.last_name || ""}`.trim() : u.email;
 
-  const getRoleColor = (role: string) => {
-    switch (role) {
-      case "Student":
-        return "success";
-      case "Faculty":
-        return "info";
-      case "Admin":
-        return "danger";
-      default:
-        return "contrast";
-    }
-  };
-
-  const getInstructorName = (course: Course): string => {
-    if (course.instructor) {
-      const firstName = course.instructor.first_name || "";
-      const lastName = course.instructor.last_name || "";
-      return `${firstName} ${lastName}`.trim() || course.instructor.email;
-    }
-    return "Unknown Instructor";
-  };
-
-  const getDayDensity = () => {
-    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    const counts: { [key: string]: number } = {
-      'Mon': 0, 'Tue': 0, 'Wed': 0, 'Thu': 0, 'Fri': 0, 'Sat': 0, 'Sun': 0
-    };
-
-    courses.filter(c => c.is_active).forEach(course => {
-      if (!course.schedule_days) return;
-      try {
-        const parsed = JSON.parse(course.schedule_days);
-        if (Array.isArray(parsed)) {
-          parsed.forEach(d => { if (counts[d] !== undefined) counts[d]++; });
-        }
-      } catch {
-        const split = course.schedule_days.split(',').map(d => d.trim());
-        split.forEach(d => { if (counts[d] !== undefined) counts[d]++; });
-      }
-    });
-
-    return days.map(day => ({ day, count: counts[day] }));
-  };
-
-  // Total class sessions per week across the student's active enrollments
-  // (per-day schedules first, legacy day-list fallback).
-  const weeklyClassCount = myCourses
-    .filter((rc) => rc.course?.is_active)
-    .reduce((acc, rc) => {
-      const c = rc.course!;
-      if (c.schedules && c.schedules.length > 0) return acc + c.schedules.length;
-      try {
-        const d = JSON.parse(c.schedule_days || "[]");
-        return acc + (Array.isArray(d) ? d.length : 0);
-      } catch {
-        return acc;
-      }
-    }, 0);
+  const activeEnrolments = myCourses.filter((rc) => rc.course?.is_active);
+  const studentCourseItems = activeEnrolments
+    .map((rc) => ({ course: rc.course as Course, pending: coursePendingCounts[rc.course_id]?.submissions ?? 0 }))
+    .filter((i) => i.course)
+    .sort((a, b) => b.pending - a.pending);
 
   // Student Dashboard
   if (user.role === "Student") {
+    const weeklyClasses = weekdayCounts(activeEnrolments.map((rc) => rc.course as Course)).reduce((a, d) => a + d.count, 0);
+    const finished = myCourses.filter((rc) => rc.course?.is_active === false).length;
     return (
       <SectionMain>
-        <SectionTitleLineWithButton icon={mdiChartTimelineVariant} title="Student Dashboard" main />
+        <SectionTitleLineWithButton title="Dashboard" description={`Welcome back, ${getDisplayName(user)}.`} main />
 
-        <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
-          <CardBoxWidget
-            trendLabel="Enrolled"
-            trendType="up"
-            trendColor="success"
-            icon={mdiBookEducation}
-            iconColor="success"
-            number={myCourses.length}
-            label="Enrolled Courses"
-          />
-          <CardBoxWidget
-            trendLabel="Finished"
-            trendType="info"
-            trendColor="info"
-            icon={mdiSchool}
-            iconColor="info"
-            number={myCourses.filter(rc => rc.course?.is_active === false).length}
-            label="Total Passed Courses"
-          />
-          <CardBoxWidget
-            trendLabel="Sessions / week"
-            trendType="info"
-            trendColor="info"
-            icon={mdiCalendarClock}
-            iconColor="info"
-            number={weeklyClassCount}
-            label="Weekly Classes"
-          />
-        </div>
+        <StatStrip
+          stats={[
+            { label: "Enrolled courses", value: activeEnrolments.length },
+            { label: "Completed courses", value: finished },
+            { label: "Classes each week", value: weeklyClasses },
+          ]}
+        />
 
-        <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div className="mb-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
           <CardBox>
-            <div className="space-y-4">
-              <h2 className="text-xl font-semibold mb-4">Current Courses</h2>
-              {coursesLoading ? (
-                <div className="text-center py-4">Loading courses...</div>
-              ) : myCourses.length === 0 ? (
-                <div className="text-center py-4 text-gray-500">No course registrations</div>
-              ) : (
-                <div className="space-y-3">
-                  {myCourses
-                    .sort((a, b) => {
-                      // Sort by pending submissions (highest first)
-                      const aPending = coursePendingCounts[a.course_id || 0]?.submissions || 0;
-                      const bPending = coursePendingCounts[b.course_id || 0]?.submissions || 0;
-                      return bPending - aPending;
-                    })
-                    .filter(registeredCourse => registeredCourse.course?.is_active) // remove inactive courses
-                    .map((registeredCourse) => (
-                      <div
-                        key={registeredCourse.id}
-                        onClick={() => registeredCourse.course_id && router.push(`/courses/${registeredCourse.course_id}`)}
-                        className="p-2.5 border rounded-lg  cursor-pointer hover:shadow-lg hover:border-blue-500  transition-all"
-                      >
-                        <div className="flex justify-between items-start">
-                          <div>
-                            <h3 className="font-semibold text-base leading-tight">
-                              {registeredCourse.course?.name || "Unknown Course"}
-                              {user?.role === "Student" && registeredCourse.course_id && coursePendingCounts[registeredCourse.course_id]?.submissions > 0 && (
-                                <span className="ml-2 px-1.5 py-0.5 text-[10px] bg-yellow-100 text-yellow-800   rounded">
-                                  {coursePendingCounts[registeredCourse.course_id].submissions} Pending
-                                </span>
-                              )}
-                            </h3>
-                            <p className="text-sm font-mono text-gray-500  mt-1">
-                              ID: {registeredCourse.course_id} {registeredCourse.course?.room_number ? `· ${registeredCourse.course.room_number}` : ""}
-                            </p>
-                            <p className="text-sm text-gray-500  mt-0.5">
-                              {getScheduleDays(registeredCourse.course?.schedule_days ?? undefined)} · {registeredCourse.course?.schedule_time || "No Time"}
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                </div>
-              )}
-            </div>
+            <SectionHeading action={<Button href="/courses" label="Browse courses" small />}>Your courses</SectionHeading>
+            {coursesLoading ? (
+              <SkeletonRows rows={3} />
+            ) : studentCourseItems.length === 0 ? (
+              <EmptyState
+                title="You are not enrolled in any course yet"
+                action={<Button href="/courses" label="Find a course" color="info" />}
+              >
+                Courses you join appear here with what is due.
+              </EmptyState>
+            ) : (
+              <CourseRows items={studentCourseItems} pendingLabel={(n) => `${n} to submit`} />
+            )}
           </CardBox>
 
-          <CardBox className="h-full">
-            <div className="flex flex-col h-full">
-              <h2 className="text-xl font-semibold mb-6 flex items-center gap-2">
-                <span className="p-2 bg-indigo-100  text-indigo-600  rounded-lg">
-                  <Icon path={mdiCalendarClock} w="w-5" h="h-5" size={20} />
-                </span>
-                Weekly Schedule Density
-              </h2>
-              
-              <div className="space-y-4">
-                <div className="grid grid-cols-7 gap-2 h-32 items-end mb-4">
-                  {(() => {
-                    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-                    const counts: { [key: string]: number } = {
-                      'Mon': 0, 'Tue': 0, 'Wed': 0, 'Thu': 0, 'Fri': 0, 'Sat': 0, 'Sun': 0
-                    };
-                    myCourses.filter(rc => rc.course?.is_active).forEach(rc => {
-                      if (!rc.course?.schedule_days) return;
-                      try {
-                        const parsed = JSON.parse(rc.course.schedule_days);
-                        if (Array.isArray(parsed)) {
-                          parsed.forEach(d => { if (counts[d] !== undefined) counts[d]++; });
-                        }
-                      } catch {
-                        const split = rc.course.schedule_days.split(',').map(d => d.trim());
-                        split.forEach(d => { if (counts[d] !== undefined) counts[d]++; });
-                      }
-                    });
-                    const dayStats = days.map(day => ({ day, count: counts[day] }));
-                    const maxCount = Math.max(...dayStats.map(d => d.count), 1);
-
-                    return dayStats.map(({ day, count }) => {
-                      const height = (count / maxCount) * 100;
-                      return (
-                        <div key={day} className="flex flex-col items-center gap-2 group">
-                          <div className="relative w-full h-32 flex items-end">
-                            <div 
-                              className={`w-full rounded-t-lg transition-all duration-500 ${
-                                day === currentDay
-                                  ? "bg-indigo-500  shadow-lg shadow-indigo-500/20 scale-x-110 origin-bottom" 
-                                  : "bg-indigo-200  hover:bg-indigo-300 "
-                              }`}
-                              style={{ height: `${height}%`, minHeight: count > 0 ? '4px' : '0' }}
-                            >
-                              <div className="absolute -top-8 left-1/2 -translate-x-1/2 bg-gray-800 text-white text-[10px] px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-10">
-                                {count} classes
-                              </div>
-                            </div>
-                          </div>
-                          <span className={`text-[10px] font-bold ${day === currentDay ? "text-indigo-600 " : "text-gray-500"}`}>
-                            {day}
-                          </span>
-                        </div>
-                      );
-                    });
-                  })()}
-                </div>
-
-                <div className="space-y-2 border-t  pt-4">
-                  {(() => {
-                    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-                    const counts: { [key: string]: number } = {
-                      'Mon': 0, 'Tue': 0, 'Wed': 0, 'Thu': 0, 'Fri': 0, 'Sat': 0, 'Sun': 0
-                    };
-                    myCourses.filter(rc => rc.course?.is_active).forEach(rc => {
-                      if (!rc.course?.schedule_days) return;
-                      try {
-                        const parsed = JSON.parse(rc.course.schedule_days);
-                        if (Array.isArray(parsed)) {
-                          parsed.forEach(d => { if (counts[d] !== undefined) counts[d]++; });
-                        }
-                      } catch {
-                        const split = rc.course.schedule_days.split(',').map(d => d.trim());
-                        split.forEach(d => { if (counts[d] !== undefined) counts[d]++; });
-                      }
-                    });
-                    
-                    return days
-                      .map(day => ({ day, count: counts[day] }))
-                      .filter(d => d.count > 0)
-                      .sort((a, b) => b.count - a.count)
-                      .slice(0, 3)
-                      .map(({ day, count }, idx) => (
-                        <div key={day} className="flex items-center justify-between text-xs">
-                          <div className="flex items-center gap-2">
-                            <span className={`w-1.5 h-1.5 rounded-full ${day === currentDay ? "bg-indigo-500" : "bg-gray-300 "}`}></span>
-                            <span className="text-gray-600 ">{day}</span>
-                          </div>
-                          <span className="font-bold">{count} Classes</span>
-                        </div>
-                      ));
-                  })()}
-                </div>
-              </div>
-            </div>
+          <CardBox>
+            <SectionHeading action={<Button href="/schedule" label="Full timetable" small />}>This week</SectionHeading>
+            <DayLoad data={weekdayCounts(activeEnrolments.map((rc) => rc.course as Course))} today={currentDay} />
           </CardBox>
         </div>
 
-        {/* Performance Analytics */}
         {perfSummary && (
-          <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-4">
-            <div className="p-4 rounded-xl bg-blue-50  border border-blue-200  text-center">
-              <div className="text-3xl font-bold text-blue-600 ">
-                {perfSummary.overall_avg_pct !== null ? `${perfSummary.overall_avg_pct}%` : "—"}
-              </div>
-              <div className="text-sm text-gray-600  mt-1">Overall Average</div>
-            </div>
-            <div className="p-4 rounded-xl bg-green-50  border border-green-200  text-center">
-              <div className="text-3xl font-bold text-green-600 ">{perfSummary.attempted}</div>
-              <div className="text-sm text-gray-600  mt-1">Assessments Attempted</div>
-            </div>
-            <div className="p-4 rounded-xl bg-purple-50  border border-purple-200  text-center">
-              <div className="text-3xl font-bold text-purple-600 ">{perfSummary.graded}</div>
-              <div className="text-sm text-gray-600  mt-1">Graded</div>
-            </div>
-            <div className="p-4 rounded-xl bg-orange-50  border border-orange-200  text-center">
-              <div className="text-3xl font-bold text-orange-600 ">{perfSummary.total_assessments}</div>
-              <div className="text-sm text-gray-600  mt-1">Total Assessments</div>
-            </div>
-          </div>
+          <>
+            <h2 className="mb-3 text-xl font-semibold text-ink">Performance</h2>
+            <StatStrip
+              stats={[
+                { label: "Overall average", value: perfSummary.overall_avg_pct !== null ? `${perfSummary.overall_avg_pct}%` : "—" },
+                { label: "Attempted", value: perfSummary.attempted },
+                { label: "Graded", value: perfSummary.graded },
+                { label: "Total assessments", value: perfSummary.total_assessments },
+              ]}
+            />
+          </>
         )}
 
         {perfSummary && perfSummary.trend.length > 0 && (
           <CardBox className="mb-6">
-            <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
-              <span className="p-2 bg-blue-100  text-blue-600  rounded-lg">
-                <Icon path={mdiTrophy} w="w-5" h="h-5" size={20} />
-              </span>
-              Performance Trend
-            </h2>
+            <SectionHeading>Score trend</SectionHeading>
             <Line
               data={{
                 labels: perfSummary.trend.map((t) => {
@@ -547,14 +355,15 @@ export default function DashboardPage() {
                   {
                     label: "Score %",
                     data: perfSummary.trend.map((t) => t.score_pct),
-                    borderColor: "#3f7358",
-                    backgroundColor: "rgba(47,93,74,0.1)",
-                    pointBackgroundColor: perfSummary.trend.map((t) =>
-                      t.type === "quiz" ? "#3f7358" : "#b4851a"
-                    ),
+                    borderColor: "#2f5d4a",
+                    backgroundColor: "#2f5d4a",
+                    pointBackgroundColor: perfSummary.trend.map((t) => (t.type === "quiz" ? "#2f5d4a" : "#b4851a")),
+                    pointBorderColor: "#fcf9f2",
+                    pointBorderWidth: 2,
                     pointRadius: 5,
-                    tension: 0.3,
-                    fill: true,
+                    borderWidth: 2,
+                    tension: 0,
+                    fill: false,
                   },
                 ],
               }}
@@ -563,6 +372,12 @@ export default function DashboardPage() {
                 plugins: {
                   legend: { display: false },
                   tooltip: {
+                    backgroundColor: "#fcf9f2",
+                    titleColor: "#231b13",
+                    bodyColor: "#483c2d",
+                    borderColor: "#cdbb99",
+                    borderWidth: 1,
+                    padding: 10,
                     callbacks: {
                       afterLabel: (ctx) => {
                         const item = perfSummary.trend[ctx.dataIndex];
@@ -572,293 +387,107 @@ export default function DashboardPage() {
                   },
                 },
                 scales: {
-                  y: {
-                    min: 0,
-                    max: 100,
-                    ticks: { callback: (v) => `${v}%` },
-                  },
+                  x: { grid: { display: false }, border: { color: "#cdbb99" } },
+                  y: { min: 0, max: 100, grid: { color: "#e8dcc6" }, border: { display: false }, ticks: { callback: (v) => `${v}%` } },
                 },
               }}
             />
-            <div className="flex gap-4 mt-3 text-xs text-gray-500 ">
-              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-green-500 inline-block" /> Quiz</span>
-              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-yellow-500 inline-block" /> Assignment</span>
-            </div>
+            <p className="mt-3 flex gap-5 text-sm text-gray-700">
+              <span className="flex items-center gap-2"><span className="inline-block h-2.5 w-2.5 rounded-full bg-blue-600" /> Quiz</span>
+              <span className="flex items-center gap-2"><span className="inline-block h-2.5 w-2.5 rounded-full bg-yellow-500" /> Assignment</span>
+            </p>
           </CardBox>
         )}
 
         {assessmentHistory.length > 0 && (
           <CardBox className="mb-6">
-            <h2 className="text-xl font-semibold mb-4">Assessment History</h2>
-            <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
-              {assessmentHistory.slice(0, 20).map((item) => (
-                <div key={`${item.type}-${item.submission_id}`}
-                  className="flex items-center justify-between p-3 rounded-lg border  bg-white ">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className={`shrink-0 px-2 py-0.5 rounded text-[10px] font-semibold uppercase ${
-                      item.type === "quiz"
-                        ? "bg-blue-100 text-blue-700  "
-                        : "bg-orange-100 text-orange-700  "
-                    }`}>{item.type}</span>
-                    <div className="min-w-0">
-                      <p className="font-medium text-sm truncate">{item.title}</p>
-                      <p className="text-xs text-gray-500  truncate">{item.course_name}</p>
-                    </div>
-                  </div>
-                  <div className="shrink-0 text-right ml-4">
-                    {item.graded ? (
-                      <p className={`font-bold text-sm ${
-                        (item.score_pct ?? 0) >= 80 ? "text-green-600 "
-                          : (item.score_pct ?? 0) >= 60 ? "text-yellow-600 "
-                          : "text-red-500 "
-                      }`}>
-                        {item.score_pct !== null ? `${item.score_pct}%` : "—"}
-                      </p>
-                    ) : (
-                      <p className="text-xs text-gray-500 ">Pending grade</p>
-                    )}
-                    <p className="text-[10px] text-gray-500 ">
-                      {new Date(item.submitted_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-                    </p>
-                  </div>
-                </div>
-              ))}
+            <SectionHeading>Assessment history</SectionHeading>
+            <div className="max-h-96 overflow-y-auto">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Assessment</th>
+                    <th>Course</th>
+                    <th>Submitted</th>
+                    <th className="lg:text-right">Result</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {assessmentHistory.slice(0, 20).map((item) => (
+                    <tr key={`${item.type}-${item.submission_id}`}>
+                      <td data-label="Assessment">
+                        <span className="font-medium text-ink">{item.title}</span>{" "}
+                        <span className="ml-1 rounded-full border border-gray-300 px-2 py-0.5 text-xs text-gray-700">
+                          {item.type === "quiz" ? "Quiz" : "Assignment"}
+                        </span>
+                      </td>
+                      <td data-label="Course">{item.course_name}</td>
+                      <td data-label="Submitted" className="whitespace-nowrap">
+                        {new Date(item.submitted_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                      </td>
+                      <td data-label="Result" className="lg:text-right">
+                        {item.graded ? (
+                          <span
+                            className={`font-semibold tabular-nums ${
+                              (item.score_pct ?? 0) >= 80 ? "text-green-700" : (item.score_pct ?? 0) >= 60 ? "text-yellow-700" : "text-red-700"
+                            }`}
+                          >
+                            {item.score_pct !== null ? `${item.score_pct}%` : "—"}
+                          </span>
+                        ) : (
+                          <span className="text-gray-700">Awaiting grade</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </CardBox>
         )}
-
-        <CardBox>
-          <div className="space-y-4">
-            <h2 className="text-xl font-semibold mb-2">Student Information</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <p className="text-sm text-gray-500 ">Name</p>
-                <p className="font-semibold">{getDisplayName(user)}</p>
-              </div>
-              <div>
-                <p className="text-sm text-gray-500 ">Email</p>
-                <p className="font-semibold">{user.email}</p>
-              </div>
-              <div>
-                <p className="text-sm text-gray-500 ">Role</p>
-                <p className="font-semibold">{user.role}</p>
-              </div>
-              <div>
-                <p className="text-sm text-gray-500 ">Status</p>
-                <p className="font-semibold">{user.is_active ? "Active" : "Inactive"}</p>
-              </div>
-            </div>
-          </div>
-        </CardBox>
       </SectionMain>
     );
   }
 
   // Faculty Dashboard
   if (user.role === "Faculty") {
-    const activeCoursesCount = courses.filter(c => c.is_active).length;
-    const totalStudents = myCourses.length; // Count of active registrations in faculty's courses
+    const teaching = courses.filter((c) => c.is_active);
+    const toGrade = Object.values(coursePendingCounts).reduce((a, c) => a + c.grading, 0);
+    const items = teaching
+      .map((course) => ({ course, pending: coursePendingCounts[course.id]?.grading ?? 0 }))
+      .sort((a, b) => b.pending - a.pending);
 
     return (
       <SectionMain>
-        <SectionTitleLineWithButton icon={mdiChartTimelineVariant} title="Faculty Dashboard" main />
+        <SectionTitleLineWithButton title="Dashboard" description={`Welcome back, ${getDisplayName(user)}.`} main />
 
-        <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
-          <CardBoxWidget
-            trendLabel="Teaching"
-            trendType="up"
-            trendColor="info"
-            icon={mdiSchool}
-            iconColor="info"
-            number={courses.length}
-            label="My Courses"
-          />
-          <CardBoxWidget
-            trendLabel="Active"
-            trendType="success"
-            trendColor="success"
-            icon={mdiBookEducation}
-            iconColor="success"
-            number={activeCoursesCount}
-            label="Active Courses"
-          />
-          <CardBoxWidget
-            trendLabel="Students"
-            trendType="info"
-            trendColor="info"
-            icon={mdiAccountGroup}
-            iconColor="info"
-            number={totalStudents}
-            label="Total Students"
-          />
-        </div>
+        <StatStrip
+          stats={[
+            { label: "Courses you teach", value: teaching.length },
+            { label: "Students enrolled", value: myCourses.length },
+            { label: "Submissions to grade", value: toGrade },
+          ]}
+        />
 
-        <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div className="mb-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
           <CardBox>
-            <div className="space-y-4">
-              <h2 className="text-xl font-semibold mb-4 text-gray-800  flex items-center gap-2">
-                <span className="p-2 bg-blue-100  text-blue-600  rounded-lg">
-                  <Icon path={mdiCalendarClock} w="w-5" h="h-5" size={20} />
-                </span>
-                Weekly Teaching Density
-              </h2>
-
-              <div className="grid grid-cols-7 gap-2 h-32 items-end mb-4">
-                {(() => {
-                  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-                  const counts: { [key: string]: number } = {
-                    'Mon': 0, 'Tue': 0, 'Wed': 0, 'Thu': 0, 'Fri': 0, 'Sat': 0, 'Sun': 0
-                  };
-                  courses.filter(c => c.is_active).forEach(course => {
-                    if (!course.schedule_days) return;
-                    try {
-                      const parsed = JSON.parse(course.schedule_days);
-                      if (Array.isArray(parsed)) {
-                        parsed.forEach(d => { if (counts[d] !== undefined) counts[d]++; });
-                      }
-                    } catch {
-                      const split = course.schedule_days.split(',').map(d => d.trim());
-                      split.forEach(d => { if (counts[d] !== undefined) counts[d]++; });
-                    }
-                  });
-                  const dayStats = days.map(day => ({ day, count: counts[day] }));
-                  const maxCount = Math.max(...dayStats.map(d => d.count), 1);
-
-                  return dayStats.map(({ day, count }) => {
-                    const height = (count / maxCount) * 100;
-                    return (
-                      <div key={day} className="flex flex-col items-center gap-2 group">
-                        <div className="relative w-full h-32 flex items-end">
-                          <div 
-                            className={`w-full rounded-t-lg transition-all duration-500 ${
-                              day === currentDay
-                                ? "bg-blue-500  shadow-lg shadow-blue-500/20 scale-x-110 origin-bottom" 
-                                : "bg-blue-200  hover:bg-blue-300 "
-                            }`}
-                            style={{ height: `${height}%`, minHeight: count > 0 ? '4px' : '0' }}
-                          >
-                            <div className="absolute -top-8 left-1/2 -translate-x-1/2 bg-gray-800 text-white text-[10px] px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-10">
-                              {count} classes
-                            </div>
-                          </div>
-                        </div>
-                        <span className={`text-[10px] font-bold ${day === currentDay ? "text-blue-600 " : "text-gray-500"}`}>
-                          {day}
-                        </span>
-                      </div>
-                    );
-                  });
-                })()}
-              </div>
-
-              <div className="space-y-2 border-t  pt-4">
-                {(() => {
-                  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-                  const counts: { [key: string]: number } = {
-                    'Mon': 0, 'Tue': 0, 'Wed': 0, 'Thu': 0, 'Fri': 0, 'Sat': 0, 'Sun': 0
-                  };
-                  courses.filter(c => c.is_active).forEach(course => {
-                    if (!course.schedule_days) return;
-                    try {
-                      const parsed = JSON.parse(course.schedule_days);
-                      if (Array.isArray(parsed)) {
-                        parsed.forEach(d => { if (counts[d] !== undefined) counts[d]++; });
-                      }
-                    } catch {
-                      const split = course.schedule_days.split(',').map(d => d.trim());
-                      split.forEach(d => { if (counts[d] !== undefined) counts[d]++; });
-                    }
-                  });
-                  
-                  return days
-                    .map(day => ({ day, count: counts[day] }))
-                    .filter(d => d.count > 0)
-                    .sort((a, b) => b.count - a.count)
-                    .slice(0, 3)
-                    .map(({ day, count }, idx) => (
-                      <div key={day} className="flex items-center justify-between text-xs">
-                        <div className="flex items-center gap-2">
-                          <span className={`w-1.5 h-1.5 rounded-full ${day === currentDay ? "bg-blue-500" : "bg-gray-300 "}`}></span>
-                          <span className="text-gray-600 ">{day}</span>
-                        </div>
-                        <span className="font-bold">{count} Classes</span>
-                      </div>
-                    ));
-                })()}
-              </div>
-            </div>
+            <SectionHeading action={<Button href="/courses" label="All courses" small />}>Your courses</SectionHeading>
+            {coursesLoading ? (
+              <SkeletonRows rows={3} />
+            ) : items.length === 0 ? (
+              <EmptyState title="No courses assigned to you yet">
+                An administrator assigns you to a course; it will appear here with its pending grading.
+              </EmptyState>
+            ) : (
+              <CourseRows items={items} pendingLabel={(n) => `${n} to grade`} />
+            )}
           </CardBox>
 
           <CardBox>
-            <div className="space-y-4">
-              <h2 className="text-xl font-semibold mb-4">Current Courses</h2>
-              {coursesLoading ? (
-                <div className="text-center py-4">Loading courses...</div>
-              ) : courses.length === 0 ? (
-                <div className="text-center py-4 text-gray-500">No courses assigned</div>
-              ) : (
-                <div className="space-y-2">
-                  {courses
-                    .sort((a, b) => {
-                      const aPending = coursePendingCounts[a.id]?.grading || 0;
-                      const bPending = coursePendingCounts[b.id]?.grading || 0;
-                      return bPending - aPending;
-                    })
-                    .map((course) => (
-                      <div
-                        key={course.id}
-                        onClick={() => router.push(`/courses/${course.id}`)}
-                        className="p-2.5 border rounded-lg  cursor-pointer hover:shadow-lg hover:border-blue-500  transition-all font-sans"
-                      >
-                        <div className="flex justify-between items-start">
-                          <div className="flex-1">
-                            <h3 className="font-semibold text-base leading-tight">
-                              {course.name}
-                              {coursePendingCounts[course.id]?.grading > 0 && (
-                                <span className="ml-2 px-1.5 py-0.5 text-[10px] bg-orange-100 text-orange-800   rounded">
-                                  {coursePendingCounts[course.id].grading} Pending
-                                </span>
-                              )}
-                            </h3>
-                            <p className="text-sm font-mono text-gray-500  mt-1">
-                              ID: {course.id} {course.room_number ? `· ${course.room_number}` : ""}
-                            </p>
-                            <p className="text-sm text-gray-500  mt-0.5">
-                            {getScheduleDays(course.schedule_days ?? undefined)} · {course.schedule_time || "No Time"}
-                          </p>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                </div>
-              )}
-              </div>
+            <SectionHeading action={<Button href="/schedule" label="Full timetable" small />}>Teaching week</SectionHeading>
+            <DayLoad data={weekdayCounts(teaching)} today={currentDay} />
           </CardBox>
         </div>
-
-        <CardBox>
-          <div className="space-y-4">
-            <h2 className="text-xl font-semibold mb-2">Faculty Information</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <p className="text-sm text-gray-500 ">Name</p>
-                <p className="font-semibold">{getDisplayName(user)}</p>
-              </div>
-              <div>
-                <p className="text-sm text-gray-500 ">Email</p>
-                <p className="font-semibold">{user.email}</p>
-              </div>
-              <div>
-                <p className="text-sm text-gray-500 ">Role</p>
-                <p className="font-semibold">{user.role}</p>
-              </div>
-              <div>
-                <p className="text-sm text-gray-500 ">Status</p>
-                <p className="font-semibold">{user.is_active ? "Active" : "Inactive"}</p>
-              </div>
-            </div>
-          </div>
-        </CardBox>
       </SectionMain>
     );
   }
@@ -867,191 +496,48 @@ export default function DashboardPage() {
   if (user.role === "Admin") {
     return (
       <SectionMain>
-        <SectionTitleLineWithButton icon={mdiChartTimelineVariant} title="Admin Dashboard" main />
+        <SectionTitleLineWithButton title="Dashboard" description="Institution overview" main />
 
-        <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
-          <CardBoxWidget
-            trendLabel="Active"
-            trendType="up"
-            trendColor="success"
-            icon={mdiAccountMultiple}
-            iconColor="success"
-            number={usersCount.active}
-            label="All Users"
-          />
-          <CardBoxWidget
-            trendLabel="Active"
-            trendType="success"
-            trendColor="success"
-            icon={mdiBookEducation}
-            iconColor="success"
-            number={courses.length}
-            label="All Courses"
-          />
-          <CardBoxWidget
-            trendLabel="Active"
-            trendType="up"
-            trendColor="success"
-            icon={mdiAccountGroup}
-            iconColor="success"
-            number={registrationsCount}
-            label="Course Registrations"
-          />
-        </div>
+        <StatStrip
+          stats={[
+            { label: "Active users", value: usersCount.active, hint: usersCount.inactive > 0 ? `${usersCount.inactive} inactive` : undefined },
+            { label: "Active courses", value: coursesCount.active, hint: coursesCount.inactive > 0 ? `${coursesCount.inactive} inactive` : undefined },
+            { label: "Course registrations", value: registrationsCount },
+          ]}
+        />
 
-        <CardBox className="mb-6">
-          <h2 className="text-xl font-semibold mb-6 flex items-center gap-2">
-            <span className="p-2 bg-orange-100  text-orange-600  rounded-lg">
-              <Icon path={mdiChartTimelineVariant} w="w-5" h="h-5" size={20} />
-            </span>
-            Weekly Schedule Density
-          </h2>
-          
-          <div className="space-y-4">
-            <div className="grid grid-cols-7 gap-4 h-48 items-end mb-4">
-              {getDayDensity().map(({ day, count }) => {
-                const maxCount = Math.max(...getDayDensity().map(d => d.count), 1);
-                const height = (count / maxCount) * 100;
-                return (
-                  <div key={day} className="flex flex-col items-center gap-2 group">
-                    <div className="relative w-full h-48 flex items-end">
-                      <div 
-                        className={`w-full rounded-t-xl transition-all duration-500 ${
-                          day === currentDay
-                            ? "bg-blue-500  shadow-lg shadow-blue-500/20 scale-x-110 origin-bottom" 
-                            : "bg-blue-100  hover:bg-blue-200 "
-                        }`}
-                        style={{ height: `${height}%`, minHeight: count > 0 ? '6px' : '0' }}
-                      >
-                        <div className="absolute -top-10 left-1/2 -translate-x-1/2 bg-gray-900 text-white text-xs px-3 py-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity shadow-xl whitespace-nowrap z-10 border border-gray-700">
-                          {count} Classes
-                        </div>
-                      </div>
-                    </div>
-                    <span className={`text-sm font-bold ${day === currentDay ? "text-blue-600 " : "text-gray-500"}`}>
-                      {day}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 border-t  pt-6">
-              {getDayDensity()
-                .filter(d => d.count > 0)
-                .sort((a, b) => b.count - a.count)
-                .slice(0, 3)
-                .map(({ day, count }, idx) => (
-                  <div key={day} className="flex items-center justify-between p-3 bg-gray-50  rounded-xl border border-gray-100 ">
-                    <div className="flex items-center gap-3">
-                      <span className={`w-3 h-3 rounded-full ${day === currentDay ? "bg-blue-500 animate-pulse" : "bg-gray-300 "}`}></span>
-                      <span className="text-sm font-medium text-gray-700 ">{day}</span>
-                    </div>
-                    <span className="text-sm font-black text-blue-600 ">{count} Classes</span>
-                  </div>
-                ))}
-            </div>
-          </div>
-        </CardBox>
-
-        <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <CardBox className="h-full">
-            <div className="flex flex-col h-full justify-between">
-              <div>
-                <h2 className="text-xl font-semibold mb-6 flex items-center gap-2">
-                  <span className="p-2 bg-blue-100  text-blue-600  rounded-lg">
-                    <Icon path={mdiCalendarSync} w="w-5" h="h-5" size={20} />
-                  </span>
-                  Semester Overview
-                </h2>
-                
-                {semConfig ? (
-                  <div className="space-y-6">
-                    <div className="flex items-center justify-between">
-                      <span className="text-gray-500  font-medium">Current Semester</span>
-                      <span className="text-2xl font-black text-gray-800 ">
-                        {semConfig.current_semester} {semConfig.current_year}
-                      </span>
-                    </div>
-
-                    <div className={`p-8 rounded-3xl flex flex-col items-center justify-center border-4 border-dashed transition-all ${
-                      semConfig.is_self_registration_open 
-                        ? "bg-green-50/50  border-green-200 " 
-                        : "bg-red-50/50  border-red-200 "
-                    }`}>
-                      <span className={`text-xs font-black uppercase tracking-[0.2em] mb-3 ${
-                        semConfig.is_self_registration_open ? "text-green-600" : "text-red-600"
-                      }`}>
-                        Registration Window
-                      </span>
-                      <div className="flex items-center gap-4">
-                        <div className={`w-3 h-3 rounded-full ${semConfig.is_self_registration_open ? "bg-green-500 animate-ping" : "bg-red-500"}`}></div>
-                        <span className={`text-5xl font-black tracking-tighter ${
-                          semConfig.is_self_registration_open ? "text-green-700 " : "text-red-700 "
-                        }`}>
-                          {semConfig.is_self_registration_open ? "OPEN" : "CLOSED"}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="py-12 text-center text-gray-500 italic">
-                    Loading semester configuration...
-                  </div>
-                )}
-              </div>
-            </div>
+        <div className="mb-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+          <CardBox>
+            <SectionHeading action={<Button href="/dashboard/admin/semester-config" label="Manage" small />}>Semester</SectionHeading>
+            {semConfig ? (
+              <dl className="divide-y divide-gray-200 text-sm">
+                <div className="flex items-center justify-between py-3">
+                  <dt className="text-gray-700">Current semester</dt>
+                  <dd className="font-serif text-lg font-semibold text-ink">
+                    {semConfig.current_semester} {semConfig.current_year}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between py-3">
+                  <dt className="text-gray-700">Student self-registration</dt>
+                  <dd className={`flex items-center gap-2 font-semibold ${semConfig.is_self_registration_open ? "text-green-700" : "text-red-700"}`}>
+                    <span
+                      aria-hidden="true"
+                      className={`h-2.5 w-2.5 rounded-full ${semConfig.is_self_registration_open ? "bg-green-600" : "bg-red-600"}`}
+                    />
+                    {semConfig.is_self_registration_open ? "Open" : "Closed"}
+                  </dd>
+                </div>
+              </dl>
+            ) : (
+              <SkeletonRows rows={2} />
+            )}
           </CardBox>
 
-          <CardBox className="h-full">
-            <div className="space-y-4">
-              <h2 className="text-xl font-semibold mb-6 flex items-center gap-2">
-                <span className="p-2 bg-purple-100  text-purple-600  rounded-lg">
-                  <Icon path={mdiAccountGroup} w="w-5" h="h-5" size={20} />
-                </span>
-                System Statistics
-              </h2>
-              <div className="space-y-3">
-                <div className="flex justify-between items-center p-3.5 bg-gray-50  border border-gray-100  rounded-xl">
-                  <span className="text-sm font-medium text-gray-600 ">Active Users</span>
-                  <span className="font-bold text-green-600 ">{usersCount.active}</span>
-                </div>
-                <div className="flex justify-between items-center p-3.5 bg-gray-50  border border-gray-100  rounded-xl">
-                  <span className="text-sm font-medium text-gray-600 ">Inactive Users</span>
-                  <span className="font-bold text-red-600 ">{usersCount.inactive}</span>
-                </div>
-                <div className="flex justify-between items-center p-3.5 bg-gray-50  border border-gray-100  rounded-xl">
-                  <span className="text-sm font-medium text-gray-600 ">Active Courses</span>
-                  <span className="font-bold text-blue-600 ">{coursesCount.active}</span>
-                </div>
-                <div className="flex justify-between items-center p-3.5 bg-gray-50  border border-gray-100  rounded-xl">
-                  <span className="text-sm font-medium text-gray-600 ">Course Registrations</span>
-                  <span className="font-bold text-indigo-600 ">{registrationsCount}</span>
-                </div>
-              </div>
-            </div>
+          <CardBox>
+            <SectionHeading action={<Button href="/schedule" label="Full timetable" small />}>Classes by weekday</SectionHeading>
+            <DayLoad data={weekdayCounts(courses)} today={currentDay} />
           </CardBox>
         </div>
-
-        <CardBox className="mb-6">
-          <div className="space-y-4">
-            <h2 className="text-xl font-semibold mb-4">Admin Session Information</h2>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className="p-4 bg-gray-50  rounded-xl border border-gray-100 ">
-                <p className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-1">Name</p>
-                <p className="font-bold text-gray-800 ">{getDisplayName(user)}</p>
-              </div>
-              <div className="p-4 bg-gray-50  rounded-xl border border-gray-100 ">
-                <p className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-1">Email</p>
-                <p className="font-bold text-gray-800 ">{user.email}</p>
-              </div>
-              <div className="p-4 bg-gray-50  rounded-xl border border-gray-100 ">
-                <p className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-1">Status</p>
-                <p className="font-bold text-green-600 ">Authenticated ({user.is_active ? "Active" : "Inactive"})</p>
-              </div>
-            </div>
-          </div>
-        </CardBox>
       </SectionMain>
     );
   }
@@ -1059,12 +545,8 @@ export default function DashboardPage() {
   // Fallback for unknown roles
   return (
     <SectionMain>
-      <SectionTitleLineWithButton icon={mdiChartTimelineVariant} title="Dashboard" main />
-      <CardBox>
-        <div className="text-center py-8">
-          <p className="text-lg text-gray-500">Unknown role: {user.role}</p>
-        </div>
-      </CardBox>
+      <SectionTitleLineWithButton title="Dashboard" main />
+      <EmptyState title={`Unknown role: ${user.role}`}>Ask an administrator to check your account.</EmptyState>
     </SectionMain>
   );
 }

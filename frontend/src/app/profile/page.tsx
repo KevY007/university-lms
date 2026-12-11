@@ -1,9 +1,12 @@
 "use client";
 
-import { mdiAccountCircle } from "@mdi/js";
 import SectionMain from "../_components/Section/Main";
 import SectionTitleLineWithButton from "../_components/Section/TitleLineWithButton";
 import CardBox from "../_components/CardBox";
+import StatStrip from "../_components/StatStrip";
+import EmptyState from "../_components/EmptyState";
+import { SkeletonRows } from "../_components/Skeleton";
+import { weekdayCounts } from "../_lib/schedule";
 import { useEffect, useState } from "react";
 import {
   fetchCourses,
@@ -36,16 +39,7 @@ export default function ProfilePage() {
           if (userData.role === "Student") {
             const my = await fetchMyCourses(1, 100);
             const active = my.filter((rc) => rc.course?.is_active);
-            const weekly = active.reduce((acc, rc) => {
-              const c = rc.course!;
-              if (c.schedules && c.schedules.length > 0) return acc + c.schedules.length;
-              try {
-                const d = JSON.parse(c.schedule_days || "[]");
-                return acc + (Array.isArray(d) ? d.length : 0);
-              } catch {
-                return acc;
-              }
-            }, 0);
+            const weekly = weekdayCounts(active.map((rc) => rc.course!)).reduce((a, d) => a + d.count, 0);
             setStats({
               enrolledCourses: active.length,
               weeklySessions: weekly,
@@ -75,9 +69,10 @@ export default function ProfilePage() {
   if (loading) {
     return (
       <SectionMain>
-        <div className="flex items-center justify-center h-64">
-          <div className="text-lg">Loading...</div>
-        </div>
+        <SectionTitleLineWithButton title="Profile" main />
+        <CardBox>
+          <SkeletonRows rows={5} />
+        </CardBox>
       </SectionMain>
     );
   }
@@ -85,150 +80,67 @@ export default function ProfilePage() {
   if (!user) {
     return (
       <SectionMain>
-        <div className="flex items-center justify-center h-64">
-          <div className="text-lg text-red-600">Failed to load profile</div>
-        </div>
+        <SectionTitleLineWithButton title="Profile" main />
+        <EmptyState title="Your profile could not be loaded">Refresh the page, or sign in again if this keeps happening.</EmptyState>
       </SectionMain>
     );
   }
 
-  const getDisplayName = (user: User): string => {
-    if (user.first_name || user.last_name) {
-      return `${user.first_name || ''} ${user.last_name || ''}`.trim();
-    }
-    return user.email;
-  };
+  const getDisplayName = (u: User): string =>
+    u.first_name || u.last_name ? `${u.first_name || ""} ${u.last_name || ""}`.trim() : u.email;
+
+  const date = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+
+  const rows: [string, React.ReactNode][] = [
+    ["First name", user.first_name || "Not set"],
+    ["Last name", user.last_name || "Not set"],
+    ["Email", user.email],
+    ["Role", user.role],
+    [
+      "Account status",
+      <span key="status" className={`inline-flex items-center gap-2 ${user.is_active ? "text-green-700" : "text-gray-700"}`}>
+        <span aria-hidden="true" className={`h-2 w-2 rounded-full ${user.is_active ? "bg-green-600" : "bg-gray-400"}`} />
+        {user.is_active ? "Active" : "Inactive"}
+      </span>,
+    ],
+    ["Member since", date(user.created_at)],
+    ["Last updated", new Date(user.updated_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })],
+  ];
+
+  const summary = [
+    stats?.enrolledCourses !== undefined && { label: "Enrolled courses", value: stats.enrolledCourses },
+    stats?.weeklySessions !== undefined && { label: "Classes each week", value: stats.weeklySessions },
+    stats?.teachingCourses !== undefined && { label: "Courses you teach", value: stats.teachingCourses },
+    stats?.activeTeaching !== undefined && { label: "Active this semester", value: stats.activeTeaching },
+  ].filter(Boolean) as { label: string; value: number }[];
 
   return (
     <SectionMain>
-      <SectionTitleLineWithButton icon={mdiAccountCircle} title="My Profile" main />
+      <SectionTitleLineWithButton title="Profile" main />
 
-      <CardBox>
-        <div className="space-y-6">
-          <div className="flex items-center space-x-6 pb-6 border-b ">
-            {/* <div className="w-24 h-24 rounded-full bg-blue-500 flex items-center justify-center text-white text-3xl font-bold"> */}
-              {/* {getDisplayName(user).charAt(0).toUpperCase()} */}
-              <UserAvatarCurrentUser className="mr-3 inline-flex h-24 w-24" />
-            {/* </div> */}
-            <div>
-              <h2 className="text-2xl font-bold">{getDisplayName(user)}</h2>
-              <p className="text-gray-600 ">{user.email}</p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-              <label className="block text-sm font-medium text-gray-700  mb-2">
-                First Name
-              </label>
-              <div className="p-3 bg-gray-50  rounded-lg">
-                {user.first_name || "Not set"}
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700  mb-2">
-                Last Name
-              </label>
-              <div className="p-3 bg-gray-50  rounded-lg">
-                {user.last_name || "Not set"}
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700  mb-2">
-                Email
-              </label>
-              <div className="p-3 bg-gray-50  rounded-lg">
-                {user.email}
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700  mb-2">
-                Role
-              </label>
-              <div className="p-3 bg-gray-50  rounded-lg">
-                <span className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                  user.role === "Admin" 
-                    ? "bg-purple-100 text-purple-800  "
-                    : user.role === "Faculty"
-                    ? "bg-blue-100 text-blue-800  "
-                    : "bg-green-100 text-green-800  "
-                }`}>
-                  {user.role}
-                </span>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700  mb-2">
-                Account Status
-              </label>
-              <div className="p-3 bg-gray-50  rounded-lg">
-                <span className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                  user.is_active
-                    ? "bg-green-100 text-green-800  "
-                    : "bg-red-100 text-red-800  "
-                }`}>
-                  {user.is_active ? "Active" : "Inactive"}
-                </span>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700  mb-2">
-                Member Since
-              </label>
-              <div className="p-3 bg-gray-50  rounded-lg">
-                {new Date(user.created_at).toLocaleDateString()}
-              </div>
-            </div>
-          </div>
-
-          {stats && (
-            <div className="pt-6 border-t ">
-              <h3 className="text-lg font-semibold mb-4">Academic Summary</h3>
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                {stats.enrolledCourses !== undefined && (
-                  <div className="p-4 bg-gray-50  rounded-lg text-center">
-                    <div className="text-2xl font-bold">{stats.enrolledCourses}</div>
-                    <div className="text-xs text-gray-500  mt-1">Enrolled Courses</div>
-                  </div>
-                )}
-                {stats.weeklySessions !== undefined && (
-                  <div className="p-4 bg-gray-50  rounded-lg text-center">
-                    <div className="text-2xl font-bold">{stats.weeklySessions}</div>
-                    <div className="text-xs text-gray-500  mt-1">Classes / Week</div>
-                  </div>
-                )}
-                {stats.teachingCourses !== undefined && (
-                  <div className="p-4 bg-gray-50  rounded-lg text-center">
-                    <div className="text-2xl font-bold">{stats.teachingCourses}</div>
-                    <div className="text-xs text-gray-500  mt-1">Courses Teaching</div>
-                  </div>
-                )}
-                {stats.activeTeaching !== undefined && (
-                  <div className="p-4 bg-gray-50  rounded-lg text-center">
-                    <div className="text-2xl font-bold">{stats.activeTeaching}</div>
-                    <div className="text-xs text-gray-500  mt-1">Active This Semester</div>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          <div className="pt-6 border-t ">
-            <h3 className="text-lg font-semibold mb-4">Account Information</h3>
-            <div className="space-y-2 text-sm text-gray-600 ">
-              <p>Account ID: {user.id}</p>
-              <p>Member Since: {new Date(user.created_at).toLocaleDateString()}</p>
-              <p>Last Updated: {new Date(user.updated_at).toLocaleString()}</p>
-            </div>
+      <CardBox className="mb-6">
+        <div className="flex items-center gap-5">
+          <UserAvatarCurrentUser size={72} className="shrink-0" />
+          <div className="min-w-0">
+            <h2 className="truncate text-2xl font-semibold">{getDisplayName(user)}</h2>
+            <p className="truncate text-gray-700">{user.email}</p>
           </div>
         </div>
+      </CardBox>
+
+      {summary.length > 0 && <StatStrip stats={summary} />}
+
+      <CardBox>
+        <h2 className="mb-2 text-xl font-semibold">Account details</h2>
+        <dl className="divide-y divide-gray-200">
+          {rows.map(([label, value]) => (
+            <div key={label} className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-[12rem_1fr] sm:gap-4">
+              <dt className="text-sm text-gray-700">{label}</dt>
+              <dd className="font-medium text-ink">{value}</dd>
+            </div>
+          ))}
+        </dl>
       </CardBox>
     </SectionMain>
   );
 }
-

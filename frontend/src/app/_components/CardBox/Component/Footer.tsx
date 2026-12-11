@@ -5,6 +5,6 @@ type Props = {
   children?: ReactNode;
 };
 
-export default function CardBoxComponentFooter({ className, children }: Props) {
+export default function CardBoxComponentFooter({ className = "", children }: Props) {
   return <footer className={`p-6 ${className}`}>{children}</footer>;
 }

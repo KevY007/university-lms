@@ -1,11 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { mdiStarCircle, mdiRefresh } from "@mdi/js";
+import { mdiRefresh } from "@mdi/js";
 import SectionMain from "../../../_components/Section/Main";
 import SectionTitleLineWithButton from "../../../_components/Section/TitleLineWithButton";
 import CardBox from "../../../_components/CardBox";
 import Button from "../../../_components/Button";
+import Tabs from "../../../_components/Tabs";
+import StatStrip from "../../../_components/StatStrip";
+import EmptyState from "../../../_components/EmptyState";
+import { SkeletonRows } from "../../../_components/Skeleton";
 import {
   fetchTeacherMatrix,
   adminListReviews,
@@ -44,7 +48,7 @@ function ModerationBadge({ status }: { status: string }) {
     flagged:  "bg-orange-100 text-orange-700",
   };
   return (
-    <span className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase ${cls[status] ?? cls.pending}`}>
+    <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${cls[status] ?? cls.pending}`}>
       {status}
     </span>
   );
@@ -58,7 +62,7 @@ function DisputeStatusBadge({ status }: { status: string }) {
     resolved_removed: "bg-red-100 text-red-700",
   };
   return (
-    <span className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase ${cls[status] ?? "bg-gray-100 text-gray-600"}`}>
+    <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${cls[status] ?? "bg-gray-100 text-gray-600"}`}>
       {status.replace(/_/g, " ")}
     </span>
   );
@@ -66,7 +70,7 @@ function DisputeStatusBadge({ status }: { status: string }) {
 
 function StarDisplay({ value }: { value: number }) {
   return (
-    <span className="text-yellow-500 font-bold">
+    <span className="text-yellow-700 font-bold">
       {"★".repeat(Math.round(value))}{"☆".repeat(5 - Math.round(value))} {value.toFixed(1)}
     </span>
   );
@@ -78,44 +82,45 @@ function MatrixTab({ matrix }: { matrix: TeacherMatrix }) {
   const [expanded, setExpanded] = useState<number | null>(null);
 
   if (matrix.teachers.length === 0) {
-    return <div className="text-gray-500 text-sm text-center py-8">No teacher reviews yet.</div>;
+    return <EmptyState title="No teacher reviews yet">Reviews students submit about their teachers are summarised here.</EmptyState>;
   }
 
   return (
     <div className="space-y-3">
-      <div className="text-xs text-gray-500  mb-2">
+      <div className="text-xs text-gray-700  mb-2">
         Generated: {new Date(matrix.generated_at).toLocaleString()}
       </div>
       {matrix.teachers.map((t) => (
         <div key={t.teacher_id} className="border  rounded-xl overflow-hidden">
           <button
+            aria-expanded={expanded === t.teacher_id}
             onClick={() => setExpanded(expanded === t.teacher_id ? null : t.teacher_id)}
             className="w-full flex flex-wrap items-center gap-3 p-4 bg-white  hover:bg-gray-50  text-left"
           >
             <div className="flex-1 min-w-0">
               <div className="font-semibold text-gray-800 ">{t.teacher_name}</div>
-              <div className="text-xs text-gray-500 ">{t.teacher_email}</div>
+              <div className="text-xs text-gray-700 ">{t.teacher_email}</div>
             </div>
             <div className="flex flex-wrap gap-3 items-center shrink-0">
               <div className="text-center">
-                <div className="text-2xl font-bold text-yellow-500">{t.overall_rating.toFixed(1)}</div>
-                <div className="text-[10px] text-gray-500">overall</div>
+                <div className="text-2xl font-bold text-yellow-700">{t.overall_rating.toFixed(1)}</div>
+                <div className="text-xs text-gray-700">overall</div>
               </div>
               <div className="text-center">
                 <div className="text-lg font-bold text-blue-600">{t.total_reviews}</div>
-                <div className="text-[10px] text-gray-500">reviews</div>
+                <div className="text-xs text-gray-700">reviews</div>
               </div>
               <div className="text-center">
-                <div className={`text-lg font-bold ${t.dispute_count > 0 ? "text-orange-500" : "text-gray-500"}`}>
+                <div className={`text-lg font-bold ${t.dispute_count > 0 ? "text-red-700" : "text-gray-700"}`}>
                   {t.dispute_count}
                 </div>
-                <div className="text-[10px] text-gray-500">disputes</div>
+                <div className="text-xs text-gray-700">disputes</div>
               </div>
               <div className="text-center">
-                <div className="text-lg font-bold text-purple-600">{t.course_count}</div>
-                <div className="text-[10px] text-gray-500">courses</div>
+                <div className="text-lg font-bold text-ink">{t.course_count}</div>
+                <div className="text-xs text-gray-700">courses</div>
               </div>
-              <span className="text-gray-500 text-lg">{expanded === t.teacher_id ? "▲" : "▼"}</span>
+              <span className="text-gray-700 text-lg">{expanded === t.teacher_id ? "▲" : "▼"}</span>
             </div>
           </button>
 
@@ -125,7 +130,7 @@ function MatrixTab({ matrix }: { matrix: TeacherMatrix }) {
                 <div key={c.course_id} className="bg-white  rounded-lg p-3 border ">
                   <div className="flex flex-wrap items-center gap-2 mb-2">
                     <span className="font-semibold text-sm text-gray-800 ">{c.course_name}</span>
-                    <span className="text-xs text-gray-500 ">{c.semester} {c.year}</span>
+                    <span className="text-xs text-gray-700 ">{c.semester} {c.year}</span>
                     <span className="text-xs bg-blue-100  text-blue-700  px-2 py-0.5 rounded">
                       {c.review_count} review{c.review_count !== 1 ? "s" : ""}
                     </span>
@@ -141,18 +146,18 @@ function MatrixTab({ matrix }: { matrix: TeacherMatrix }) {
                       ["Practical", c.avg_practical],
                     ].map(([label, val]) => (
                       <div key={label as string}>
-                        <span className="text-gray-500">{label}: </span>
-                        <span className="font-semibold text-yellow-600">{(val as number).toFixed(1)}</span>
+                        <span className="text-gray-700">{label}: </span>
+                        <span className="font-semibold text-yellow-700">{(val as number).toFixed(1)}</span>
                       </div>
                     ))}
                   </div>
                   {(c.strengths.length > 0 || c.weaknesses.length > 0) && (
                     <div className="mt-2 flex flex-wrap gap-2">
                       {c.strengths.map((s) => (
-                        <span key={s} className="text-[10px] bg-green-100 text-green-700 px-1.5 py-0.5 rounded">✓ {s}</span>
+                        <span key={s} className="text-xs bg-green-100 text-green-700 px-1.5 py-0.5 rounded">✓ {s}</span>
                       ))}
                       {c.weaknesses.map((w) => (
-                        <span key={w} className="text-[10px] bg-red-100 text-red-700 px-1.5 py-0.5 rounded">↑ {w}</span>
+                        <span key={w} className="text-xs bg-red-100 text-red-700 px-1.5 py-0.5 rounded">↑ {w}</span>
                       ))}
                     </div>
                   )}
@@ -207,7 +212,7 @@ function ReviewsTab({ reviews, onRefresh }: { reviews: ReviewAdminView[]; onRefr
         <select
           value={filterStatus}
           onChange={(e) => setFilterStatus(e.target.value)}
-          className="border  rounded px-2 py-1.5 text-sm bg-white  "
+          className="border  rounded-md border-gray-300 px-2 py-1.5 text-sm bg-white  "
         >
           <option value="">All statuses</option>
           <option value="pending">Pending</option>
@@ -218,19 +223,19 @@ function ReviewsTab({ reviews, onRefresh }: { reviews: ReviewAdminView[]; onRefr
         <select
           value={filterSpam}
           onChange={(e) => setFilterSpam(e.target.value)}
-          className="border  rounded px-2 py-1.5 text-sm bg-white  "
+          className="border  rounded-md border-gray-300 px-2 py-1.5 text-sm bg-white  "
         >
           <option value="">All reviews</option>
           <option value="true">Spam only</option>
           <option value="false">Non-spam only</option>
         </select>
-        <span className="text-sm text-gray-500  ml-1">
+        <span className="text-sm text-gray-700  ml-1">
           {filtered.length} of {reviews.length}
         </span>
       </div>
 
       {filtered.length === 0 ? (
-        <div className="text-center text-gray-500 py-8 text-sm">No reviews match filter.</div>
+        <EmptyState title="No reviews match these filters">Change the filters to see more.</EmptyState>
       ) : (
         <div className="space-y-2">
           {filtered.map((r) => {
@@ -239,23 +244,24 @@ function ReviewsTab({ reviews, onRefresh }: { reviews: ReviewAdminView[]; onRefr
             return (
               <div key={r.id} className="border  rounded-lg bg-white ">
                 <button
+                  aria-expanded={isExpanded}
                   onClick={() => setExpandedId(isExpanded ? null : r.id)}
                   className="w-full flex flex-wrap items-center gap-2 p-3 text-left hover:bg-gray-50  rounded-lg"
                 >
                   <div className="flex-1 min-w-0">
                     <div className="font-semibold text-sm text-gray-800 ">{r.teacher_name}</div>
-                    <div className="text-xs text-gray-500 ">{r.course_name} · {r.semester} {r.year}</div>
+                    <div className="text-xs text-gray-700 ">{r.course_name} · {r.semester} {r.year}</div>
                   </div>
                   <div className="flex flex-wrap gap-1.5 items-center shrink-0">
-                    <span className="text-sm font-bold text-yellow-600">{r.rating_overall.toFixed(1)}★</span>
+                    <span className="text-sm font-bold text-yellow-700">{r.rating_overall.toFixed(1)}★</span>
                     <ModerationBadge status={r.moderation_status} />
-                    {r.is_spam && <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-red-200 text-red-800">SPAM</span>}
+                    {r.is_spam && <span className="text-xs font-bold px-2 py-0.5 rounded bg-red-200 text-red-800">SPAM</span>}
                     {r.ai_anomaly_score != null && r.ai_anomaly_score >= 0.5 && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-orange-200 text-orange-800">
+                      <span className="text-xs font-bold px-2 py-0.5 rounded bg-orange-200 text-orange-800">
                         Anomaly {r.ai_anomaly_score.toFixed(1)}
                       </span>
                     )}
-                    <span className="text-gray-500 text-sm">{isExpanded ? "▲" : "▼"}</span>
+                    <span className="text-gray-700 text-sm">{isExpanded ? "▲" : "▼"}</span>
                   </div>
                 </button>
 
@@ -269,11 +275,11 @@ function ReviewsTab({ reviews, onRefresh }: { reviews: ReviewAdminView[]; onRefr
                       ))}
                     </div>
                     {r.review_text && (
-                      <p className="text-sm italic text-gray-700  border-l-2 border-gray-200  pl-2">
+                      <p className="text-sm italic text-gray-700  border-l border-gray-300 pl-3">
                         "{r.review_text}"
                       </p>
                     )}
-                    <div className="text-xs text-gray-500  flex flex-wrap gap-3">
+                    <div className="text-xs text-gray-700  flex flex-wrap gap-3">
                       <span>Reviewer: {r.reviewer_email ?? "—"}</span>
                       <span>Sessions: {r.sessions_at_review}</span>
                       <span>Verified: {r.is_verified_student ? "Yes" : "No"}</span>
@@ -281,13 +287,13 @@ function ReviewsTab({ reviews, onRefresh }: { reviews: ReviewAdminView[]; onRefr
                       {r.sentiment_score != null && <span>Sentiment: {r.sentiment_score.toFixed(2)}</span>}
                     </div>
                     {r.admin_notes && (
-                      <div className="text-xs text-blue-600 ">Admin notes: {r.admin_notes}</div>
+                      <div className="text-xs text-ink ">Admin notes: {r.admin_notes}</div>
                     )}
                     <div className="flex flex-wrap gap-2 items-center">
                       <select
                         value={action}
                         onChange={(e) => setAction(r.id, "action", e.target.value)}
-                        className="border  rounded px-2 py-1 text-xs bg-white  "
+                        className="border  rounded-md border-gray-300 px-2 py-1.5 text-sm bg-white  "
                       >
                         <option value="">Action…</option>
                         <option value="approve">Approve</option>
@@ -299,17 +305,11 @@ function ReviewsTab({ reviews, onRefresh }: { reviews: ReviewAdminView[]; onRefr
                         value={notes}
                         onChange={(e) => setAction(r.id, "notes", e.target.value)}
                         placeholder="Notes (optional)"
-                        className="border  rounded px-2 py-1 text-xs flex-1 min-w-32 bg-white  "
+                        className="border  rounded-md border-gray-300 px-2 py-1.5 text-sm flex-1 min-w-32 bg-white  "
                       />
-                      <button
-                        onClick={() => applyModeration(r.id)}
-                        disabled={!action || saving === r.id}
-                        className="px-3 py-1 text-xs font-semibold bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 text-white rounded"
-                      >
-                        {saving === r.id ? "Saving…" : "Apply"}
-                      </button>
+                      <Button small color="info" label={saving === r.id ? "Saving\u2026" : "Apply"} disabled={!action || saving === r.id} onClick={() => applyModeration(r.id)} />
                     </div>
-                    {errors[r.id] && <div className="text-xs text-red-500">{errors[r.id]}</div>}
+                    {errors[r.id] && <div className="text-xs text-red-700">{errors[r.id]}</div>}
                   </div>
                 )}
               </div>
@@ -354,7 +354,7 @@ function DisputesTab({ disputes, onRefresh }: { disputes: DisputeAdminView[]; on
         <select
           value={filterStatus}
           onChange={(e) => setFilterStatus(e.target.value)}
-          className="border  rounded px-2 py-1.5 text-sm bg-white  "
+          className="border  rounded-md border-gray-300 px-2 py-1.5 text-sm bg-white  "
         >
           <option value="">All statuses</option>
           <option value="open">Open</option>
@@ -362,11 +362,11 @@ function DisputesTab({ disputes, onRefresh }: { disputes: DisputeAdminView[]; on
           <option value="resolved_kept">Resolved - Kept</option>
           <option value="resolved_removed">Resolved - Removed</option>
         </select>
-        <span className="text-sm text-gray-500 ">{filtered.length} dispute{filtered.length !== 1 ? "s" : ""}</span>
+        <span className="text-sm text-gray-700 ">{filtered.length} dispute{filtered.length !== 1 ? "s" : ""}</span>
       </div>
 
       {filtered.length === 0 ? (
-        <div className="text-center text-gray-500 py-8 text-sm">No disputes.</div>
+        <EmptyState title="No disputes">Teachers can dispute a review; their disputes are listed here for you to resolve.</EmptyState>
       ) : (
         <div className="space-y-3">
           {filtered.map((d) => {
@@ -377,7 +377,7 @@ function DisputesTab({ disputes, onRefresh }: { disputes: DisputeAdminView[]; on
                 <div className="flex flex-wrap items-start gap-2">
                   <div className="flex-1 min-w-0">
                     <div className="font-semibold text-sm text-gray-800 ">{d.teacher_name}</div>
-                    <div className="text-xs text-gray-500 ">{d.teacher_email} · {d.course_name}</div>
+                    <div className="text-xs text-gray-700 ">{d.teacher_email} · {d.course_name}</div>
                   </div>
                   <DisputeStatusBadge status={d.status} />
                 </div>
@@ -390,22 +390,22 @@ function DisputesTab({ disputes, onRefresh }: { disputes: DisputeAdminView[]; on
                 {d.defense_text && (
                   <div>
                     <div className="text-xs font-semibold text-gray-600  mb-0.5">Defense:</div>
-                    <p className="text-sm italic text-gray-600  border-l-2 border-gray-200  pl-2">{d.defense_text}</p>
+                    <p className="text-sm italic text-gray-600  border-l border-gray-300 pl-3">{d.defense_text}</p>
                   </div>
                 )}
 
                 {d.admin_notes && (
-                  <div className="text-xs text-blue-600 ">Admin notes: {d.admin_notes}</div>
+                  <div className="text-xs text-ink ">Admin notes: {d.admin_notes}</div>
                 )}
 
-                <div className="text-xs text-gray-500">Filed: {new Date(d.created_at).toLocaleString()}</div>
+                <div className="text-xs text-gray-700">Filed: {new Date(d.created_at).toLocaleString()}</div>
 
                 {!resolved && (
                   <div className="flex flex-wrap gap-2 items-center pt-1">
                     <select
                       value={action}
                       onChange={(e) => setRA(d.id, "action", e.target.value)}
-                      className="border  rounded px-2 py-1 text-xs bg-white  "
+                      className="border  rounded-md border-gray-300 px-2 py-1.5 text-sm bg-white  "
                     >
                       <option value="">Resolve as…</option>
                       <option value="kept">Keep review</option>
@@ -415,16 +415,10 @@ function DisputesTab({ disputes, onRefresh }: { disputes: DisputeAdminView[]; on
                       value={notes}
                       onChange={(e) => setRA(d.id, "notes", e.target.value)}
                       placeholder="Admin notes (optional)"
-                      className="border  rounded px-2 py-1 text-xs flex-1 min-w-32 bg-white  "
+                      className="border  rounded-md border-gray-300 px-2 py-1.5 text-sm flex-1 min-w-32 bg-white  "
                     />
-                    <button
-                      onClick={() => handleResolve(d.id)}
-                      disabled={!action || saving === d.id}
-                      className="px-3 py-1 text-xs font-semibold bg-orange-600 hover:bg-orange-700 disabled:bg-gray-300 text-white rounded"
-                    >
-                      {saving === d.id ? "Saving…" : "Resolve"}
-                    </button>
-                    {errors[d.id] && <div className="text-xs text-red-500">{errors[d.id]}</div>}
+                    <Button small color="info" label={saving === d.id ? "Saving\u2026" : "Resolve"} disabled={!action || saving === d.id} onClick={() => handleResolve(d.id)} />
+                    {errors[d.id] && <div className="text-xs text-red-700">{errors[d.id]}</div>}
                   </div>
                 )}
               </div>
@@ -483,115 +477,57 @@ export default function AdminTeacherReviewsPage() {
     }
   };
 
-  const tabs = [
-    { key: "matrix",   label: "Teacher Matrix",    count: matrix?.teachers.length ?? 0 },
-    { key: "reviews",  label: "All Reviews",        count: reviews.length },
-    { key: "disputes", label: "Disputes",           count: disputes.length },
-  ] as const;
-
-  // Count pending moderation
   const pendingCount = reviews.filter((r) => r.moderation_status === "pending").length;
   const openDisputeCount = disputes.filter((d) => d.status === "open").length;
 
   return (
     <SectionMain>
-      <SectionTitleLineWithButton icon={mdiStarCircle} title="Teacher Reviews" main>
-        <div className="flex gap-2">
-          <Button
-            icon={mdiRefresh}
-            label="Refresh"
-            color="info"
-            outline
-            small
-            onClick={load}
-          />
-          <button
-            onClick={runAiScan}
-            disabled={aiScanning}
-            className="px-3 py-1.5 text-sm font-medium bg-purple-600 hover:bg-purple-700 disabled:bg-gray-300 text-white rounded-lg"
-          >
-            {aiScanning ? "Scanning…" : "🤖 AI Scan"}
-          </button>
-        </div>
+      <SectionTitleLineWithButton title="Teacher reviews" description="Student feedback on teachers, moderation and disputes." main>
+        <Button icon={mdiRefresh} label="Refresh" onClick={load} />
+        <Button label={aiScanning ? "Scanning\u2026" : "AI scan"} color="contrast" disabled={aiScanning} onClick={runAiScan} />
       </SectionTitleLineWithButton>
 
       {aiMsg && (
-        <div className="mb-4 px-4 py-2 bg-purple-50  border border-purple-200  rounded-lg text-sm text-purple-700 ">
+        <div role="status" className="mb-4 rounded-md border border-gray-300 bg-gray-100 px-4 py-2 text-sm text-gray-800">
           {aiMsg}
         </div>
       )}
 
-      {/* Summary stats */}
       {!loading && matrix && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
-          <CardBox>
-            <div className="text-center p-2">
-              <div className="text-2xl font-bold text-blue-600">{matrix.teachers.length}</div>
-              <div className="text-xs text-gray-500 ">Teachers Reviewed</div>
-            </div>
-          </CardBox>
-          <CardBox>
-            <div className="text-center p-2">
-              <div className="text-2xl font-bold text-yellow-500">{reviews.length}</div>
-              <div className="text-xs text-gray-500 ">Total Reviews</div>
-            </div>
-          </CardBox>
-          <CardBox>
-            <div className="text-center p-2">
-              <div className={`text-2xl font-bold ${pendingCount > 0 ? "text-orange-500" : "text-gray-500"}`}>
-                {pendingCount}
-              </div>
-              <div className="text-xs text-gray-500 ">Pending Moderation</div>
-            </div>
-          </CardBox>
-          <CardBox>
-            <div className="text-center p-2">
-              <div className={`text-2xl font-bold ${openDisputeCount > 0 ? "text-red-500" : "text-gray-500"}`}>
-                {openDisputeCount}
-              </div>
-              <div className="text-xs text-gray-500 ">Open Disputes</div>
-            </div>
-          </CardBox>
-        </div>
+        <StatStrip
+          stats={[
+            { label: "Teachers reviewed", value: matrix.teachers.length },
+            { label: "Total reviews", value: reviews.length },
+            { label: "Awaiting moderation", value: pendingCount },
+            { label: "Open disputes", value: openDisputeCount },
+          ]}
+        />
       )}
 
       <CardBox>
-        {/* Tabs */}
-        <div className="flex gap-1 border-b  mb-4 -mx-1 px-1">
-          {tabs.map(({ key, label, count }) => (
-            <button
-              key={key}
-              onClick={() => setTab(key)}
-              className={`px-4 py-2 text-sm font-medium rounded-t transition-colors ${
-                tab === key
-                  ? "bg-blue-600 text-white"
-                  : "text-gray-600  hover:text-gray-800 "
-              }`}
-            >
-              {label}
-              {count > 0 && (
-                <span className={`ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
-                  tab === key ? "bg-white/30 text-white" : "bg-gray-200  text-gray-600 "
-                }`}>
-                  {count}
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          ariaLabel="Teacher review sections"
+          active={tab}
+          onChange={(id) => setTab(id as "matrix" | "reviews" | "disputes")}
+          tabs={[
+            { id: "matrix", label: `Teachers (${matrix?.teachers.length ?? 0})` },
+            { id: "reviews", label: `All reviews (${reviews.length})` },
+            { id: "disputes", label: `Disputes (${disputes.length})` },
+          ]}
+        />
 
         {error && (
-          <div className="text-red-500 text-sm py-4 text-center">{error}</div>
+          <div role="alert" className="mb-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>
         )}
 
         {loading ? (
-          <div className="text-center py-12 text-gray-500">Loading...</div>
+          <SkeletonRows rows={4} />
         ) : (
-          <>
+          <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
             {tab === "matrix" && matrix && <MatrixTab matrix={matrix} />}
             {tab === "reviews" && <ReviewsTab reviews={reviews} onRefresh={load} />}
             {tab === "disputes" && <DisputesTab disputes={disputes} onRefresh={load} />}
-          </>
+          </div>
         )}
       </CardBox>
     </SectionMain>

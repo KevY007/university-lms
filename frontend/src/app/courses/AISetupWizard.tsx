@@ -355,14 +355,11 @@ function WizardShell({
   children: React.ReactNode;
 }) {
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-      <div className="w-full max-w-xl bg-white  rounded-2xl shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-ink/60 p-4">
+      <div className="w-full max-w-xl bg-white  rounded-xl border border-gray-300 shadow-xl overflow-hidden">
         {/* Header */}
         <div className="px-6 pt-6 pb-4 border-b border-gray-100 ">
           <div className="flex items-start gap-3">
-            <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-indigo-100  flex items-center justify-center">
-              <SparkleIcon className="w-5 h-5 text-indigo-600 " />
-            </div>
             <div className="min-w-0">
               <h2
                 className="text-base font-bold text-gray-900 "

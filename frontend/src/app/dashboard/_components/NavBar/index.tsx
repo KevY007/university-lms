@@ -32,7 +32,10 @@ export default function NavBar({ menu, className = "", children }: Props) {
       <div className={`flex lg:items-stretch ${containerMaxW}`}>
         <div className="flex h-14 flex-1 items-stretch">{children}</div>
         <div className="flex h-14 flex-none items-stretch lg:hidden">
-          <NavBarItemPlain onClick={handleMenuNavBarToggleClick}>
+          <NavBarItemPlain
+            ariaLabel={isMenuNavBarActive ? "Close account menu" : "Open account menu"}
+            onClick={handleMenuNavBarToggleClick}
+          >
             <Icon path={isMenuNavBarActive ? mdiClose : mdiDotsVertical} size="24" />
           </NavBarItemPlain>
         </div>

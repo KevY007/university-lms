@@ -20,10 +20,6 @@
  @apply border-b-0;
  }
 
- td:not(:first-child) {
- @apply lg:border-t-0 lg:border-r-0 lg:border-b-0 lg:border-l-0;
- }
-
  th {
  @apply lg:p-3 lg:text-left;
  }

@@ -1,28 +1,22 @@
-import { mdiCog } from "@mdi/js";
-import React, { Children, ReactNode } from "react";
-import Button from "../Button";
-import Icon from "../Icon";
-import IconRounded from "../Icon/Rounded";
+import React, { ReactNode } from "react";
 
 type Props = {
-  icon: string;
+  /** Kept so existing call sites compile; page titles carry no decorative icon. */
+  icon?: string;
   title: string;
+  description?: string;
   main?: boolean;
   children?: ReactNode;
 };
 
-export default function SectionTitleLineWithButton({ icon, title, main = false, children }: Props) {
-  const hasChildren = !!Children.count(children);
-
+export default function SectionTitleLineWithButton({ title, description, main = false, children }: Props) {
   return (
-    <section className={`${main ? "" : "pt-6"} mb-6 flex flex-wrap items-center justify-between gap-2`}>
-      <div className="flex items-center justify-start">
-        {icon && main && <IconRounded icon={icon} color="light" className="mr-3" bg />}
-        {icon && !main && <Icon path={icon} className="mr-2" size="20" />}
-        <h1 className={`leading-tight ${main ? "text-2xl sm:text-3xl" : "text-2xl"}`}>{title}</h1>
+    <section className={`${main ? "" : "pt-6"} mb-6 flex flex-wrap items-end justify-between gap-3`}>
+      <div className="min-w-0">
+        <h1 className={`leading-tight text-ink ${main ? "text-3xl" : "text-2xl"}`}>{title}</h1>
+        {description && <p className="mt-1 text-sm text-gray-700">{description}</p>}
       </div>
-      {children}
-      {/* {!hasChildren && <Button icon={mdiCog} color="whiteDark" />} */}
+      {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
     </section>
   );
 }
