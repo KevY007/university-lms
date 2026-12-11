@@ -21,6 +21,8 @@ from app.schemas.course_objective import (
     CLOAttainmentItem,
     CLOAttainmentResponse,
 )
+from app.core import course_access
+from app.core.visibility import ensure_visible
 from app.utils.constant.globals import UserRole
 
 router = APIRouter()
@@ -51,10 +53,7 @@ async def create_clo(
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
     course = await course_functions.get_course_by_id(db, course_id)
-    if current_user.role == UserRole.FACULTY and course.instructor_id != current_user.id:
-        raise HTTPException(status_code=403, detail="Not your course")
-    if current_user.role not in [UserRole.FACULTY, UserRole.ADMIN]:
-        raise HTTPException(status_code=403, detail="Faculty/Admin only")
+    course_access.require_course_manager(db, current_user, course, detail="Not your course")
 
     clo = CLOModel(course_id=course_id, code=body.code, description=body.description, weight=body.weight)
     db.add(clo)
@@ -69,7 +68,8 @@ async def list_clos(
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
-    await course_functions.get_course_by_id(db, course_id)
+    course = await course_functions.get_course_by_id(db, course_id)
+    course_access.require_course_member(db, current_user, course)
     return db.query(CLOModel).filter(CLOModel.course_id == course_id).order_by(CLOModel.code).all()
 
 
@@ -84,8 +84,7 @@ async def update_clo(
     if not clo:
         raise HTTPException(status_code=404, detail="CLO not found")
     course = await course_functions.get_course_by_id(db, clo.course_id)
-    if current_user.role == UserRole.FACULTY and course.instructor_id != current_user.id:
-        raise HTTPException(status_code=403, detail="Not your course")
+    course_access.require_course_manager(db, current_user, course, detail="Not your course")
 
     for field, value in body.model_dump(exclude_none=True).items():
         setattr(clo, field, value)
@@ -104,8 +103,7 @@ async def delete_clo(
     if not clo:
         raise HTTPException(status_code=404, detail="CLO not found")
     course = await course_functions.get_course_by_id(db, clo.course_id)
-    if current_user.role == UserRole.FACULTY and course.instructor_id != current_user.id:
-        raise HTTPException(status_code=403, detail="Not your course")
+    course_access.require_course_manager(db, current_user, course, detail="Not your course")
 
     db.delete(clo)
     db.commit()
@@ -125,8 +123,7 @@ async def set_quiz_clos(
     if not quiz:
         raise HTTPException(status_code=404, detail="Quiz not found")
     course = await course_functions.get_course_by_id(db, quiz.course_id)
-    if current_user.role == UserRole.FACULTY and course.instructor_id != current_user.id:
-        raise HTTPException(status_code=403, detail="Not your course")
+    course_access.require_course_manager(db, current_user, course, detail="Not your course")
 
     clo_ids = _validated_clo_ids(db, body.clo_ids, quiz.course_id)
 
@@ -150,6 +147,9 @@ async def get_quiz_clos(
     quiz = db.query(Quiz).filter(Quiz.id == quiz_id).first()
     if not quiz:
         raise HTTPException(status_code=404, detail="Quiz not found")
+    course = await course_functions.get_course_by_id(db, quiz.course_id)
+    course_access.require_course_member(db, current_user, course)
+    ensure_visible(quiz, current_user, course, "Quiz")
     rows = db.execute(quiz_clos.select().where(
         quiz_clos.c.quiz_id == quiz_id, quiz_clos.c.institution_id == quiz.institution_id)).fetchall()
     clo_ids = [r.clo_id for r in rows]
@@ -167,8 +167,7 @@ async def set_assignment_clos(
     if not assignment:
         raise HTTPException(status_code=404, detail="Assignment not found")
     course = await course_functions.get_course_by_id(db, assignment.course_id)
-    if current_user.role == UserRole.FACULTY and course.instructor_id != current_user.id:
-        raise HTTPException(status_code=403, detail="Not your course")
+    course_access.require_course_manager(db, current_user, course, detail="Not your course")
 
     clo_ids = _validated_clo_ids(db, body.clo_ids, assignment.course_id)
 
@@ -192,6 +191,9 @@ async def get_assignment_clos(
     assignment = db.query(Assignment).filter(Assignment.id == assignment_id).first()
     if not assignment:
         raise HTTPException(status_code=404, detail="Assignment not found")
+    course = await course_functions.get_course_by_id(db, assignment.course_id)
+    course_access.require_course_member(db, current_user, course)
+    ensure_visible(assignment, current_user, course, "Assignment")
     rows = db.execute(assignment_clos.select().where(
         assignment_clos.c.assignment_id == assignment_id,
         assignment_clos.c.institution_id == assignment.institution_id)).fetchall()
@@ -212,7 +214,8 @@ async def get_clo_attainment(
       attainment = sum of student scores on linked assessments
                    / (number of enrolled students * total_marks of linked assessments) * 100
     """
-    await course_functions.get_course_by_id(db, course_id)
+    course = await course_functions.get_course_by_id(db, course_id)
+    course_access.require_course_member(db, current_user, course)
 
     clos = db.query(CLOModel).filter(CLOModel.course_id == course_id).order_by(CLOModel.code).all()
     enrolled_count = db.query(RegisteredCourse).filter(RegisteredCourse.course_id == course_id).count()

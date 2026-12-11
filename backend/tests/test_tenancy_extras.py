@@ -67,6 +67,8 @@ def test_file_endpoint_requires_login_and_owning_institution(two_inst, tmp_path,
     db = mt.tenant_db(a)
     from app.models.course_upload import CourseUpload
     db.add(CourseUpload(course_id=wa["course_id"], uploader_id=wa["teacher_id"], name="old.txt", location="legacy/old.txt"))
+    # the secret file is course material of A's course (an unrecorded key is admin-only, see test_course_access)
+    db.add(CourseUpload(course_id=wa["course_id"], uploader_id=wa["teacher_id"], name="secret.txt", location=f"data/i{a}/secret.txt", is_course_material=True))
     db.commit()
     db.close()
 
@@ -93,11 +95,11 @@ def test_file_endpoint_serves_keys_stored_at_the_storage_root(two_inst, tmp_path
     monkeypatch.setattr(storage_module, "_provider", provider)
     src = tmp_path / "src.png"
     src.write_bytes(b"\x89PNG baseline")
-    key = f"i{a}/handwriting_baselines/7/sample_1.png"
+    key = f"i{a}/handwriting_baselines/{wa['student_id']}/sample_1.png"
     provider.save_path(src, key)
     assert (tmp_path / key).exists() and not (tmp_path / "data" / key).exists()
 
-    alpha = mt.login(wa["student_email"])
+    alpha = mt.login(wa["student_email"])           # the student the baseline belongs to
     bravo = mt.login(wb["student_email"])
     ok = mt.client.get(f"/api/files/{key}", headers=alpha)
     assert ok.status_code == 200 and ok.content == b"\x89PNG baseline"

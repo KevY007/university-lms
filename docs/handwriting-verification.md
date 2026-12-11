@@ -85,7 +85,7 @@ Treat the settings page as a placeholder until the pipeline is wired to it.
 - Phone photos vary (light, angle, paper). Poor photos are rejected at enrolment, but a borderline submission can still land in "review needed".
 - A "flagged" result means the system could not match the writing; legitimate causes include a different pen, writing surface, injury, or a rushed page.
 - Cost: a full analysis re-enhances every baseline each time (about 40 seconds for 3 baselines in testing); storing baseline features at enrolment would remove most of that.
-- Access is by role, not course ownership: any teacher in the institution can open any student's handwriting report ([roles-and-permissions.md](roles-and-permissions.md)).
+- Access follows course membership: a teacher opens reports, comparison data and baselines only for courses they teach and students enrolled in them; admins reach everything in their institution; a student sees only their own report and baselines ([roles-and-permissions.md](roles-and-permissions.md)).
 - The original project's behaviour was preserved on purpose, including the unused settings and the disabled MobileNet branch; the matching-stage bug and a skew-detection bug were fixed.
 
 ## Where things are

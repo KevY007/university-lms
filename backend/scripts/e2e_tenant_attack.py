@@ -119,6 +119,145 @@ def fill(label, admin_token):
     return out
 
 
+def _ws_status(token, course_id):
+    """'connected' / 'refused' / None when the websockets package is missing."""
+    try:
+        import websockets  # type: ignore
+    except ImportError:
+        return None
+
+    async def go():
+        url = BASE.replace("http", "ws", 1) + f"/chatroom/{course_id}/ws?token={token}"
+        try:
+            async with websockets.connect(url, open_timeout=10) as ws:
+                await asyncio.wait_for(ws.recv(), 5)
+                return "connected"
+        except Exception:
+            return "refused"
+
+    return asyncio.run(go())
+
+
+def intra_institution(A):
+    """Attacks by people of the SAME institution: another teacher, a classmate, a student of another course."""
+    admin, t1, s1 = A["admin"], A["teacher"], A["student"]
+    c1 = A["course_id"]
+
+    def make(email, role):
+        s, b = call("POST", "/users/", admin, json_body={"email": email, "password": "Str0ng-pass-1", "role": role, "first_name": "intra"})
+        assert s == 200, (s, b)
+        return b["id"]
+
+    t2_id = make(f"teacher2@alpha-{RUN}.test", "Faculty")
+    s2_id = make(f"student2@alpha-{RUN}.test", "Student")
+    s3_id = make(f"student3@alpha-{RUN}.test", "Student")
+    t2, s2, s3 = (login(f"{n}@alpha-{RUN}.test", "Str0ng-pass-1") for n in ("teacher2", "student2", "student3"))
+    s, course2 = call("POST", "/courses/", admin, json_body={
+        "name": f"Other course {RUN}", "instructor_id": t2_id, "semester": "Fall", "year": 2026,
+        "schedules": [{"day": "Tue", "room_id": A["room_id"], "schedule_time": "11:00-12:00"}]})
+    assert s == 200, (s, course2)
+    c2 = course2["id"]
+    for sid, cid in ((s2_id, c2), (s3_id, c1)):
+        st, _ = call("POST", f"/courses/{cid}/enroll/{sid}/", admin)
+        assert st == 200
+
+    def upload(token, course, name, material):
+        st, b = call("POST", "/course-uploads/", token, form={"course_id": str(course), "access_role": "Student", "is_course_material": "true" if material else "false"},
+                     files={"file": (name, f"content of {name}".encode(), "text/plain")})
+        assert st == 200, (st, b)
+        return b["id"], b["location"]
+
+    mat_id, mat_loc = upload(t1, c1, f"material-{RUN}.txt", True)
+    s1_up, s1_loc = upload(s1, c1, f"s1-{RUN}.txt", False)
+    s3_up, s3_loc = upload(s3, c1, f"s3-{RUN}.txt", False)
+    subs = {}
+    for who, tok, up in (("s1", s1, s1_up), ("s3", s3, s3_up)):
+        st, b = call("POST", "/assignments/submissions/", tok, json_body={"assignment_id": A["assignment_id"], "upload_id": up})
+        assert st == 200, (st, b)
+        subs[who] = b["id"]
+
+    # another teacher (t2) and a student of another course (s2) against course 1
+    for who, tok in (("teacher of another course", t2), ("student of another course", s2)):
+        for name, method, path in (
+            ("read chatroom messages", "GET", f"/chatroom/{c1}/messages/"),
+            ("list course files", "GET", f"/course-uploads/course/{c1}/"),
+            ("list materials", "GET", f"/course-uploads/course/{c1}/materials/"),
+            ("open a material", "GET", f"/course-uploads/{mat_id}/download/"),
+            ("open material via /api/files", "GET", f"/api/files/{mat_loc}"),
+            ("list assignments", "GET", f"/assignments/course/{c1}/"),
+            ("read an assignment", "GET", f"/assignments/{A['assignment_id']}/"),
+            ("list quizzes", "GET", f"/quizzes/course/{c1}/"),
+            ("read learning objectives", "GET", f"/courses/{c1}/clos/"),
+            ("read the roadmap", "GET", f"/courses/{c1}/roadmap/"),
+            ("read announcements", "GET", f"/announcements/course/{c1}/"),
+            ("list tutor sessions", "GET", f"/chat/sessions/{c1}/"),
+            ("read comments on a material", "GET", f"/uploads/{mat_id}/comments/"),
+        ):
+            st, b = call(method, path, tok)
+            check(f"{who}: {name} is refused", st in (403, 404), f"{st}")
+        st, b = call("GET", f"/quizzes/{A['quiz_id']}/", tok, params={"include_correct_answers": "true"})
+        check(f"{who}: quiz answers are refused", st in (403, 404) and "is_correct" not in json.dumps(b), f"{st}")
+    for name, method, path, kw in (
+        ("grade a submission", "POST", f"/assignments/submissions/{subs['s1']}/grade/", {"json_body": {"grade": 9}}),
+        ("list submissions", "GET", f"/assignments/submissions/assignment/{A['assignment_id']}/", {}),
+        ("publish a quiz", "POST", f"/quizzes/{A['quiz_id']}/publish/", {}),
+        ("read the gradebook", "GET", f"/courses/{c1}/gradebook/", {}),
+        ("see the student list", "GET", f"/courses/{c1}/students/", {}),
+        ("edit an objective", "POST", f"/courses/{c1}/clos/", {"json_body": {"code": "X", "description": "x", "weight": 1}}),
+        ("read course insights", "GET", f"/insights/course/{c1}", {}),
+        ("read forensic statistics", "GET", f"/forensics/statistics/course/{c1}/", {}),
+        ("read a student's enrolment status", "GET", f"/forensics/enrollment-status/{A['student_id']}/", {}),
+        ("read a submission's forensic report", "GET", f"/forensics/report/{subs['s1']}/", {}),
+    ):
+        st, b = call(method, path, t2, **kw)
+        check(f"teacher of another course: cannot {name}", st in (403, 404), f"{st}")
+    st, b = call("POST", f"/course-uploads/", t2, form={"course_id": str(c1), "access_role": "Student", "is_course_material": "false"},
+                 files={"file": ("x.txt", b"x", "text/plain")})
+    check("teacher of another course: cannot attach a file to this course", st == 403, f"{st}")
+
+    # a classmate (s3) and the owner against each other's work
+    for name, method, path in (
+        ("read another student's submission", "GET", f"/assignments/submissions/{subs['s1']}/"),
+        ("read another student's submission by student id", "GET", f"/assignments/submissions/assignment/{A['assignment_id']}/student/{A['student_id']}/"),
+        ("delete another student's submission", "DELETE", f"/assignments/submissions/{subs['s1']}/"),
+        ("download another student's submission file", "GET", f"/course-uploads/{s1_up}/download/"),
+        ("open another student's submission via /api/files", "GET", f"/api/files/{s1_loc}"),
+        ("read comments on another student's file", "GET", f"/uploads/{s1_up}/comments/"),
+        ("read another student's handwriting report", "GET", f"/forensics/report/{subs['s1']}/"),
+    ):
+        st, b = call(method, path, s3)
+        check(f"classmate: cannot {name}", st in (403, 404), f"{st}")
+    st, b = call("GET", f"/course-uploads/course/{c1}/", s3)
+    check("classmate: the file list hides other students' submission files", st == 200 and s1_loc not in json.dumps(b) and s3_loc in json.dumps(b), f"{st}")
+    st, clo = call("POST", f"/courses/{c1}/clos/", t1, json_body={"code": f"CLO-{RUN}", "description": "Understand cells", "weight": 1})
+    assert st == 200, (st, clo)
+    for name, method, path, kw in (
+        ("edit an objective", "PATCH", f"/clos/{clo['id']}/", {"json_body": {"description": "x"}}),
+        ("delete an objective", "DELETE", f"/clos/{clo['id']}/", {}),
+        ("grade", "POST", f"/assignments/submissions/{subs['s3']}/grade/", {"json_body": {"grade": 10}}),
+        ("post an announcement", "POST", f"/announcements/course/{c1}/", {"json_body": {"title": "x", "body": "y"}}),
+        ("create a poll", "POST", f"/chatroom/{c1}/polls/", {"json_body": {"question": "x?", "options": ["a", "b"]}}),
+    ):
+        st, b = call(method, path, s3, **kw)
+        check(f"student: cannot {name}", st in (403, 404), f"{st}")
+    # the people who should get in, do
+    for who, tok in (("owner teacher", t1), ("enrolled student", s1), ("classmate", s3), ("admin", admin)):
+        st, _ = call("GET", f"/chatroom/{c1}/messages/", tok)
+        check(f"{who}: can read the chatroom", st == 200, f"{st}")
+    st, _ = call("GET", f"/api/files/{s1_loc}", s1)
+    check("the student's own submission file opens", st == 200, f"{st}")
+    st, _ = call("GET", f"/api/files/{s1_loc}", t1)
+    check("the course's teacher opens a student's submission file", st == 200, f"{st}")
+    st, _ = call("GET", f"/api/files/{mat_loc}", s3)
+    check("an enrolled student opens course material", st == 200, f"{st}")
+    # websockets
+    for who, tok, want in (("teacher of another course", t2, "refused"), ("student of another course", s2, "refused"),
+                           ("classmate", s3, "connected"), ("owner teacher", t1, "connected")):
+        got = _ws_status(tok, c1)
+        if got is not None:
+            check(f"{who}: chatroom websocket is {want}", got == want, got)
+
+
 def main():
     ptoken = login(PLATFORM_EMAIL, PLATFORM_PASSWORD)
     inst_a, _, a_admin = make_institution(ptoken, "alpha")
@@ -313,6 +452,8 @@ def main():
     check("B's admin changes B's forensics settings", st == 200 and b["min_baseline_samples"] == 5, f"{st}")
     st, b = call("GET", "/forensics-settings/", A["teacher"])
     check("...which leaves A's settings at the defaults", st == 200 and b["min_baseline_samples"] == 3, f"{st}")
+
+    intra_institution(A)
 
     # deletion
     s, _ = call("POST", f"/platform/institutions/{inst_b['id']}/suspend", ptoken, json_body={})

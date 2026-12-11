@@ -112,7 +112,8 @@ def test_draft_quiz_hidden_from_students_until_published(client, world):
     sub = client.post("/quizzes/submissions/", json={"quiz_id": qid, "answers": []}, headers=world["student"])
     assert sub.status_code == 404
     # another teacher can't see or publish it
-    assert client.get(f"/quizzes/{qid}/", headers=world["other_teacher"]).status_code == 404
+    # another teacher: refused outright (they do not teach this course), so the draft is not even confirmed to exist
+    assert client.get(f"/quizzes/{qid}/", headers=world["other_teacher"]).status_code in (403, 404)
     assert client.post(f"/quizzes/{qid}/publish/", headers=world["other_teacher"]).status_code == 403
     # students can't publish
     assert client.post(f"/quizzes/{qid}/publish/", headers=world["student"]).status_code == 403

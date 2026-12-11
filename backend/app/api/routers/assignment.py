@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, File, Form, UploadFile, B
 
 from sqlalchemy.orm import Session
 
+from app.core import course_access
 from app.api.functions import auth as auth_functions
 from app.api.functions import assignment as assignment_functions
 from app.api.functions import course as course_functions
@@ -140,8 +141,9 @@ async def get_assignments_by_course(
     # Verify course exists
     course = await course_functions.get_course_by_id(db, course_id)
     
-    if current_user.role == UserRole.STUDENT and not course_functions.can_view_course_timeline(db, current_user.id, course):
-        raise HTTPException(status_code=403, detail="You do not have permission to view assignments for this course")
+    course_access.require_course_member(
+        db, current_user, course, timeline=True, detail="You do not have permission to view assignments for this course"
+    )
     
     skip = (pagination.page - 1) * pagination.size
     assignments = assignment_functions.get_assignments_by_course(
@@ -167,9 +169,9 @@ async def get_assignment_by_id(
     assignment = await assignment_functions.get_assignment_with_details(db, assignment_id)
     course = await course_functions.get_course_by_id(db, assignment.course_id)
 
-    if current_user.role == UserRole.STUDENT:
-        if not course_functions.can_view_course_timeline(db, current_user.id, course):
-            raise HTTPException(status_code=403, detail="You do not have permission to view assignments for this course")
+    course_access.require_course_member(
+        db, current_user, course, timeline=True, detail="You do not have permission to view assignments for this course"
+    )
 
     ensure_visible(assignment, current_user, course, "Assignment")
     return assignment

@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.api.functions import auth as auth_functions
 from app.api.functions import course as course_functions
+from app.core import course_access
 from app.core.dependencies import get_db
 from app.models.weekly_roadmap import WeeklyRoadmap as RoadmapModel
 from app.schemas.weekly_roadmap import (
@@ -48,7 +49,8 @@ async def parse_course_outline(
     if current_user.role not in [UserRole.ADMIN, UserRole.FACULTY]:
         raise HTTPException(403, "Admin/Faculty only")
 
-    await course_functions.get_course_by_id(db, course_id)
+    course = await course_functions.get_course_by_id(db, course_id)
+    course_access.require_course_manager(db, current_user, course, detail="Not your course")
 
     # ── Extract text ──────────────────────────────────────────────────────────
     outline_text = ""
@@ -104,7 +106,8 @@ async def get_roadmap(
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
-    await course_functions.get_course_by_id(db, course_id)
+    course = await course_functions.get_course_by_id(db, course_id)
+    course_access.require_course_member(db, current_user, course)
     return (
         db.query(RoadmapModel)
         .filter(RoadmapModel.course_id == course_id)

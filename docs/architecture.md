@@ -103,8 +103,8 @@ database (`langchain-postgres`, the `vector` extension is enabled by a migration
 ### Real-time chat
 
 `WS /chatroom/{course_id}/ws?token=<jwt>` carries the course chatroom. The server validates the token, scopes to the
-user's institution, and checks the room: the course must exist in that institution, students must be enrolled, and any
-teacher or admin of the institution may join (the REST chatroom routes apply the same rule). Client frames: `message`, `announcement` (teacher/admin), `file`, `typing`. Server frames:
+user's institution, and checks the room: the course must exist in that institution, students must be enrolled, and only that
+course's own teacher or an institution admin may join (the REST chatroom routes apply the same rule). Client frames: `message`, `announcement` (teacher/admin), `file`, `typing`. Server frames:
 `message`, `announcement`, `typing`, `delete`, `pin`, `poll_update`, `user_joined`, `user_left`, `error`. History,
 deleting, pinning and polls also have REST routes under `/chatroom`.
 

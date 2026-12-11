@@ -35,6 +35,7 @@ from app.core.dependencies import get_db
 from app.models.chatroom import ChatRoomMessage, ChatRoomPoll, ChatRoomPollVote
 from app.models.course_upload import CourseUpload
 from app.models.registered_course import RegisteredCourse
+from app.core import course_access
 from app.utils.constant.globals import UserRole
 
 logger = logging.getLogger(__name__)
@@ -151,24 +152,14 @@ class CreatePollRequest(BaseModel):
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 def _check_room_access(db: Session, course_id: int, user) -> None:
-    """Raise 403 if user cannot access the course chatroom."""
-    # The course must exist inside the caller's institution for EVERY role (admins included):
-    # the session is scoped, so another institution's course id is simply "not found".
-    course = db.query(
-        __import__("app.models.course", fromlist=["Course"]).Course
-    ).filter_by(id=course_id).first()
-    if not course:
-        raise HTTPException(404, "Course not found")
-    if user.role == UserRole.ADMIN:
-        return
-    if user.role == UserRole.FACULTY:
-        return  # all faculty can access course chatrooms
-    # Student
-    enrolled = db.query(RegisteredCourse).filter_by(
-        user_id=user.id, course_id=course_id
-    ).first()
-    if not enrolled:
-        raise HTTPException(403, "Not enrolled in this course")
+    """Raise unless ``user`` belongs in the course chatroom: the course's own teacher, an
+    institution admin, or a student enrolled in the course.
+
+    The course must exist inside the caller's institution for EVERY role (admins included): the
+    session is scoped, so another institution's course id is simply "not found"."""
+
+    course = course_access.get_course_or_404(db, course_id)
+    course_access.require_course_member(db, user, course, detail=None)
 
 
 def _serialize_message(db: Session, msg: ChatRoomMessage, _depth: int = 0) -> dict:
@@ -360,7 +351,13 @@ async def chatroom_ws(
                 if not upload_id:
                     continue
                 upload = db.query(CourseUpload).filter_by(id=upload_id).first()
-                if not upload:
+                # only this course's own files, and only ones the sender uploaded (or staff of the
+                # course): otherwise a member could republish someone else's submission to the room
+                if (
+                    not upload
+                    or upload.course_id != course_id
+                    or not (upload.uploader_id == user.id or user.role == UserRole.ADMIN or course_access.is_course_teacher(user, upload.course))
+                ):
                     await manager.send_to(conn, {"type": "error", "data": {"detail": "Upload not found"}})
                     continue
                 msg = ChatRoomMessage(

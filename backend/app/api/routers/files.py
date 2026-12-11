@@ -7,6 +7,7 @@ from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
 from app.api.functions import auth as auth_functions
+from app.core import course_access
 from app.core.dependencies import get_db
 from app.core.storage import get_storage, key_institution
 from app.models.course_upload import CourseUpload
@@ -61,6 +62,10 @@ async def serve_file(
         raise HTTPException(status_code=401, detail="Authentication required", headers={"WWW-Authenticate": "Bearer"})
     user = await auth_functions.verify_token(raw, db)
     if not _owns(db, user.institution_id, file_path):
+        raise HTTPException(status_code=404, detail="File not found")
+    # Same institution is not enough: students must not reach each other's submissions or baselines,
+    # and teachers only reach their own courses' files (ids in the keys are easy to guess).
+    if not course_access.can_read_stored_key(db, user, file_path):
         raise HTTPException(status_code=404, detail="File not found")
 
     storage = get_storage()

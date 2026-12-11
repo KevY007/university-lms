@@ -65,24 +65,26 @@ not deleted.
 | Gradebook | yes | own | — |
 | Set the class meeting link | yes | own | — (they can see it when enrolled) |
 | Learning objectives: create, edit, delete, link to quizzes and assignments | yes | own | — |
-| Learning objectives and roadmap: read | yes | yes | yes (any member; not limited to enrolled courses) |
+| Learning objectives, objective attainment and roadmap: read | yes | own | enrolled |
 | Course roadmap: parse an outline (AI), edit weeks | yes (clearing the whole roadmap is Admin only) | own | — |
 
 The meeting link is returned as `null` unless the viewer is the course's teacher, an admin, or an enrolled student.
-A student who is enrolled in one section of a course name can also see other current-term sections of the same name
-(timeline access); this is the only case where non-enrolled students see course work.
+A student who is enrolled in one section of a course name can also read the assignments, quizzes, materials and file list of the other
+current-term sections of the same name (timeline access); this is the only case where non-enrolled students see course work.
+Beyond the catalogue, a course's data is reached only by its own teacher, an admin, or students enrolled in it; a teacher of another
+course gets `403` (or `404` for resource ids such as files, submissions and comments). One shared helper, `app/core/course_access.py`, decides this.
 
 ## Content, assessment and plagiarism
 
 | Action | Admin | Teacher | Student |
 |---|---|---|---|
 | Upload course material | yes | own course | — |
-| Upload a non-material attachment (chat file, submission file) | yes | yes | enrolled |
-| List and open course files | all | own course (files marked for students or staff) | enrolled; staff-only files hidden |
+| Upload a non-material attachment (chat file, submission file) | yes | own course | enrolled |
+| List and open course files (including `/api/files/...`) | all | own course | enrolled; staff-only files and other students' submission files hidden |
 | Edit an upload | any | own uploads only | — |
 | Delete an upload | any | uploads in own course, or their own | — |
-| Comment on a file, reply, like, report | any member who can reach the upload id (see Note below) | yes | yes |
-| Pin or highlight a comment | yes | yes | — |
+| Comment on a file, reply, like, report | yes | own course | enrolled, on files they may open (never on another student's submission) |
+| Pin or highlight a comment | yes | own course | — |
 | Create assignments or quizzes | yes | own course | — |
 | Publish or unpublish an assignment or quiz | yes | own course | — (`400` to unpublish after submissions) |
 | See **draft** assignments and quizzes | yes | own course | never (`404`) |
@@ -101,9 +103,9 @@ A student who is enrolled in one section of a course name can also see other cur
 |---|---|---|---|
 | Post or delete an announcement | yes | own course | — |
 | Read announcements | yes | own course | enrolled |
-| Course chatroom: read, post, upload files | yes | any course | enrolled |
-| Chatroom: delete any message, pin, create or close polls, post announcements | yes | yes | — (they may delete their own messages) |
-| Vote in a poll | yes | yes | yes |
+| Course chatroom: read, post, upload files | yes | own course | enrolled |
+| Chatroom: delete any message, pin, create or close polls, post announcements | yes | own course | — (they may delete their own messages) |
+| Vote in a poll | yes | own course | enrolled |
 | AI tutor sessions and messages | any course | own course (as "Coach") | enrolled |
 | Voice transcription for the tutor | yes | yes | yes |
 | Generate AI quizzes, assignments, exams (drafts) | — (`403`) | own course | — |
@@ -133,24 +135,23 @@ Every route below requires the add-on to be enabled for the institution (otherwi
 |---|---|---|---|
 | Enrol baseline samples, delete own pending or rejected sample | — | — | yes |
 | Own enrolment status | yes | yes | yes |
-| Another student's enrolment status | yes | yes | — |
+| Another student's enrolment status | yes | students of their courses | — |
 | Approve or disapprove a baseline sample | yes | — | — |
 | Delete any baseline sample | yes | — | — |
-| View a baseline image | yes | yes | — |
-| Run analysis for a submission or a whole assignment | yes | yes | — |
-| Forensic report for a submission | yes | yes | own submission |
-| Comparison data, course statistics, flagged submissions | yes | yes | — |
+| View a baseline image (also through `/api/files`) | yes | students of their courses | — |
+| Run analysis for a submission or a whole assignment | yes | own course | — |
+| Forensic report for a submission | yes | own course | own submission |
+| Comparison data, course statistics, flagged submissions | yes | own course | — |
 | Read handwriting settings | yes | yes | — |
 | Change or reset handwriting settings | yes | — | — |
 
-**Note:** the handwriting routes check the *role*, not course ownership: any teacher in the institution can open another
-teacher's student's report, enrolment status or baseline image. The original project behaved the same way.
+Handwriting routes check course ownership, not just the role: a teacher reaches reports, comparison data, analysis,
+statistics and flagged lists only for courses they teach, and a student's enrolment status or baseline image only for a
+student enrolled in one of their courses (otherwise `404`/`403`). The original project checked the role only.
 
 ## Known quirks worth remembering
 
-- Any teacher (not only the course's teacher) can enter any course chatroom of their institution.
 - The course catalogue is readable by every member; enrolment gates the content, not the listing.
-- `GET /users/{id}/` lets any teacher read any member's profile of the same institution.
-- **Note (gaps inside an institution, not across institutions):** media comments, learning objectives, the course roadmap and
-  the course catalogue are readable by any member of the institution without an enrolment check, and any member who knows
-  an upload id can comment on it. Content files, assignments, quizzes, announcements, the tutor and the chatroom *are* gated by enrolment or teaching.
+- `GET /users/{id}/` lets any teacher read any member's profile of the same institution (names and role, no course data).
+- A submission can only point at the student's own upload in that course (anything else answers `404`); only the uploader, the course's teacher and admins can ever open it.
+- Students enrolled in one section can read assessments and materials of other current-term sections with the same course name (timeline access, above).

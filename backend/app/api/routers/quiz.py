@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from sqlalchemy.orm import Session
 
+from app.core import course_access
 from app.api.functions import auth as auth_functions
 from app.api.functions import quiz as quiz_functions
 from app.api.functions import course as course_functions
@@ -74,8 +75,9 @@ async def get_quizzes_by_course(
     # Verify course exists
     course = await course_functions.get_course_by_id(db, course_id)
     
-    if current_user.role == UserRole.STUDENT and not course_functions.can_view_course_timeline(db, current_user.id, course):
-        raise HTTPException(status_code=403, detail="You do not have permission to view quizzes for this course")
+    course_access.require_course_member(
+        db, current_user, course, timeline=True, detail="You do not have permission to view quizzes for this course"
+    )
     
     skip = (pagination.page - 1) * pagination.size
     quizzes = quiz_functions.get_quizzes_by_course(
@@ -119,9 +121,9 @@ async def get_quiz_by_id(
     quiz = await quiz_functions.get_quiz_with_details(db, quiz_id, include_correct_answers=include_correct_answers)
     course = await course_functions.get_course_by_id(db, quiz.course_id)
 
-    if current_user.role == UserRole.STUDENT:
-        if not course_functions.can_view_course_timeline(db, current_user.id, course):
-            raise HTTPException(status_code=403, detail="You do not have permission to view quizzes for this course")
+    course_access.require_course_member(
+        db, current_user, course, timeline=True, detail="You do not have permission to view quizzes for this course"
+    )
 
     ensure_visible(quiz, current_user, course, "Quiz")
     return quiz

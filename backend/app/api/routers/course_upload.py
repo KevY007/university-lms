@@ -20,6 +20,7 @@ from app.schemas.course_upload import (
     CourseUploadUpdate,
     CourseUploadWithDetails,
 )
+from app.core import course_access
 from app.utils.constant.globals import UserRole, get_mime_type
 
 router = APIRouter()
@@ -28,16 +29,10 @@ router = APIRouter()
 # ── helpers ─────────────────────────────────────────────────────────────────
 
 def _check_download_access(current_user, upload, course, db: Session):
-    """Raise 403 if current_user cannot access the file."""
-    if current_user.role == UserRole.ADMIN:
-        return
-    if current_user.role == UserRole.FACULTY and course.instructor_id == current_user.id:
-        return
-    if current_user.role == UserRole.STUDENT:
-        if not course_functions.can_view_course_timeline(db, current_user.id, course):
+    """Raise 403 unless current_user may open this file (see course_access.can_view_upload)."""
+    if not course_access.can_view_upload(db, current_user, upload, course):
+        if current_user.role == UserRole.STUDENT:
             raise HTTPException(403, "Must be enrolled to access this file")
-        return
-    if upload.access_role != UserRole.STUDENT:
         raise HTTPException(403, "Insufficient permissions")
 
 
@@ -69,15 +64,14 @@ async def create_course_upload(
         if not (is_admin or is_instructor):
             raise HTTPException(403, "Only the course instructor or an admin can upload materials")
     else:
-        # Non-material uploads (chatroom attachments, assignment submissions)
+        # Non-material uploads (chatroom attachments, assignment submissions): the course's own
+        # teacher, an admin, or a student enrolled in the course
         if not (is_admin or is_instructor):
-            if current_user.role == UserRole.FACULTY:
-                pass  # any faculty member can attach files
-            elif current_user.role == UserRole.STUDENT:
-                if not course_functions.can_view_course_timeline(db, current_user.id, course):
+            if current_user.role == UserRole.STUDENT:
+                if not course_access.is_enrolled(db, current_user.id, course.id):
                     raise HTTPException(403, "Must be enrolled in this course to upload files")
             else:
-                raise HTTPException(403, "Access denied")
+                raise HTTPException(403, "Only the course's teacher, an admin or an enrolled student can upload files here")
 
     try:
         role_enum = UserRole(access_role)
@@ -138,11 +132,14 @@ async def get_course_uploads(
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
-    await course_functions.get_course_by_id(db, course_id)
+    course = await course_functions.get_course_by_id(db, course_id)
+    course_access.require_course_member(db, current_user, course, timeline=True, detail="You must be enrolled in this course to view its files")
     skip = (pagination.page - 1) * pagination.size
     if current_user.role == UserRole.ADMIN:
         return upload_functions.get_uploads_by_course(db, course_id, skip, pagination.size)
-    return upload_functions.get_accessible_uploads_for_user(db, course_id, current_user.role, skip, pagination.size)
+    accessible = upload_functions.get_accessible_uploads_for_user(db, course_id, current_user.role, 0, 10000)
+    visible = course_access.visible_uploads(db, current_user, course, accessible)
+    return visible[skip:skip + pagination.size]
 
 
 @router.get("/course/{course_id}/materials/", response_model=list[CourseUploadWithDetails])
@@ -154,13 +151,9 @@ async def get_course_materials(
 ):
     course = await course_functions.get_course_by_id(db, course_id)
 
-    can_view = (
-        current_user.role == UserRole.ADMIN
-        or (current_user.role == UserRole.FACULTY and course.instructor_id == current_user.id)
-        or (current_user.role == UserRole.STUDENT and course_functions.can_view_course_timeline(db, current_user.id, course))
+    course_access.require_course_member(
+        db, current_user, course, timeline=True, detail="You must be enrolled in this course to view materials"
     )
-    if not can_view:
-        raise HTTPException(403, "You must be enrolled in this course to view materials")
 
     skip = (pagination.page - 1) * pagination.size
     return upload_functions.get_course_materials(db, course_id, skip, pagination.size)
@@ -196,15 +189,8 @@ async def get_course_upload_by_id(
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
     upload = await upload_functions.get_course_upload_with_details(db, upload_id)
-    if current_user.role == UserRole.ADMIN:
-        return upload
-    if upload.access_role == UserRole.STUDENT:
-        return upload
-    if upload.access_role in [UserRole.FACULTY, UserRole.ADMIN]:
-        if current_user.role not in [UserRole.FACULTY, UserRole.ADMIN]:
-            raise HTTPException(403, "You don't have permission to access this upload")
-        return upload
-    raise HTTPException(403, "Access denied")
+    course_access.require_upload_access(db, current_user, upload, status_code=403, detail="You don't have permission to access this upload")
+    return upload
 
 
 @router.get("/{upload_id}/download/", response_class=FileResponse)

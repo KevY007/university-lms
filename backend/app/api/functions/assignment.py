@@ -292,7 +292,9 @@ async def create_assignment_submission(
     
     # Verify upload exists
     upload = db.query(CourseUploadModel).filter(CourseUploadModel.id == submission.upload_id).first()
-    if upload is None:
+    # Only the student's own file from this course: otherwise the text extracted for the
+    # plagiarism check (stored on the submission) would let them read a classmate's essay.
+    if upload is None or upload.uploader_id != student_id or upload.course_id != assignment.course_id:
         raise HTTPException(status_code=404, detail="Upload not found")
     
     # Check if student already submitted (allow resubmission by updating existing)

@@ -19,7 +19,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.api.functions import auth as auth_functions
+from app.core import course_access
 from app.core.dependencies import get_db
+from app.models.course_upload import CourseUpload
 from app.models.media_comment import MediaComment, MediaCommentLike, MediaCommentReport
 from app.schemas.media_comment import (
     AISummaryResponse,
@@ -89,6 +91,24 @@ def _get_comment_or_404(comment_id: int, db: Session) -> MediaComment:
     return comment
 
 
+def _upload_course_for(db: Session, upload_id: int, user):
+    """The upload's course, if ``user`` may open that file (course member + file visible to them).
+    Anyone else gets a plain 404, so comment threads cannot be read or probed by id."""
+    upload = db.query(CourseUpload).filter(CourseUpload.id == upload_id).first()
+    if upload is None:
+        raise HTTPException(404, "File not found")
+    return course_access.require_upload_access(db, user, upload)
+
+
+def _comment_with_course(comment_id: int, db: Session, user, *, manage: bool = False):
+    """Load a comment and prove the caller belongs to its course; ``manage`` also needs teacher/admin."""
+    comment = _get_comment_or_404(comment_id, db)
+    course = _upload_course_for(db, comment.upload_id, user)
+    if manage:
+        course_access.require_course_manager(db, user, course, detail="Only the course's teacher or an admin can do this")
+    return comment, course
+
+
 # ── List comments ──────────────────────────────────────────────────────────────
 
 @router.get("/uploads/{upload_id}/comments/", response_model=CommentsListResponse)
@@ -99,6 +119,7 @@ async def list_comments(
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
+    _upload_course_for(db, upload_id, current_user)
     base_q = db.query(MediaComment).filter(
         MediaComment.upload_id == upload_id,
         MediaComment.parent_id == None,  # top-level only
@@ -128,6 +149,7 @@ async def create_comment(
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
+    _upload_course_for(db, upload_id, current_user)
     content = body.content.strip()
     if not content:
         raise HTTPException(422, "Content cannot be empty")
@@ -196,10 +218,10 @@ async def delete_comment(
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
-    comment = _get_comment_or_404(comment_id, db)
+    comment, course = _comment_with_course(comment_id, db, current_user)
 
     is_admin = current_user.role == UserRole.ADMIN
-    is_faculty = current_user.role == UserRole.FACULTY
+    is_faculty = course_access.is_course_teacher(current_user, course)
 
     if comment.author_id == current_user.id or is_admin or is_faculty:
         if is_admin:
@@ -223,7 +245,7 @@ async def toggle_like(
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
-    comment = _get_comment_or_404(comment_id, db)
+    comment, _course = _comment_with_course(comment_id, db, current_user)
 
     existing = db.query(MediaCommentLike).filter(
         MediaCommentLike.comment_id == comment_id,
@@ -253,7 +275,7 @@ async def toggle_pin(
 ):
     if current_user.role not in [UserRole.ADMIN, UserRole.FACULTY]:
         raise HTTPException(403, "Faculty/Admin only")
-    comment = _get_comment_or_404(comment_id, db)
+    comment, _course = _comment_with_course(comment_id, db, current_user, manage=True)
     comment.is_pinned = not comment.is_pinned
     db.commit()
     return {"is_pinned": comment.is_pinned}
@@ -269,7 +291,7 @@ async def toggle_highlight(
 ):
     if current_user.role not in [UserRole.ADMIN, UserRole.FACULTY]:
         raise HTTPException(403, "Faculty/Admin only")
-    comment = _get_comment_or_404(comment_id, db)
+    comment, _course = _comment_with_course(comment_id, db, current_user, manage=True)
     comment.is_highlighted = not comment.is_highlighted
     db.commit()
     return {"is_highlighted": comment.is_highlighted}
@@ -284,7 +306,7 @@ async def report_comment(
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
-    _get_comment_or_404(comment_id, db)
+    _comment_with_course(comment_id, db, current_user)
 
     existing = db.query(MediaCommentReport).filter(
         MediaCommentReport.comment_id == comment_id,
@@ -310,6 +332,7 @@ async def ai_discussion_summary(
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
+    _upload_course_for(db, upload_id, current_user)
     comments = (
         db.query(MediaComment)
         .filter(MediaComment.upload_id == upload_id, MediaComment.is_deleted == False)

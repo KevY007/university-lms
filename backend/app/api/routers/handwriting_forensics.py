@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.api.functions import auth as auth_functions
 from app.api.functions import handwriting_forensics as forensics_functions
+from app.core import course_access
 from app.core.addons import HANDWRITING_VERIFICATION, require_addon
 from app.core.dependencies import get_db
 from app.core.rolechecker import RoleChecker
@@ -20,6 +21,7 @@ from app.schemas.handwriting_forensics import (
     HandwritingBaselineSample,
 )
 from app.utils.constant.globals import UserRole
+from app.models.course import Course
 from app.models.user import User
 from app.utils.audit import log_audit
 
@@ -31,6 +33,21 @@ router = APIRouter(
     tags=["handwriting-forensics"],
     dependencies=[Depends(require_addon(HANDWRITING_VERIFICATION))],
 )
+
+
+def _manageable_submission(db: Session, user: User, submission_id: int):
+    """The submission, if ``user`` may manage its course (the course's teacher, or an admin).
+    Anyone else gets 404, so submission ids don't reveal which courses other teachers run."""
+    from app.models.assignment import Assignment, AssignmentSubmission
+
+    submission = db.query(AssignmentSubmission).filter(AssignmentSubmission.id == submission_id).first()
+    assignment = (
+        db.query(Assignment).filter(Assignment.id == submission.assignment_id).first() if submission else None
+    )
+    course = db.query(Course).filter(Course.id == assignment.course_id).first() if assignment else None
+    if submission is None or course is None or not course_access.is_course_manager(user, course):
+        raise HTTPException(status_code=404, detail="Submission not found")
+    return submission, course
 
 
 def _audit(user: User, action: str, resource_type: str, resource_id=None, name=None, details=None) -> None:
@@ -101,8 +118,9 @@ async def get_student_enrollment_status(
     current_user: User = Depends(RoleChecker([UserRole.FACULTY, UserRole.ADMIN]))
 ):
     """
-    Get a specific student's baseline enrollment status (Faculty/Admin only)
+    Get a specific student's baseline enrollment status (Admin, or a teacher of that student)
     """
+    course_access.require_student_access(db, current_user, student_id)
     return await forensics_functions.get_baseline_enrollment_status(
         db=db,
         student_id=student_id
@@ -173,8 +191,14 @@ async def get_baseline_sample_image(
     current_user: User = Depends(RoleChecker([UserRole.ADMIN, UserRole.FACULTY]))
 ):
     """
-    Get the image path for a baseline sample (Admin/Faculty only)
+    Get the image path for a baseline sample (Admin, or a teacher of the student)
     """
+    from app.models.handwriting_forensics import HandwritingBaselineSample
+
+    sample = db.query(HandwritingBaselineSample).filter(HandwritingBaselineSample.id == sample_id).first()
+    if sample is None:
+        raise HTTPException(status_code=404, detail="Baseline sample not found")
+    course_access.require_student_access(db, current_user, sample.student_id)
     return await forensics_functions.get_baseline_sample_image_path(
         db=db,
         sample_id=sample_id
@@ -198,6 +222,7 @@ async def analyze_submission(
     
     This is a synchronous operation - for large batches, consider implementing async tasks
     """
+    _manageable_submission(db, current_user, submission_id)
     try:
         report = await forensics_functions.analyze_submission(
             db=db,
@@ -233,7 +258,7 @@ async def get_forensic_report(
     """
     Get forensic analysis report for a submission
     
-    - Faculty/Admin: Can view any submission
+    - Faculty: submissions of courses they teach; Admin: any submission in the institution
     - Student: Can only view their own submissions
     """
     from app.models.assignment import AssignmentSubmission
@@ -252,6 +277,10 @@ async def get_forensic_report(
             detail="Access denied. Faculty, Admin, or Student role required."
         )
     
+    # Teachers: only for submissions of courses they teach (admins: any in their institution)
+    if current_user.role == UserRole.FACULTY:
+        _manageable_submission(db, current_user, submission_id)
+
     # Check if student is trying to access their own submission
     if current_user.role == UserRole.STUDENT:
         submission = db.query(AssignmentSubmission).filter(
@@ -285,6 +314,7 @@ async def get_comparison_data(
     Get data for side-by-side comparison view (Faculty/Admin only)
     Returns submission image and baseline sample images for manual review
     """
+    _manageable_submission(db, current_user, submission_id)
     return await forensics_functions.get_comparison_data(db, submission_id)
 
 
@@ -302,8 +332,13 @@ async def analyze_all_submissions_for_assignment(
     
     Note: This can be slow for large assignments - consider running overnight
     """
-    from app.models.assignment import AssignmentSubmission
-    
+    from app.models.assignment import Assignment, AssignmentSubmission
+
+    target = db.query(Assignment).filter(Assignment.id == assignment_id).first()
+    target_course = db.query(Course).filter(Course.id == target.course_id).first() if target else None
+    if target is None or target_course is None or not course_access.is_course_manager(current_user, target_course):
+        raise HTTPException(status_code=404, detail="Assignment not found")
+
     submissions = db.query(AssignmentSubmission).filter(
         AssignmentSubmission.assignment_id == assignment_id,
         AssignmentSubmission.forensic_analysis_completed == False
@@ -351,6 +386,7 @@ async def get_course_forensics_statistics(
     Get forensics statistics for a course
     Shows plagiarism flags, authenticity issues, etc.
     """
+    course_access.require_course_manager(db, current_user, course_access.get_course_or_404(db, course_id))
     from app.models.assignment import Assignment, AssignmentSubmission
     from app.models.handwriting_forensics import WriterVerificationResult
     from app.models.plagiarism import PlagiarismCheck
@@ -449,6 +485,7 @@ async def get_flagged_submissions(
     """
     Get all flagged submissions for a course (for faculty review queue)
     """
+    course_access.require_course_manager(db, current_user, course_access.get_course_or_404(db, course_id))
     from app.models.assignment import Assignment, AssignmentSubmission
     from app.models.handwriting_forensics import WriterVerificationResult
     from app.models.plagiarism import PlagiarismCheck

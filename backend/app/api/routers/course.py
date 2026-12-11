@@ -343,7 +343,9 @@ async def get_user_registered_courses(
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
     """Get a specific user's registered courses"""
-    if (current_user.role != UserRole.ADMIN and current_user.role != UserRole.FACULTY) and current_user.id != user_id:
+    # Admins can look anyone up; everyone else only themselves (a teacher does not get to see which
+    # other courses a student takes: they see their own course's roster through /{course_id}/students/)
+    if current_user.role != UserRole.ADMIN and current_user.id != user_id:
         raise HTTPException(status_code=403, detail="Can only view your own courses")
     
     skip = (pagination.page - 1) * pagination.size

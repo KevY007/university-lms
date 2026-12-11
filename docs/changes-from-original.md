@@ -91,7 +91,7 @@ Found while reworking the code (tests cover the backend ones):
 ## Known gaps carried over or introduced
 
 - Handwriting settings are stored but not applied by the pipeline; the MobileNet branch is disabled; the model was only checked on synthetic handwriting.
-- Access inside an institution is sometimes by role only: any teacher can enter any course chatroom and open any student's handwriting report; media comments, learning objectives and the roadmap are readable by any member ([roles-and-permissions.md](roles-and-permissions.md)).
+- Access inside an institution follows course membership (own teacher, admin, enrolled students) through one helper; the course catalogue and `GET /users/{id}/` stay readable by every teacher or student as described in [roles-and-permissions.md](roles-and-permissions.md).
 - AI system prompts still say "university" in places.
 - Background jobs, rate limits, WebSocket rooms and model cooldowns are in-process, so the backend must run as one process.
 - No license file yet.
