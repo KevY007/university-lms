@@ -17,6 +17,8 @@ export class ApiError extends Error {
   statusText?: string;
   responseBody?: any;
   url?: string;
+  /** Seconds to wait before retrying, when the server sent Retry-After (429/503). */
+  retryAfter?: number;
 
   constructor(message: string, status?: number, statusText?: string, responseBody?: any, url?: string) {
     super(message);
@@ -26,6 +28,15 @@ export class ApiError extends Error {
     this.responseBody = responseBody;
     this.url = url;
   }
+}
+
+/** Build an ApiError from a failed response, keeping Retry-After when present. */
+export async function apiErrorFromResponse(response: Response, url: string): Promise<ApiError> {
+  const { message, body } = await getErrorDetails(response, url);
+  const err = new ApiError(message, response.status, response.statusText, body, url);
+  const ra = parseInt(response.headers.get('Retry-After') ?? '', 10);
+  if (!Number.isNaN(ra)) err.retryAfter = ra;
+  return err;
 }
 
 // Helper function to extract error details from response
@@ -1083,6 +1094,8 @@ export async function deleteUser(userId: number): Promise<void> {
 }
 
 // Assignment-related interfaces and functions
+export type PublishStatus = 'draft' | 'published';
+
 export interface Assignment {
   id: number;
   course_id: number;
@@ -1096,6 +1109,8 @@ export interface Assignment {
   requires_typed_plagiarism: boolean;
   is_coding_assignment: boolean;
   difficulty: string | null;
+  /** Drafts (including AI-generated items) are invisible to students until published. */
+  status?: PublishStatus;
   is_active: boolean;
   created_at: string;
   updated_at: string;
@@ -1973,6 +1988,7 @@ export interface Quiz {
   total_marks: string;
   time_limit_minutes: number | null;
   difficulty: string | null;
+  status?: PublishStatus;
   is_active: boolean;
   created_at: string;
   updated_at: string;
@@ -2485,11 +2501,23 @@ export interface ChatSessionInfo {
   message_count: number;
 }
 
+/** A passage of course material an assistant reply is based on. `ref` matches the [n] markers in the text. */
+export interface TutorSource {
+  ref: number;
+  upload_id: number;
+  file_name: string;
+  page: number | null;
+  snippet: string;
+}
+
+export type TutorStatus = 'answer' | 'not_in_material' | 'out_of_scope';
+
 export interface ChatMessageInfo {
   id: number;
   role: 'user' | 'assistant';
   content: string;
   created_at: string;
+  sources?: TutorSource[];
 }
 
 function chatHeaders(): HeadersInit {
@@ -2522,10 +2550,10 @@ export async function sendChatMessage(
   courseId: number,
   sessionId: number,
   content: string,
-): Promise<{ user_message: ChatMessageInfo; assistant_message: ChatMessageInfo }> {
+): Promise<{ user_message: ChatMessageInfo; assistant_message: ChatMessageInfo; status: TutorStatus }> {
   const url = `${API_BASE_URL}/chat/sessions/${courseId}/${sessionId}/messages/`;
   const res = await fetch(url, { method: 'POST', headers: chatHeaders(), body: JSON.stringify({ content }) });
-  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
+  if (!res.ok) throw await apiErrorFromResponse(res, url);
   return res.json();
 }
 
@@ -3674,4 +3702,77 @@ export async function fetchAvailableRooms(params: {
   const res = await fetch(url, { headers: authHeaders() });
   if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
   return res.json();
+}
+
+// ── Publish / unpublish (AI drafts and manual items) ───────────────────
+
+async function postAction<T>(path: string): Promise<T> {
+  const url = `${API_BASE_URL}${path}`;
+  const res = await fetch(url, { method: 'POST', headers: authHeaders() });
+  if (!res.ok) throw await apiErrorFromResponse(res, url);
+  return res.json();
+}
+
+export const publishQuiz = (quizId: number) => postAction<Quiz>(`/quizzes/${quizId}/publish/`);
+export const unpublishQuiz = (quizId: number) => postAction<Quiz>(`/quizzes/${quizId}/unpublish/`);
+export const publishAssignment = (assignmentId: number) => postAction<Assignment>(`/assignments/${assignmentId}/publish/`);
+export const unpublishAssignment = (assignmentId: number) => postAction<Assignment>(`/assignments/${assignmentId}/unpublish/`);
+
+// ── Student practice quiz (ungraded, nothing stored) ───────────────────
+
+export interface PracticeQuestion {
+  question_text: string;
+  options: Array<{ label: string; text: string }>;
+  correct_label: string;
+  explanation: string;
+  source: { file_name: string; page: number | null } | null;
+}
+
+export interface PracticeQuiz {
+  course_id: number;
+  topic: string | null;
+  questions: PracticeQuestion[];
+  sources: TutorSource[];
+}
+
+export async function generatePracticeQuiz(courseId: number, numQuestions: number, topic?: string): Promise<PracticeQuiz> {
+  const url = `${API_BASE_URL}/ai-assistant/practice-quiz/`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify({ course_id: courseId, num_questions: numQuestions, topic: topic?.trim() || null }),
+  });
+  if (!res.ok) throw await apiErrorFromResponse(res, url);
+  return res.json();
+}
+
+// ── Course announcements ───────────────────────────────────────────────
+
+export interface Announcement {
+  id: number;
+  course_id: number;
+  title: string;
+  body: string;
+  created_at: string;
+  author: { id: number; first_name: string | null; last_name: string | null } | null;
+}
+
+export async function fetchAnnouncements(courseId: number, page = 1, size = 20): Promise<Announcement[]> {
+  const url = `${API_BASE_URL}/announcements/course/${courseId}/?page=${page}&size=${size}`;
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) throw await apiErrorFromResponse(res, url);
+  return res.json();
+}
+
+export async function createAnnouncement(courseId: number, title: string, body: string): Promise<Announcement> {
+  const url = `${API_BASE_URL}/announcements/course/${courseId}/`;
+  const res = await fetch(url, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ title, body }) });
+  if (!res.ok) throw await apiErrorFromResponse(res, url);
+  return res.json();
+}
+
+export async function deleteAnnouncement(announcementId: number): Promise<void> {
+  const url = `${API_BASE_URL}/announcements/${announcementId}/`;
+  const res = await fetch(url, { method: 'DELETE', headers: authHeaders() });
+  if (!res.ok) throw await apiErrorFromResponse(res, url);
 }

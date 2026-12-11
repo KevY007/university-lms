@@ -50,8 +50,7 @@ function StarRow({
             className="text-xl sm:text-2xl leading-none transition-transform hover:scale-110 focus:outline-none"
           >
             <span className={(hover || value) >= s ? "text-yellow-400" : "text-gray-300 "}>
-              ★
-            </span>
+                          </span>
           </button>
         ))}
         {value > 0 && (
@@ -67,9 +66,9 @@ function StarRow({
 // ── difficulty chip group ─────────────────────────────────────────────────────
 
 const DIFFS = [
-  { value: "too_easy",   label: "Too Easy",    emoji: "😴" },
-  { value: "just_right", label: "Just Right",  emoji: "✅" },
-  { value: "too_hard",   label: "Too Hard",    emoji: "😅" },
+  { value: "too_easy",   label: "Too Easy",    emoji: "" },
+  { value: "just_right", label: "Just Right",  emoji: "" },
+  { value: "too_hard",   label: "Too Hard",    emoji: "" },
 ] as const;
 
 // ── main component ────────────────────────────────────────────────────────────
@@ -135,7 +134,7 @@ export default function WeeklyFeedbackButton({ courseId, weekStart }: Props) {
   if (stage === "done") {
     return (
       <div className="mt-2 flex items-center gap-1.5 text-xs text-green-700 ">
-        <span>✓</span>
+        <span></span>
         <span>Feedback submitted for this week — thank you!</span>
       </div>
     );
@@ -149,7 +148,7 @@ export default function WeeklyFeedbackButton({ courseId, weekStart }: Props) {
           onClick={() => setStage("open")}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-blue-700  bg-blue-50  hover:bg-blue-100  border border-blue-200  rounded-lg transition-colors"
         >
-          📝 Give Feedback <span className="text-blue-400  font-normal">(optional)</span>
+          Give Feedback <span className="text-blue-400  font-normal">(optional)</span>
         </button>
       </div>
     );
@@ -163,7 +162,7 @@ export default function WeeklyFeedbackButton({ courseId, weekStart }: Props) {
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <span className="text-sm font-bold text-gray-800 ">
-            📝 Weekly Class Feedback
+            Weekly Class Feedback
           </span>
           <span className="ml-2 text-xs text-gray-500 ">optional · anonymous</span>
         </div>
@@ -171,13 +170,12 @@ export default function WeeklyFeedbackButton({ courseId, weekStart }: Props) {
           onClick={() => setStage("dismissed")}
           className="text-xs text-gray-500 hover:text-gray-600  px-2 py-0.5 rounded hover:bg-gray-100  transition-colors shrink-0"
         >
-          Skip ✕
-        </button>
+          Skip         </button>
       </div>
 
       {/* Privacy note */}
       <p className="text-[11px] text-blue-600  bg-blue-100  rounded-lg px-2.5 py-1.5">
-        🔒 Your identity is never revealed. Instructor sees only aggregated trends.
+        Your identity is never revealed. Instructor sees only aggregated trends.
       </p>
 
       {/* Ratings grid — 2-col on sm+, stacked on mobile */}

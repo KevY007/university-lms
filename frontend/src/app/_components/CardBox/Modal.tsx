@@ -19,6 +19,8 @@ type Props = {
   onCancel?: () => void;
   size?: "normal" | "large";
   isDisabled?: boolean;
+  /** For info-only dialogs whose single button already closes them; the header X and Escape still work. */
+  hideCancel?: boolean;
 };
 
 const CardBoxModal = ({
@@ -31,6 +33,7 @@ const CardBoxModal = ({
   onCancel,
   size = "normal",
   isDisabled = false,
+  hideCancel = false,
 }: Props) => {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -80,7 +83,7 @@ const CardBoxModal = ({
         <div className="border-t border-gray-200 px-5 py-3 sm:px-6">
           <Buttons>
             <Button label={buttonLabel} color={buttonColor} onClick={onConfirm} disabled={isDisabled} isGrouped />
-            {!!onCancel && <Button label="Cancel" color="white" onClick={onCancel} isGrouped />}
+            {!!onCancel && !hideCancel && <Button label="Cancel" color="white" onClick={onCancel} isGrouped />}
           </Buttons>
         </div>
       </div>

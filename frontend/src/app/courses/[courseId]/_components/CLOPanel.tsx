@@ -1,220 +1,185 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import Button from "../../../_components/Button";
+import EmptyState from "../../../_components/EmptyState";
+import { SkeletonRows } from "../../../_components/Skeleton";
 import {
-  CourseObjective,
+  ApiError,
   CLOAttainmentItem,
-  fetchCourseCLOs,
+  CourseObjective,
   createCLO,
-  updateCLO,
   deleteCLO,
   fetchCLOAttainment,
+  fetchCourseCLOs,
+  updateCLO,
 } from "@/lib/api";
+import ConfirmDialog from "./ConfirmDialog";
 
 interface CLOPanelProps {
   courseId: number;
   isFaculty: boolean;
 }
 
+const EMPTY = { code: "", description: "", weight: "1.00" };
+
+function tone(pct: number): string {
+  return pct >= 70 ? "bg-green-600" : pct >= 50 ? "bg-yellow-600" : "bg-red-600";
+}
+
+/** What students should be able to do by the end of the course, with how well the class is doing on each. */
 export default function CLOPanel({ courseId, isFaculty }: CLOPanelProps) {
   const [clos, setClos] = useState<CourseObjective[]>([]);
   const [attainment, setAttainment] = useState<CLOAttainmentItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [showAddForm, setShowAddForm] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [form, setForm] = useState({ code: "", description: "", weight: "1.00" });
+  const [form, setForm] = useState(EMPTY);
   const [error, setError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<CourseObjective | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  const load = async () => {
-    setLoading(true);
+  const load = useCallback(async () => {
     try {
-      const [cloData, attData] = await Promise.all([
-        fetchCourseCLOs(courseId),
-        fetchCLOAttainment(courseId),
-      ]);
-      setClos(cloData);
-      setAttainment(attData.clos);
-    } catch (e: any) {
-      setError(e.message || "Failed to load CLOs");
+      const [list, att] = await Promise.all([fetchCourseCLOs(courseId), fetchCLOAttainment(courseId)]);
+      setClos(list);
+      setAttainment(att.clos);
+      setError(null);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Couldn't load the learning objectives.");
     } finally {
       setLoading(false);
     }
-  };
+  }, [courseId]);
 
-  useEffect(() => { load(); }, [courseId]);
+  useEffect(() => { load(); }, [load]);
 
-  const attainmentMap: Record<number, CLOAttainmentItem> = {};
-  attainment.forEach((a) => { attainmentMap[a.clo_id] = a; });
+  const byId = Object.fromEntries(attainment.map((a) => [a.clo_id, a]));
 
-  const handleSave = async () => {
-    try {
-      if (editingId !== null) {
-        await updateCLO(editingId, { code: form.code, description: form.description, weight: form.weight });
-      } else {
-        await createCLO(courseId, form.code, form.description, form.weight);
-      }
-      setForm({ code: "", description: "", weight: "1.00" });
-      setShowAddForm(false);
-      setEditingId(null);
-      load();
-    } catch (e: any) {
-      alert(e.message || "Failed to save CLO");
-    }
-  };
-
-  const handleEdit = (clo: CourseObjective) => {
-    setForm({ code: clo.code, description: clo.description, weight: clo.weight });
-    setEditingId(clo.id);
-    setShowAddForm(true);
-  };
-
-  const handleDelete = async (id: number) => {
-    if (!confirm("Delete this CLO? All links to assessments will be removed.")) return;
-    try {
-      await deleteCLO(id);
-      load();
-    } catch (e: any) {
-      alert(e.message || "Failed to delete CLO");
-    }
-  };
-
-  const handleCancel = () => {
-    setForm({ code: "", description: "", weight: "1.00" });
-    setShowAddForm(false);
+  function reset() {
+    setForm(EMPTY);
+    setAdding(false);
     setEditingId(null);
-  };
-
-  if (loading) {
-    return <div className="p-4 text-gray-500 ">Loading CLOs…</div>;
+    setFormError(null);
   }
 
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (!form.code.trim() || !form.description.trim()) return setFormError("Give the objective a code and a description.");
+    setBusy(true);
+    setFormError(null);
+    try {
+      if (editingId !== null) await updateCLO(editingId, { code: form.code.trim(), description: form.description.trim(), weight: form.weight });
+      else await createCLO(courseId, form.code.trim(), form.description.trim(), form.weight);
+      reset();
+      await load();
+    } catch (err) {
+      setFormError(err instanceof ApiError ? err.message : "Couldn't save the objective.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    if (!pendingDelete) return;
+    setBusy(true);
+    try {
+      await deleteCLO(pendingDelete.id);
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Couldn't delete the objective.");
+    } finally {
+      setBusy(false);
+      setPendingDelete(null);
+    }
+  }
+
+  if (loading) return <SkeletonRows rows={2} />;
+
   return (
-    <div className="space-y-4">
-      {error && (
-        <div className="p-3 bg-red-50  text-red-700  rounded">{error}</div>
-      )}
+    <div>
+      {error && <p role="alert" className="mb-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900">{error}</p>}
 
-      {/* Attainment Summary */}
-      {attainment.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {attainment.map((a) => (
-            <div key={a.clo_id} className="bg-white  border border-gray-200  rounded-lg p-3">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-bold text-blue-600  uppercase tracking-wide">{a.code}</span>
-                <span className="text-sm font-semibold text-gray-700 ">{a.attainment_pct}%</span>
-              </div>
-              <div className="w-full bg-gray-200  rounded-full h-2 mb-2">
-                <div
-                  className={`h-2 rounded-full transition-all ${
-                    a.attainment_pct >= 70 ? "bg-green-500" :
-                    a.attainment_pct >= 50 ? "bg-yellow-500" : "bg-red-500"
-                  }`}
-                  style={{ width: `${Math.min(a.attainment_pct, 100)}%` }}
-                />
-              </div>
-              <p className="text-xs text-gray-500  truncate">{a.description}</p>
-              <p className="text-xs text-gray-500  mt-1">{a.assessment_count} assessments linked</p>
-            </div>
-          ))}
+      {isFaculty && !adding && (
+        <div className="mb-3">
+          <Button label="Add objective" color="white" small onClick={() => setAdding(true)} />
         </div>
       )}
 
-      {/* CLO List */}
-      <div className="bg-white  border border-gray-200  rounded-lg overflow-hidden">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 ">
-          <h3 className="font-semibold text-gray-800 ">Course Learning Objectives</h3>
-          {isFaculty && !showAddForm && (
-            <button
-              onClick={() => setShowAddForm(true)}
-              className="text-sm bg-blue-600 text-white px-3 py-1 rounded hover:bg-blue-700"
-            >
-              + Add CLO
-            </button>
-          )}
-        </div>
-
-        {/* Add/Edit Form */}
-        {showAddForm && (
-          <div className="px-4 py-3 bg-blue-50  border-b border-gray-200 ">
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
-              <input
-                className="border border-gray-300  rounded px-2 py-1 text-sm  "
-                placeholder="Code (e.g. CLO-1)"
-                value={form.code}
-                onChange={(e) => setForm((f) => ({ ...f, code: e.target.value }))}
-              />
-              <input
-                className="sm:col-span-2 border border-gray-300  rounded px-2 py-1 text-sm  "
-                placeholder="Description"
-                value={form.description}
-                onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-              />
-              <input
-                className="border border-gray-300  rounded px-2 py-1 text-sm  "
-                placeholder="Weight (1.00)"
-                type="number"
-                step="0.1"
-                min="0.1"
-                value={form.weight}
-                onChange={(e) => setForm((f) => ({ ...f, weight: e.target.value }))}
-              />
+      {adding && (
+        <form onSubmit={save} className="mb-4 rounded-lg border border-gray-200 bg-white p-4" noValidate>
+          <div className="grid gap-3 sm:grid-cols-[8rem_1fr_7rem]">
+            <div>
+              <label htmlFor="clo-code" className="mb-1 block text-sm font-medium">Code</label>
+              <input id="clo-code" value={form.code} placeholder="CLO-1" onChange={(e) => setForm((f) => ({ ...f, code: e.target.value }))} className="w-full rounded-md border border-gray-300 bg-white px-3 py-2" />
             </div>
-            <div className="flex gap-2 mt-2">
-              <button onClick={handleSave} className="text-sm bg-green-600 text-white px-3 py-1 rounded hover:bg-green-700">
-                {editingId ? "Update" : "Add"}
-              </button>
-              <button onClick={handleCancel} className="text-sm bg-gray-400 text-white px-3 py-1 rounded hover:bg-gray-500">
-                Cancel
-              </button>
+            <div>
+              <label htmlFor="clo-desc" className="mb-1 block text-sm font-medium">What students will be able to do</label>
+              <input id="clo-desc" value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} className="w-full rounded-md border border-gray-300 bg-white px-3 py-2" />
+            </div>
+            <div>
+              <label htmlFor="clo-weight" className="mb-1 block text-sm font-medium">Weight</label>
+              <input id="clo-weight" type="number" step="0.1" min="0.1" value={form.weight} onChange={(e) => setForm((f) => ({ ...f, weight: e.target.value }))} className="w-full rounded-md border border-gray-300 bg-white px-3 py-2" />
             </div>
           </div>
-        )}
-
-        {clos.length === 0 ? (
-          <div className="px-4 py-6 text-center text-gray-500 ">
-            No CLOs defined yet.{isFaculty ? " Click '+ Add CLO' to get started." : ""}
+          {formError && <p role="alert" className="mt-2 text-sm text-red-800">{formError}</p>}
+          <div className="mt-3 flex gap-2">
+            <Button type="submit" label={busy ? "Saving…" : editingId !== null ? "Save changes" : "Add objective"} color="info" small disabled={busy} />
+            <Button label="Cancel" color="white" small onClick={reset} />
           </div>
-        ) : (
-          <table className="w-full text-sm">
-            <thead className="bg-gray-50 ">
-              <tr>
-                <th className="px-4 py-2 text-left font-medium text-gray-600  w-24">Code</th>
-                <th className="px-4 py-2 text-left font-medium text-gray-600 ">Description</th>
-                <th className="px-4 py-2 text-right font-medium text-gray-600  w-20">Weight</th>
-                <th className="px-4 py-2 text-right font-medium text-gray-600  w-28">Attainment</th>
-                {isFaculty && <th className="px-4 py-2 w-24" />}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100 ">
-              {clos.map((clo) => {
-                const att = attainmentMap[clo.id];
-                return (
-                  <tr key={clo.id} className="hover:bg-gray-50 ">
-                    <td className="px-4 py-2 font-mono text-blue-600  font-semibold">{clo.code}</td>
-                    <td className="px-4 py-2 text-gray-700 ">{clo.description}</td>
-                    <td className="px-4 py-2 text-right text-gray-500 ">{clo.weight}</td>
-                    <td className="px-4 py-2 text-right">
-                      {att ? (
-                        <span className={`font-semibold ${att.attainment_pct >= 70 ? "text-green-600" : att.attainment_pct >= 50 ? "text-yellow-600" : "text-red-600"}`}>
-                          {att.attainment_pct}%
-                        </span>
-                      ) : (
-                        <span className="text-gray-500">—</span>
-                      )}
-                    </td>
-                    {isFaculty && (
-                      <td className="px-4 py-2 text-right">
-                        <button onClick={() => handleEdit(clo)} className="text-xs text-blue-600 hover:underline mr-2">Edit</button>
-                        <button onClick={() => handleDelete(clo.id)} className="text-xs text-red-600 hover:underline">Delete</button>
-                      </td>
-                    )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        )}
-      </div>
+        </form>
+      )}
+
+      {clos.length === 0 ? (
+        <EmptyState title="No learning objectives yet">
+          {isFaculty ? "Add the outcomes for this course, then link quizzes and assignments to them to see how well the class is meeting each one." : "Your teacher hasn't listed objectives for this course yet."}
+        </EmptyState>
+      ) : (
+        <ul className="divide-y divide-gray-200 rounded-lg border border-gray-200 bg-white">
+          {clos.map((clo) => {
+            const a = byId[clo.id];
+            return (
+              <li key={clo.id} className="grid gap-2 px-4 py-3 sm:grid-cols-[6rem_1fr_11rem] sm:items-center">
+                <span className="font-mono text-sm font-semibold text-blue-800">{clo.code}</span>
+                <div className="min-w-0">
+                  <p className="text-sm text-gray-900">{clo.description}</p>
+                  <p className="text-xs text-gray-700">Weight {clo.weight}{a ? ` · ${a.assessment_count} linked assessment${a.assessment_count === 1 ? "" : "s"}` : ""}</p>
+                </div>
+                <div className="flex items-center justify-between gap-3 sm:justify-end">
+                  {a ? (
+                    <span className="flex items-center gap-2 text-sm" aria-label={`Attainment ${a.attainment_pct} percent`}>
+                      <span className="h-2 w-20 overflow-hidden rounded-full bg-gray-200" aria-hidden="true">
+                        <span className={`block h-2 ${tone(a.attainment_pct)}`} style={{ width: `${Math.min(a.attainment_pct, 100)}%` }} />
+                      </span>
+                      <span className="w-10 text-right font-semibold tabular-nums">{a.attainment_pct}%</span>
+                    </span>
+                  ) : (
+                    <span className="text-sm text-gray-700">Not measured</span>
+                  )}
+                  {isFaculty && (
+                    <span className="flex gap-1">
+                      <Button label="Edit" color="white" small ariaLabel={`Edit ${clo.code}`} onClick={() => { setForm({ code: clo.code, description: clo.description, weight: clo.weight }); setEditingId(clo.id); setAdding(true); }} />
+                      <Button label="Delete" color="white" small ariaLabel={`Delete ${clo.code}`} onClick={() => setPendingDelete(clo)} />
+                    </span>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <ConfirmDialog
+        isActive={!!pendingDelete}
+        title="Delete this objective?"
+        message={<><strong>{pendingDelete?.code}</strong> will be removed, along with its links to quizzes and assignments.</>}
+        confirmLabel="Delete"
+        danger
+        busy={busy}
+        onConfirm={remove}
+        onCancel={() => setPendingDelete(null)}
+      />
     </div>
   );
 }

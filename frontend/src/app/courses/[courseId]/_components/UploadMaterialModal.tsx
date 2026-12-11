@@ -15,10 +15,10 @@ const EXT_TO_MEDIA: Record<string, MediaType> = {
 };
 
 const MEDIA_META: Record<MediaType, { icon: string; label: string; accept: string }> = {
-  video:    { icon: "🎬", label: "Video",    accept: "video/*" },
-  audio:    { icon: "🎵", label: "Audio",    accept: "audio/*" },
-  image:    { icon: "🖼️", label: "Image",    accept: "image/*" },
-  document: { icon: "📄", label: "Document", accept: "*/*" },
+  video:    { icon: "", label: "Video",    accept: "video/*" },
+  audio:    { icon: "", label: "Audio",    accept: "audio/*" },
+  image:    { icon: "", label: "Image",    accept: "image/*" },
+  document: { icon: "", label: "Document", accept: "*/*" },
 };
 
 function detectMediaType(file: File): MediaType {

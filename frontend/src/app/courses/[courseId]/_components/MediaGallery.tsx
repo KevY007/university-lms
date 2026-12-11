@@ -1,15 +1,20 @@
 "use client";
 
-import { useState } from "react";
-import { CourseUpload, API_BASE_URL, ApiError, deleteCourseUpload } from "@/lib/api";
+import { useEffect, useMemo, useState } from "react";
+import { CourseUpload, ApiError, deleteCourseUpload } from "@/lib/api";
 import VideoPlayer from "./VideoPlayer";
 import AudioPlayer from "./AudioPlayer";
 import ImageSlider from "./ImageSlider";
 import CommentsPanel from "./CommentsPanel";
 import Button from "../../../_components/Button";
-import { mdiDelete, mdiUpload } from "@mdi/js";
+import EmptyState from "../../../_components/EmptyState";
+import Tabs from "../../../_components/Tabs";
+import ConfirmDialog from "./ConfirmDialog";
+import StatusChip from "./StatusChip";
+import { downloadUpload } from "../_lib/download";
+import { formatDate } from "../_lib/format";
 
-type Tab = "video" | "audio" | "image" | "document";
+type Kind = "document" | "video" | "audio" | "image";
 
 interface MediaGalleryProps {
   materials: CourseUpload[];
@@ -19,176 +24,118 @@ interface MediaGalleryProps {
   onDelete: () => void;
 }
 
-const TABS: { key: Tab; label: string; icon: string }[] = [
-  { key: "video", label: "Videos", icon: "🎬" },
-  { key: "audio", label: "Audio", icon: "🎵" },
-  { key: "image", label: "Images", icon: "🖼️" },
-  { key: "document", label: "Documents", icon: "📄" },
-];
+const LABELS: Record<Kind, string> = { document: "Documents", video: "Videos", audio: "Audio", image: "Images" };
+const ORDER: Kind[] = ["document", "video", "audio", "image"];
 
 export default function MediaGallery({ materials, userRole, currentUserId, onUpload, onDelete }: MediaGalleryProps) {
-  const [tab, setTab] = useState<Tab>("video");
-
-  const byType = (type: Tab) => materials.filter((m) => (m.media_type ?? "document") === type);
-
   const canManage = userRole === "Faculty" || userRole === "Admin";
+  const byKind = useMemo(() => {
+    const m: Record<Kind, CourseUpload[]> = { document: [], video: [], audio: [], image: [] };
+    materials.forEach((x) => m[(x.media_type ?? "document") as Kind].push(x));
+    return m;
+  }, [materials]);
 
-  const videos = byType("video");
-  const audios = byType("audio");
-  const images = byType("image");
-  const docs = byType("document");
+  const firstFilled = ORDER.find((k) => byKind[k].length > 0) ?? "document";
+  const [kind, setKind] = useState<Kind>(firstFilled);
+  const [error, setError] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<CourseUpload | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
-  const counts: Record<Tab, number> = { video: videos.length, audio: audios.length, image: images.length, document: docs.length };
+  // If the selected kind becomes empty (after a delete), move to one that still has files.
+  useEffect(() => {
+    if (byKind[kind].length === 0 && materials.length > 0) setKind(firstFilled);
+  }, [byKind, kind, firstFilled, materials.length]);
 
-  const handleDelete = async (id: number, name: string) => {
-    if (!confirm(`Delete "${name}"?`)) return;
+  async function confirmDelete() {
+    if (!pendingDelete) return;
+    setDeleting(true);
     try {
-      await deleteCourseUpload(id);
+      await deleteCourseUpload(pendingDelete.id);
       onDelete();
     } catch (err) {
-      alert(err instanceof ApiError ? err.message : "Failed to delete");
+      setError(err instanceof ApiError ? err.message : "Couldn't delete the file.");
+    } finally {
+      setDeleting(false);
+      setPendingDelete(null);
     }
-  };
+  }
 
-  const current = byType(tab);
+  const list = byKind[kind];
+  const deleteBtn = (m: CourseUpload) =>
+    canManage ? <Button label="Delete" color="white" small onClick={() => setPendingDelete(m)} ariaLabel={`Delete ${m.name}`} /> : null;
 
   return (
     <div>
-      {/* Tab bar — scrollable on mobile so all categories stay visible */}
-      <div className="mb-4">
-        <div className="flex items-center justify-between border-b ">
-          <div className="flex overflow-x-auto scrollbar-none min-w-0">
-            {TABS.map(({ key, label, icon }) => (
-              <button
-                key={key}
-                onClick={() => setTab(key)}
-                className={`flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 whitespace-nowrap transition-colors shrink-0 ${
-                  tab === key
-                    ? "border-blue-500 text-blue-600 "
-                    : "border-transparent text-gray-500  hover:text-gray-700 "
-                }`}
-              >
-                <span>{icon}</span>
-                <span>{label}</span>
-                {counts[key] > 0 && (
-                  <span className="ml-0.5 bg-gray-100  text-gray-600  text-xs px-1.5 py-0.5 rounded-full">
-                    {counts[key]}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
-
-          {canManage && (
-            <button
-              onClick={onUpload}
-              className="flex items-center gap-1 px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-medium text-blue-600  hover:bg-blue-50  rounded-lg transition-colors shrink-0 ml-2"
-            >
-              <span>+</span>
-              <span className="hidden sm:inline">Upload Media</span>
-              <span className="sm:hidden">Upload</span>
-            </button>
-          )}
-        </div>
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+        <Tabs
+          className="mb-0 min-w-0 flex-1"
+          ariaLabel="File types"
+          active={kind}
+          onChange={(id) => setKind(id as Kind)}
+          tabs={ORDER.map((k) => ({ id: k, label: `${LABELS[k]} (${byKind[k].length})` }))}
+        />
+        {canManage && <Button label="Upload" color="info" small onClick={onUpload} />}
       </div>
 
-      {/* Content */}
-      {current.length === 0 ? (
-        <div className="py-12 text-center text-gray-500  text-sm">
-          No {TABS.find((t) => t.key === tab)?.label.toLowerCase()} uploaded yet.
-          {canManage && <span className="block mt-1">Click "Upload Media" to add some.</span>}
+      {error && <p role="alert" className="mb-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900">{error}</p>}
+
+      {list.length === 0 ? (
+        <EmptyState
+          title={`No ${LABELS[kind].toLowerCase()} yet`}
+          action={canManage ? <Button label="Upload files" color="info" onClick={onUpload} /> : undefined}
+        >
+          {canManage ? "Upload files for your students. PDFs are also read by the AI tutor." : "Your teacher hasn't added any here yet."}
+        </EmptyState>
+      ) : kind === "image" ? (
+        <div>
+          <ImageSlider images={list} />
+          {canManage && (
+            <ul className="mt-3 divide-y divide-gray-200 rounded-lg border border-gray-200 bg-white">
+              {list.map((img) => (
+                <li key={img.id} className="flex items-center justify-between gap-2 px-4 py-2 text-sm">
+                  <span className="min-w-0 truncate">{img.name}</span>
+                  {deleteBtn(img)}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       ) : (
-        <div className={tab === "image" ? "" : "space-y-4"}>
-          {tab === "video" &&
-            videos.map((v) => (
-              <div key={v.id} className="space-y-1 rounded-xl border  p-3 bg-white ">
-                <div className="flex items-center gap-2 px-1 min-w-0">
-                  <span className="text-sm font-medium  truncate min-w-0 flex-1">{v.name}</span>
-                  {canManage && (
-                    <span className="shrink-0">
-                      <Button icon={mdiDelete} color="danger" small onClick={() => handleDelete(v.id, v.name)} />
-                    </span>
+        <ul className="space-y-4">
+          {list.map((m) => {
+            const isPdf = m.name.toLowerCase().endsWith(".pdf");
+            return (
+              <li key={m.id} className="min-w-0 rounded-lg border border-gray-200 bg-white p-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="min-w-0 flex-1 truncate font-sans text-base font-semibold" title={m.name}>{m.name}</h3>
+                  {kind === "document" && (isPdf
+                    ? <StatusChip tone="accent" title="The AI tutor can answer from this file">Searchable by tutor</StatusChip>
+                    : <StatusChip title="Only PDF files are read by the AI tutor">Not searchable</StatusChip>)}
+                  {m.material_date && <span className="text-xs text-gray-700">Posted {formatDate(m.material_date)}</span>}
+                  {kind === "document" && (
+                    <Button label="Download" color="white" small onClick={() => downloadUpload(m.id, m.name).catch((e: Error) => setError(e.message))} ariaLabel={`Download ${m.name}`} />
                   )}
+                  {deleteBtn(m)}
                 </div>
-                <VideoPlayer uploadId={v.id} name={v.name} />
-                <CommentsPanel uploadId={v.id} currentUserId={currentUserId} userRole={userRole} />
-              </div>
-            ))}
-
-          {tab === "audio" &&
-            audios.map((a) => (
-              <div key={a.id} className="rounded-xl border  p-3 bg-white ">
-                <div className="relative">
-                  <AudioPlayer uploadId={a.id} name={a.name} />
-                  {canManage && (
-                    <div className="absolute top-3 right-3">
-                      <Button icon={mdiDelete} color="danger" small onClick={() => handleDelete(a.id, a.name)} />
-                    </div>
-                  )}
-                </div>
-                <CommentsPanel uploadId={a.id} currentUserId={currentUserId} userRole={userRole} />
-              </div>
-            ))}
-
-          {tab === "image" && (
-            <div>
-              <ImageSlider images={images} />
-              {canManage && (
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {images.map((img) => (
-                    <div key={img.id} className="flex items-center gap-1 text-xs bg-gray-100  rounded px-2 py-1">
-                      <span className="truncate max-w-[120px]">{img.name}</span>
-                      <button
-                        onClick={() => handleDelete(img.id, img.name)}
-                        className="text-red-500 hover:text-red-700 ml-1 font-bold"
-                        title="Delete"
-                      >
-                        ×
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {tab === "document" &&
-            docs.map((doc) => (
-              <div key={doc.id} className="rounded-xl border  p-3 bg-white  min-w-0">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-lg shrink-0">📄</span>
-                  <span className="text-sm font-medium truncate  min-w-0 flex-1">{doc.name}</span>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <a
-                      href="#"
-                      onClick={async (e) => {
-                        e.preventDefault();
-                        const token = localStorage.getItem("auth_token");
-                        if (!token) return alert("Auth required");
-                        const res = await fetch(`${API_BASE_URL}/course-uploads/${doc.id}/download/`, {
-                          headers: { Authorization: `Bearer ${token}` },
-                        });
-                        if (!res.ok) return alert("Download failed");
-                        const blob = await res.blob();
-                        const url = URL.createObjectURL(blob);
-                        Object.assign(document.createElement("a"), { href: url, download: doc.name }).click();
-                        URL.revokeObjectURL(url);
-                      }}
-                      className="text-xs sm:text-sm text-blue-600  hover:underline whitespace-nowrap"
-                    >
-                      Download
-                    </a>
-                    {canManage && (
-                      <Button icon={mdiDelete} color="danger" small onClick={() => handleDelete(doc.id, doc.name)} />
-                    )}
-                  </div>
-                </div>
-                <CommentsPanel uploadId={doc.id} currentUserId={currentUserId} userRole={userRole} />
-              </div>
-            ))}
-        </div>
+                {kind === "video" && <div className="mt-3"><VideoPlayer uploadId={m.id} name={m.name} /></div>}
+                {kind === "audio" && <div className="mt-3"><AudioPlayer uploadId={m.id} name={m.name} /></div>}
+                <CommentsPanel uploadId={m.id} currentUserId={currentUserId} userRole={userRole} />
+              </li>
+            );
+          })}
+        </ul>
       )}
+
+      <ConfirmDialog
+        isActive={!!pendingDelete}
+        title="Delete this file?"
+        message={<><strong>{pendingDelete?.name}</strong> will be removed for everyone, along with its comments. This can&rsquo;t be undone.</>}
+        confirmLabel="Delete"
+        danger
+        busy={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setPendingDelete(null)}
+      />
     </div>
   );
 }

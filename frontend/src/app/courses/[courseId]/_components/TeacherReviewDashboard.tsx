@@ -198,7 +198,7 @@ export default function TeacherReviewDashboard({ courseId }: Props) {
           <div className="text-4xl font-bold text-yellow-500">{summary.avg_overall.toFixed(1)}</div>
           <div className="flex justify-center my-1">
             {[1, 2, 3, 4, 5].map((s) => (
-              <span key={s} className={s <= Math.round(summary.avg_overall) ? "text-yellow-400" : "text-gray-300"}>★</span>
+              <span key={s} className={s <= Math.round(summary.avg_overall) ? "text-yellow-400" : "text-gray-300"}></span>
             ))}
           </div>
           <div className="text-xs text-gray-500 ">{summary.review_count} review{summary.review_count !== 1 ? "s" : ""}</div>
@@ -221,7 +221,7 @@ export default function TeacherReviewDashboard({ courseId }: Props) {
           {summary.strengths.length > 0 && (
             <div className="bg-green-50  rounded-lg p-3">
               <div className="text-xs font-bold text-green-700  uppercase tracking-wide mb-1">
-                💪 Strengths
+                Strengths
               </div>
               {summary.strengths.map((s) => (
                 <div key={s} className="text-sm text-green-800 ">• {s}</div>
@@ -231,7 +231,7 @@ export default function TeacherReviewDashboard({ courseId }: Props) {
           {summary.weaknesses.length > 0 && (
             <div className="bg-red-50  rounded-lg p-3">
               <div className="text-xs font-bold text-red-600  uppercase tracking-wide mb-1">
-                📈 Areas to Improve
+                Areas to Improve
               </div>
               {summary.weaknesses.map((w) => (
                 <div key={w} className="text-sm text-red-700 ">• {w}</div>
@@ -295,7 +295,7 @@ export default function TeacherReviewDashboard({ courseId }: Props) {
                       onClick={() => setDisputingReview(r)}
                       className="text-xs text-orange-600  hover:underline"
                     >
-                      🚩 Dispute this review
+                      Dispute this review
                     </button>
                   )}
                 </div>

@@ -25,8 +25,10 @@ export default function CreateQuizModal({
   onSuccess,
 }: CreateQuizModalProps) {
   const isEdit = !!quiz;
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const handleSubmit = async (values: any) => {
+    setSaveError(null);
     try {
       const quizData: CreateQuizRequest = {
         course_id: courseId,
@@ -68,7 +70,7 @@ export default function CreateQuizModal({
       onClose();
     } catch (err) {
       console.error("Failed to save quiz:", err);
-      alert(err instanceof ApiError ? err.message : "Failed to save quiz");
+      setSaveError(err instanceof ApiError ? err.message : "Couldn't save the quiz. Try again.");
     }
   };
 
@@ -115,6 +117,7 @@ export default function CreateQuizModal({
           onConfirm={submitForm}
           onCancel={onClose}
         >
+          {saveError && <p role="alert" className="mb-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900">{saveError}</p>}
           <div className="max-h-[calc(100vh-250px)] overflow-y-auto px-1">
             <FormField label="Title" labelFor="title">
               {({ className }) => (

@@ -1,10 +1,10 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { mdiClose, mdiRobotHappy } from "@mdi/js";
-import Icon from "@/app/_components/Icon";
-import CardBox from "@/app/_components/CardBox";
 import Button from "@/app/_components/Button";
+import CardBoxModal from "@/app/_components/CardBox/Modal";
+import Tabs from "@/app/_components/Tabs";
+import AIDraftReview from "./AIDraftReview";
 import { CourseUpload } from "@/lib/api";
 import { API_BASE_URL } from "@/lib/api";
 
@@ -15,6 +15,8 @@ interface AIAssistantModalProps {
   pdfMaterials: CourseUpload[];
   onClose: () => void;
   onSuccess?: () => void;
+  /** Called when the teacher chooses to keep a generated draft: close and show the Work tab. */
+  onReviewDrafts?: () => void;
 }
 
 export default function AIAssistantModal({
@@ -24,6 +26,7 @@ export default function AIAssistantModal({
   pdfMaterials,
   onClose,
   onSuccess,
+  onReviewDrafts,
 }: AIAssistantModalProps) {
   const [activeTab, setActiveTab] = useState<"quiz" | "assignment" | "exam">("quiz");
   const [selectedPdf, setSelectedPdf] = useState<number | null>(null);
@@ -161,7 +164,7 @@ export default function AIAssistantModal({
     setIsGenerating(true);
     setError(null);
     setGeneratedQuiz(null);
-    setGenerationStatus("📄 Preparing PDF...");
+    setGenerationStatus("Preparing PDF...");
 
     try {
       const token = localStorage.getItem("auth_token");
@@ -184,17 +187,17 @@ export default function AIAssistantModal({
         topic: "the course material",
       };
 
-      setGenerationStatus("📖 Loading and processing PDF...");
+      setGenerationStatus("Loading and processing PDF...");
       
       // Simulate progress steps (since we can't get real-time updates from backend)
       const statusInterval = setInterval(() => {
         const statuses = [
-          "🔍 Analyzing document content...",
-          "🧠 Creating embeddings...",
-          "🤖 Sending to AI (Groq Llama 3.3)...",
-          "💭 AI is thinking...",
-          "✍️ Generating questions...",
-          "📝 Formatting quiz...",
+          "Analyzing document content...",
+          "Creating embeddings...",
+          "Sending to the AI...",
+          "AI is thinking...",
+          "Generating questions...",
+          "Formatting quiz...",
         ];
         const randomStatus = statuses[Math.floor(Math.random() * statuses.length)];
         setGenerationStatus(randomStatus);
@@ -216,7 +219,7 @@ export default function AIAssistantModal({
         throw new Error(errorData.detail || "Failed to generate quiz");
       }
 
-      setGenerationStatus("✅ Quiz generated and saved successfully!");
+      setGenerationStatus("Draft saved.");
       const data = await response.json();
       setGeneratedQuiz(data);
       
@@ -257,7 +260,7 @@ export default function AIAssistantModal({
     setIsGeneratingAssignment(true);
     setAssignmentError(null);
     setGeneratedAssignment(null);
-    setAssignmentGenerationStatus("📄 Preparing PDF...");
+    setAssignmentGenerationStatus("Preparing PDF...");
 
     try {
       const token = localStorage.getItem("auth_token");
@@ -278,14 +281,14 @@ export default function AIAssistantModal({
         topic: "the course material",
       };
 
-      setAssignmentGenerationStatus("📖 Loading and processing PDF...");
+      setAssignmentGenerationStatus("Loading and processing PDF...");
       
       const statusInterval = setInterval(() => {
         const statuses = [
-          "🤖 AI is analyzing the content...",
-          "📝 Generating assignment questions...",
-          "📄 Creating DOCX file...",
-          "💾 Saving assignment...",
+          "AI is analyzing the content...",
+          "Generating assignment questions...",
+          "Creating DOCX file...",
+          "Saving assignment...",
         ];
         const randomStatus = statuses[Math.floor(Math.random() * statuses.length)];
         setAssignmentGenerationStatus(randomStatus);
@@ -307,22 +310,9 @@ export default function AIAssistantModal({
         throw new Error(errorData.detail || "Failed to generate assignment");
       }
 
-      setAssignmentGenerationStatus("✅ Assignment generated and saved successfully!");
+      setAssignmentGenerationStatus("Draft saved.");
       const data = await response.json();
       setGeneratedAssignment(data);
-      
-      // Auto-download solution file
-      if (data.solution_file_base64 && data.solution_file_name) {
-        const blob = base64ToBlob(data.solution_file_base64, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = data.solution_file_name;
-        document.body.appendChild(a);
-        a.click();
-        window.URL.revokeObjectURL(url);
-        document.body.removeChild(a);
-      }
       
       if (onSuccess) {
         onSuccess();
@@ -360,7 +350,7 @@ export default function AIAssistantModal({
     setIsGeneratingExam(true);
     setExamError(null);
     setGeneratedExam(null);
-    setExamGenerationStatus("📄 Preparing exam generation...");
+    setExamGenerationStatus("Preparing exam generation...");
 
     try {
       const token = localStorage.getItem("auth_token");
@@ -399,7 +389,7 @@ export default function AIAssistantModal({
 
       const data = await response.json();
       setGeneratedExam(data);
-      setExamGenerationStatus("✅ Exam generated successfully");
+      setExamGenerationStatus("Exam generated successfully");
 
       if (data.file_base64 && data.file_name) {
         const examBlob = base64ToBlob(data.file_base64, "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
@@ -432,11 +422,6 @@ export default function AIAssistantModal({
     }
   };
 
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text);
-    alert("Copied to clipboard!");
-  };
-
   const base64ToBlob = (base64: string, mimeType: string): Blob => {
     const byteCharacters = atob(base64);
     const byteNumbers = new Array(byteCharacters.length);
@@ -447,62 +432,51 @@ export default function AIAssistantModal({
     return new Blob([byteArray], { type: mimeType });
   };
 
+  const tabItems = [
+    { id: "quiz", label: "Quiz" },
+    { id: "assignment", label: "Assignment" },
+    ...(userRole === "Faculty" ? [{ id: "exam", label: "Exam paper" }] : []),
+  ];
+
+  const finishDraft = () => {
+    onSuccess?.();
+    onReviewDrafts?.();
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
-      <div className="bg-white  rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-hidden flex flex-col">
-        {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b ">
-          <div className="flex items-center space-x-3">
-            <Icon path={mdiRobotHappy} size={1.5} className="text-blue-600 " />
-            <h2 className="text-2xl font-bold">AI Assistant</h2>
-          </div>
-          <button
-            onClick={onClose}
-            className="text-gray-500 hover:text-gray-700  "
-          >
-            <Icon path={mdiClose} size={1} />
-          </button>
-        </div>
-
-        {/* Tabs */}
-        <div className="flex border-b ">
-          <button
-            onClick={() => setActiveTab("quiz")}
-            className={`flex-1 py-3 px-6 font-semibold transition-colors ${
-              activeTab === "quiz"
-                ? "border-b-2 border-blue-600 text-blue-600 "
-                : "text-gray-600  hover:text-gray-800 "
-            }`}
-          >
-            Quiz Generation
-          </button>
-          <button
-            onClick={() => setActiveTab("assignment")}
-            className={`flex-1 py-3 px-6 font-semibold transition-colors ${
-              activeTab === "assignment"
-                ? "border-b-2 border-blue-600 text-blue-600 "
-                : "text-gray-600  hover:text-gray-800 "
-            }`}
-          >
-            Assignment Generation
-          </button>
-          {userRole === "Faculty" && (
-            <button
-              onClick={() => setActiveTab("exam")}
-              className={`flex-1 py-3 px-6 font-semibold transition-colors ${
-                activeTab === "exam"
-                  ? "border-b-2 border-blue-600 text-blue-600 "
-                  : "text-gray-600  hover:text-gray-800 "
-              }`}
-            >
-              Exam Generation
-            </button>
-          )}
-        </div>
-
-        {/* Content */}
-        <div className="flex-1 overflow-y-auto p-6">
-          {activeTab === "quiz" ? (
+    <CardBoxModal
+      title="AI assistant"
+      buttonColor="white"
+      buttonLabel="Close"
+      isActive={isActive}
+      onConfirm={onClose}
+      onCancel={onClose}
+      size="large"
+      hideCancel
+    >
+      <div>
+        <p className="mb-3 text-sm text-gray-800">
+          Generate quizzes and assignments from your PDFs. Everything the AI writes is saved as a <strong>draft</strong> that only you can see until you publish it.
+        </p>
+        <Tabs tabs={tabItems} active={activeTab} onChange={(id) => setActiveTab(id as "quiz" | "assignment" | "exam")} ariaLabel="What to generate" className="mb-4" />
+        <div>
+          {activeTab === "quiz" && generatedQuiz ? (
+            <AIDraftReview
+              kind="quiz"
+              data={generatedQuiz}
+              onChanged={() => onSuccess?.()}
+              onKeepDraft={finishDraft}
+              onDiscarded={() => { setGeneratedQuiz(null); setGenerationStatus(""); }}
+            />
+          ) : activeTab === "assignment" && generatedAssignment ? (
+            <AIDraftReview
+              kind="assignment"
+              data={generatedAssignment}
+              onChanged={() => onSuccess?.()}
+              onKeepDraft={finishDraft}
+              onDiscarded={() => { setGeneratedAssignment(null); setAssignmentGenerationStatus(""); }}
+            />
+          ) : activeTab === "quiz" ? (
             <div className="space-y-6">
               {/* Info Box */}
               <div className="bg-blue-50  border border-blue-200  rounded-lg p-4">
@@ -611,7 +585,7 @@ export default function AIAssistantModal({
                         }`}
                         disabled={isGenerating}
                       >
-                        <div className="text-2xl mb-1">📚</div>
+                        <div className="text-2xl mb-1"></div>
                         <div className="text-sm font-medium">Theoretical Based</div>
                       </button>
                       <button
@@ -624,7 +598,7 @@ export default function AIAssistantModal({
                         }`}
                         disabled={isGenerating}
                       >
-                        <div className="text-2xl mb-1">🎯</div>
+                        <div className="text-2xl mb-1"></div>
                         <div className="text-sm font-medium">Scenario Based</div>
                       </button>
                     </div>
@@ -760,48 +734,6 @@ export default function AIAssistantModal({
                     </div>
                   )}
 
-                  {/* Generated Quiz Display */}
-                  {generatedQuiz && (
-                    <div className="space-y-4">
-                      <div className="flex items-center justify-between">
-                        <h3 className="text-lg font-bold">Generated Quiz</h3>
-                        <Button
-                          label="Copy to Clipboard"
-                          color="success"
-                          small
-                          onClick={() => copyToClipboard(generatedQuiz.raw_text)}
-                        />
-                      </div>
-
-                      <div className="bg-gray-50  rounded-lg p-4 space-y-1">
-                        <p><strong>Total Questions:</strong> {generatedQuiz.total_questions}</p>
-                        <p><strong>Total Marks:</strong> {generatedQuiz.total_marks}</p>
-                        {generatedQuiz.marks_per_question && (
-                          <p><strong>Marks per Question:</strong> {generatedQuiz.marks_per_question}</p>
-                        )}
-                      </div>
-
-                      <div className="space-y-4 max-h-96 overflow-y-auto">
-                        {generatedQuiz.questions.map((q: any, idx: number) => (
-                          <div key={idx} className="bg-white  border  rounded-lg p-4">
-                            <p className="font-semibold mb-2">
-                              {q.question_number}. {q.question_text}
-                            </p>
-                            <div className="space-y-1 ml-4">
-                              {Object.entries(q.options).map(([key, value]: [string, any]) => (
-                                <p key={key} className={key === q.correct_answer ? "text-green-600  font-semibold" : ""}>
-                                  {key}. {value}
-                                </p>
-                              ))}
-                            </div>
-                            <p className="mt-2 text-sm text-green-600 ">
-                              <strong>Correct: {q.correct_answer}</strong>
-                            </p>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
                 </>
               )}
             </div>
@@ -914,7 +846,7 @@ export default function AIAssistantModal({
                         }`}
                         disabled={isGeneratingAssignment}
                       >
-                        <div className="text-2xl mb-1">📚</div>
+                        <div className="text-2xl mb-1"></div>
                         <div className="text-sm font-medium">Theoretical Based</div>
                       </button>
                       <button
@@ -927,7 +859,7 @@ export default function AIAssistantModal({
                         }`}
                         disabled={isGeneratingAssignment}
                       >
-                        <div className="text-2xl mb-1">🎯</div>
+                        <div className="text-2xl mb-1"></div>
                         <div className="text-sm font-medium">Scenario Based</div>
                       </button>
                     </div>
@@ -1027,33 +959,6 @@ export default function AIAssistantModal({
                     </div>
                   )}
 
-                  {/* Generated Assignment Display */}
-                  {generatedAssignment && (
-                    <div className="space-y-4">
-                      <div className="flex items-center justify-between">
-                        <h3 className="text-lg font-bold">Generated Assignment</h3>
-                      </div>
-
-                      <div className="bg-gray-50  rounded-lg p-4 space-y-1">
-                        <p><strong>Assignment ID:</strong> {generatedAssignment.assignment_id}</p>
-                        <p><strong>Total Questions:</strong> {generatedAssignment.total_questions}</p>
-                        <p><strong>Total Marks:</strong> {generatedAssignment.total_marks}</p>
-                        <p className="text-sm text-green-600  mt-2">
-                          ✅ Assignment file created and attached successfully!
-                        </p>
-                      </div>
-
-                      <div className="space-y-2 max-h-64 overflow-y-auto">
-                        {generatedAssignment.questions.map((q: any, idx: number) => (
-                          <div key={idx} className="bg-white  border  rounded-lg p-3">
-                            <p className="font-medium">
-                              {q.question_number}. {q.question_text}
-                            </p>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
                 </>
               )}
             </div>
@@ -1061,7 +966,7 @@ export default function AIAssistantModal({
             <div className="space-y-4">
               <div className="bg-blue-50  border border-blue-200  rounded-lg p-4">
                 <p className="text-sm text-blue-800 ">
-                  <strong>Note:</strong> Exam generation creates downloadable DOCX files directly and does not save to timeline.
+                  <strong>Note:</strong> Exam papers are downloaded as Word files for you only. They are not saved to the course or shown to students.
                 </p>
               </div>
 
@@ -1212,12 +1117,7 @@ export default function AIAssistantModal({
             </div>
           )}
         </div>
-
-        {/* Footer */}
-        <div className="border-t  p-4 flex justify-end">
-          <Button label="Close" color="white" onClick={onClose} />
-        </div>
       </div>
-    </div>
+    </CardBoxModal>
   );
 }

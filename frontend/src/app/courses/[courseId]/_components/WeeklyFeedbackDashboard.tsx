@@ -90,7 +90,7 @@ function TrendDot({ value }: { value: number }) {
   return (
     <div
       className={`w-3 h-3 rounded-full ${color} border-2 border-white  shrink-0`}
-      title={value > 0 ? `${value.toFixed(1)}★` : "No data"}
+      title={value > 0 ? `${value.toFixed(1)}` : "No data"}
     />
   );
 }
@@ -124,8 +124,7 @@ function WeekCard({ week }: { week: WeekSummary }) {
           {hasData ? (
             <>
               <span className="text-sm font-bold text-yellow-500 tabular-nums">
-                {week.avg_overall.toFixed(1)}★
-              </span>
+                {week.avg_overall.toFixed(1)}              </span>
               <ConfidencePill label={week.confidence_label} score={week.confidence_score} count={week.response_count} />
               <span className="text-gray-300  text-sm">{expanded ? "▲" : "▼"}</span>
             </>
@@ -156,7 +155,7 @@ function WeekCard({ week }: { week: WeekSummary }) {
             <div className="flex flex-wrap gap-1.5">
               {week.strengths.map((s) => (
                 <span key={s} className="text-[10px] bg-green-100  text-green-700  px-2 py-0.5 rounded-full">
-                  ✓ {s}
+                  {s}
                 </span>
               ))}
               {week.improvement_areas.map((a) => (
@@ -186,7 +185,7 @@ function WeekCard({ week }: { week: WeekSummary }) {
           {week.ai_summary && (
             <div className="bg-purple-50  border border-purple-100  rounded-lg p-2.5">
               <div className="text-[10px] font-bold text-purple-600  uppercase tracking-wide mb-1">
-                🤖 AI Teaching Insight
+                AI Teaching Insight
               </div>
               <p className="text-xs text-purple-800  leading-relaxed">{week.ai_summary}</p>
             </div>
@@ -232,7 +231,7 @@ export default function WeeklyFeedbackDashboard({ courseId, userRole }: Props) {
           { label: "Total Responses", value: data.total_responses,  color: "text-yellow-500" },
           { label: "Weeks with Data", value: data.weeks_with_data,  color: "text-green-600" },
           { label: "Avg Rating",
-            value: data.overall_avg > 0 ? `${data.overall_avg.toFixed(1)}★` : "—",
+            value: data.overall_avg > 0 ? `${data.overall_avg.toFixed(1)}` : "—",
             color: "text-purple-600" },
         ].map(({ label, value, color }) => (
           <div key={label} className="bg-gray-50  border  rounded-lg p-2.5 text-center">
@@ -254,7 +253,7 @@ export default function WeeklyFeedbackDashboard({ courseId, userRole }: Props) {
                 <div
                   key={w.week_start}
                   className="flex-1 flex items-end"
-                  title={`${w.week_label}: ${w.avg_overall > 0 ? `${w.avg_overall.toFixed(1)}★` : "No data"}`}
+                  title={`${w.week_label}: ${w.avg_overall > 0 ? `${w.avg_overall.toFixed(1)}` : "No data"}`}
                 >
                   <div
                     className={`w-full rounded-t ${color} min-h-[4px] transition-all`}

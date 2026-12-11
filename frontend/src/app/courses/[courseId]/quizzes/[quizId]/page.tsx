@@ -35,6 +35,7 @@ export default function QuizDetailPage() {
   const [quiz, setQuiz] = useState<Quiz | null>(null);
   const [course, setCourse] = useState<Course | null>(null);
   const [user, setUser] = useState<User | null>(null);
+  const [gradeError, setGradeError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [isEnrolled, setIsEnrolled] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -67,16 +68,14 @@ export default function QuizDetailPage() {
         setCourse(courseData);
         setQuiz(quizData);
 
-        // Check enrollment for students
+        // Check enrollment for students (kept in a local so the submission lookup below uses the fresh value)
+        let enrolledNow = true;
         if (userData.role === "Student") {
           const { fetchMyCourses } = await import("@/lib/api");
           const myCourses = await fetchMyCourses(1, 100);
-          const enrolled = myCourses.some((rc) => rc.course_id === courseId);
-          setIsEnrolled(enrolled);
-        } else {
-          // Faculty/Admin are "enrolled" for UI purposes
-          setIsEnrolled(true);
+          enrolledNow = myCourses.some((rc) => rc.course_id === courseId);
         }
+        setIsEnrolled(enrolledNow);
 
         if (userData.role === "Faculty") {
           if (courseData.instructor_id !== userData.id) {
@@ -93,7 +92,7 @@ export default function QuizDetailPage() {
         }
 
         // Only load student submission if enrolled
-        if (userData.role === "Student" && isEnrolled) {
+        if (userData.role === "Student" && enrolledNow) {
           try {
             const submission = await getStudentSubmissionForQuiz(quizId, userData.id);
             setStudentSubmission(submission);
@@ -181,17 +180,18 @@ export default function QuizDetailPage() {
 
   const handleGradeSubmission = async (submissionId: number) => {
     if (!quiz) return;
+    setGradeError(null);
     
     const gradeInput = gradeInputs[submissionId];
     if (!gradeInput || !gradeInput.total_score) {
-      alert("Please enter a score");
+      setGradeError("Enter a score.");
       return;
     }
 
     const scoreNum = parseFloat(gradeInput.total_score);
     const maxMarks = typeof quiz.total_marks === "string" ? parseFloat(quiz.total_marks) : quiz.total_marks;
     if (isNaN(scoreNum) || scoreNum < 0 || scoreNum > maxMarks) {
-      alert(`Score must be between 0 and ${maxMarks}`);
+      setGradeError(`The score must be between 0 and ${maxMarks}.`);
       return;
     }
 
@@ -245,7 +245,7 @@ export default function QuizDetailPage() {
       });
     } catch (err) {
       console.error("Failed to grade submission:", err);
-      alert(err instanceof ApiError ? err.message : "Failed to grade submission");
+      setGradeError(err instanceof ApiError ? err.message : "Couldn't save the score. Try again.");
     } finally {
       setGradingSubmissions((prev) => ({ ...prev, [submissionId]: false }));
     }
@@ -377,7 +377,7 @@ export default function QuizDetailPage() {
                               >
                                 <span className={isCorrect ? "text-green-600  font-semibold" : ""}>
                                   {option.option_text}
-                                  {isCorrect && " ✓"}
+                                  {isCorrect && " "}
                                 </span>
                               </div>
                             );
@@ -402,7 +402,7 @@ export default function QuizDetailPage() {
             <div className="space-y-4">
               <div className="p-4 bg-green-50  rounded-lg border-2 border-green-200 ">
                 <div className="flex items-center space-x-2 mb-2">
-                  <span className="text-green-600 text-xl">✓</span>
+                  <span className="text-green-600 text-xl"></span>
                   <span className="font-semibold text-lg">Submitted</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -466,7 +466,7 @@ export default function QuizDetailPage() {
                               ? "bg-green-100 text-green-800  "
                               : "bg-red-100 text-red-800  "
                           }`}>
-                            {isCorrect ? "✓ Correct" : "✗ Incorrect"}
+                            {isCorrect ? "Correct" : "Incorrect"}
                           </span>
                         </div>
                         <div className="space-y-2">
@@ -494,7 +494,7 @@ export default function QuizDetailPage() {
             <div className="space-y-4">
               <div className="p-4 bg-yellow-50  rounded-lg border-2 border-yellow-200 ">
                 <div className="flex items-center space-x-2 mb-2">
-                  <span className="text-yellow-600 text-xl">⚠</span>
+                  <span className="text-yellow-600 text-xl"></span>
                   <span className="font-semibold text-lg">Not Taken Yet</span>
                 </div>
                 {isEnrolled ? (
@@ -532,6 +532,7 @@ export default function QuizDetailPage() {
       {(user.role === "Faculty" || user.role === "Admin") && (
         <CardBox>
           <h3 className="font-semibold text-lg mb-4">Student Submissions</h3>
+          {gradeError && <p role="alert" className="mb-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900">{gradeError}</p>}
           <div className="space-y-3">
             {(() => {
               // Sort: ungraded submissions first, then graded

@@ -93,9 +93,9 @@ function CourseRow({
   const preview = lastMsg?.is_deleted
     ? "Message deleted"
     : lastMsg?.message_type === "file"
-    ? `📎 ${lastMsg.upload_name ?? lastMsg.content ?? "File"}`
+    ? `File: ${lastMsg.upload_name ?? lastMsg.content ?? "attachment"}`
     : lastMsg?.message_type === "announcement"
-    ? `📢 ${lastMsg.content}`
+    ? `Announcement: ${lastMsg.content}`
     : lastMsg?.content ?? "";
 
   const senderName = lastMsg?.sender_email?.split("@")[0] ?? "";
@@ -103,54 +103,31 @@ function CourseRow({
   return (
     <button
       onClick={onClick}
-      className={`w-full text-left px-4 py-3 flex items-start gap-3 hover:bg-gray-50  transition-colors border-b border-gray-100  last:border-0 group ${
-        hasNew ? "bg-indigo-50/60 " : ""
-      }`}
+      className={`flex min-h-14 w-full items-start gap-3 border-b border-gray-200 px-4 py-3 text-left last:border-0 hover:bg-gray-100 ${hasNew ? "bg-blue-50" : ""}`}
     >
-      {/* Course avatar */}
-      <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 font-bold text-sm text-white transition-transform group-hover:scale-105 ${
-        hasNew ? "bg-indigo-600 " : "bg-slate-400 "
-      }`}>
+      <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md border text-xs font-semibold ${hasNew ? "border-blue-600 bg-blue-600 text-white" : "border-gray-300 bg-gray-100 text-gray-800"}`} aria-hidden="true">
         {item.course_name.slice(0, 2).toUpperCase()}
       </div>
 
-      {/* Content */}
-      <div className="flex-1 min-w-0">
+      <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
-          <span className={`text-sm font-semibold truncate ${
-            hasNew ? "text-indigo-700 " : "text-gray-800 "
-          }`}>
-            {item.course_name}
+          <span className={`truncate text-sm ${hasNew ? "font-semibold text-ink" : "font-medium text-gray-900"}`}>{item.course_name}</span>
+          <span className="flex shrink-0 items-center gap-2 text-xs text-gray-700">
+            {item.online > 0 && <span>{item.online} online</span>}
+            {lastMsg && <span className="whitespace-nowrap">{relativeTime(lastMsg.created_at)}</span>}
           </span>
-          <div className="flex items-center gap-1.5 shrink-0">
-            {item.online > 0 && (
-              <span className="text-[10px] text-green-600  flex items-center gap-0.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-green-500  animate-pulse" />
-                {item.online}
-              </span>
-            )}
-            {lastMsg && (
-              <span className="text-[10px] text-gray-500  whitespace-nowrap">
-                {relativeTime(lastMsg.created_at)}
-              </span>
-            )}
-          </div>
         </div>
-
         {preview ? (
-          <p className="text-xs text-gray-500  truncate mt-0.5">
+          <p className="mt-0.5 truncate text-xs text-gray-700">
             {senderName && <span className="font-medium">{senderName}: </span>}
             {preview}
           </p>
         ) : (
-          <p className="text-xs text-gray-500  mt-0.5 italic">No messages yet</p>
+          <p className="mt-0.5 text-xs text-gray-700">No messages yet</p>
         )}
       </div>
 
-      {/* Unread dot */}
-      {hasNew && (
-        <div className="w-2.5 h-2.5 rounded-full bg-indigo-500  shrink-0 mt-1.5 shadow-sm shadow-indigo-300" />
-      )}
+      {hasNew && <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-blue-600" aria-label="New messages" />}
     </button>
   );
 }
@@ -166,26 +143,18 @@ interface Toast {
 
 function ToastNotification({ toast, onDismiss, onGo }: { toast: Toast; onDismiss: () => void; onGo: () => void }) {
   useEffect(() => {
-    const t = setTimeout(onDismiss, 5000);
+    const t = setTimeout(onDismiss, 6000);
     return () => clearTimeout(t);
   }, [onDismiss]);
 
   return (
-    <div className="flex items-start gap-3 bg-white  border border-indigo-200  rounded-2xl shadow-xl p-3.5 max-w-xs w-full animate-slide-in">
-      <div className="w-9 h-9 rounded-xl bg-indigo-600  flex items-center justify-center text-white font-bold text-sm shrink-0">
-        {toast.courseName.slice(0, 2).toUpperCase()}
+    <div role="status" className="flex w-full max-w-xs animate-fade-in items-start gap-3 rounded-lg border border-gray-300 bg-white p-3 shadow-md">
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-xs font-semibold text-ink">{toast.courseName}</p>
+        <p className="mt-0.5 line-clamp-2 text-xs text-gray-800">{toast.message}</p>
+        <button onClick={onGo} className="mt-1 min-h-8 text-xs font-semibold text-blue-700 underline">Open chat</button>
       </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-xs font-bold text-indigo-700  truncate">{toast.courseName}</p>
-        <p className="text-xs text-gray-600  mt-0.5 line-clamp-2">{toast.message}</p>
-        <button
-          onClick={onGo}
-          className="mt-1.5 text-[11px] font-semibold text-indigo-600  hover:underline"
-        >
-          Open chat →
-        </button>
-      </div>
-      <button onClick={onDismiss} className="text-gray-500  hover:text-gray-600  text-sm shrink-0 mt-0.5">✕</button>
+      <button onClick={onDismiss} aria-label="Dismiss notification" className="flex h-8 w-8 shrink-0 items-center justify-center text-gray-700 hover:text-ink">×</button>
     </div>
   );
 }
@@ -209,7 +178,7 @@ export default function FloatingChatWidget() {
   const pushToast = useCallback((item: ChatroomSummaryItem, msg: string) => {
     const id = ++toastIdRef.current;
     setToasts(t => [...t.slice(-2), { id, courseId: item.course_id, courseName: item.course_name, message: msg }]);
-    showBrowserNotif(`💬 ${item.course_name}`, msg, item.course_id, router);
+    showBrowserNotif(item.course_name, msg, item.course_id, router);
   }, [router]);
 
   const poll = useCallback(async () => {
@@ -229,7 +198,7 @@ export default function FloatingChatWidget() {
           const preview = lm.message_type === "file"
             ? `${sender} shared a file`
             : lm.is_announcement
-            ? `📢 ${lm.content?.slice(0, 80)}`
+            ? `Announcement: ${lm.content?.slice(0, 80)}`
             : `${sender}: ${lm.content?.slice(0, 80)}`;
           pushToast(item, preview ?? "New message");
         }
@@ -284,8 +253,7 @@ export default function FloatingChatWidget() {
 
   return (
     <>
-      {/* ── Toast stack (bottom-right, above FAB) ─────────────────────────── */}
-      <div className="fixed bottom-24 right-4 z-[9998] flex flex-col gap-2 items-end pointer-events-none">
+      <div className="pointer-events-none fixed bottom-20 right-3 z-[9998] flex flex-col items-end gap-2 sm:right-4">
         {toasts.map(t => (
           <div key={t.id} className="pointer-events-auto">
             <ToastNotification
@@ -297,135 +265,71 @@ export default function FloatingChatWidget() {
         ))}
       </div>
 
-      {/* ── Floating button + panel wrapper ───────────────────────────────── */}
-      <div ref={panelRef} className="fixed bottom-5 right-5 z-[9999] flex flex-col items-end gap-3">
-
-        {/* Panel */}
+      <div ref={panelRef} className="fixed bottom-3 right-3 z-[9999] flex flex-col items-end gap-2 sm:bottom-4 sm:right-4">
         {open && (
-          <div className="w-80 max-w-[calc(100vw-2.5rem)] bg-white  rounded-3xl shadow-2xl border border-gray-200  overflow-hidden flex flex-col"
-            style={{ maxHeight: "min(520px, calc(100vh - 120px))" }}>
-
-            {/* Panel header */}
-            <div className="px-4 py-3.5 bg-indigo-600  ">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h2 className="text-sm font-bold text-white">Course Chatrooms</h2>
-                  <p className="text-xs text-indigo-200 mt-0.5">
-                    {totalOnline > 0 ? `${totalOnline} people online` : "No one online"}
-                    {totalUnread > 0 && ` · ${totalUnread} new`}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] text-indigo-300 bg-indigo-700/60 rounded-full px-2 py-0.5">
-                    Alt+C
-                  </span>
-                  <button onClick={() => setOpen(false)}
-                    className="w-7 h-7 rounded-full bg-indigo-500/30 hover:bg-indigo-500/50 text-white flex items-center justify-center text-sm transition-colors">
-                    ✕
-                  </button>
-                </div>
+          <div
+            role="dialog"
+            aria-label="Course chats"
+            className="flex w-80 max-w-[calc(100vw-1.5rem)] animate-fade-in flex-col overflow-hidden rounded-xl border border-gray-300 bg-white shadow-lg"
+            style={{ maxHeight: "min(480px, calc(100dvh - 7rem))" }}
+          >
+            <div className="flex items-start justify-between gap-2 border-b border-gray-200 px-4 py-3">
+              <div>
+                <h2 className="text-base font-semibold">Course chats</h2>
+                <p className="text-xs text-gray-700">
+                  {totalOnline > 0 ? `${totalOnline} online` : "No one online"}
+                  {totalUnread > 0 && ` · ${totalUnread} with new messages`}
+                </p>
               </div>
-
-              {/* Request notification permission if not granted */}
-              {typeof window !== "undefined" && "Notification" in window && Notification.permission === "default" && (
-                <button
-                  onClick={() => Notification.requestPermission().then(p => { notifPermission = p; })}
-                  className="mt-2.5 w-full flex items-center gap-2 px-3 py-2 bg-white/10 hover:bg-white/20 rounded-xl text-xs text-white transition-colors"
-                >
-                  <span className="text-base">🔔</span>
-                  <span>Enable browser notifications</span>
-                </button>
-              )}
+              <button onClick={() => setOpen(false)} aria-label="Close course chats" className="flex h-11 w-11 items-center justify-center text-gray-700 hover:text-ink">×</button>
             </div>
 
-            {/* Course list */}
-            <div className="overflow-y-auto flex-1">
+            {typeof window !== "undefined" && "Notification" in window && Notification.permission === "default" && (
+              <button
+                onClick={() => Notification.requestPermission().then(p => { notifPermission = p; })}
+                className="min-h-11 border-b border-gray-200 px-4 py-2 text-left text-sm font-semibold text-blue-700 underline"
+              >
+                Turn on desktop notifications
+              </button>
+            )}
+
+            <div className="flex-1 overflow-y-auto">
               {loading ? (
-                <div className="flex items-center justify-center h-24 gap-2">
-                  <div className="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin" />
-                  <span className="text-xs text-gray-500 ">Loading chatrooms…</span>
-                </div>
+                <p className="px-4 py-6 text-sm text-gray-700" role="status">Loading chats…</p>
               ) : items.length === 0 ? (
-                <div className="flex flex-col items-center justify-center h-32 gap-2">
-                  <span className="text-3xl">💬</span>
-                  <p className="text-xs text-gray-500  text-center px-4">
-                    No chatrooms yet. Enroll in a course to start chatting.
-                  </p>
-                </div>
+                <p className="px-4 py-6 text-sm text-gray-700">No chats yet. Each course you are part of has its own chat.</p>
               ) : (
                 items.map(item => (
-                  <CourseRow
-                    key={item.course_id}
-                    item={item}
-                    hasNew={getUnreadSince(item)}
-                    onClick={() => goToChat(item.course_id)}
-                  />
+                  <CourseRow key={item.course_id} item={item} hasNew={getUnreadSince(item)} onClick={() => goToChat(item.course_id)} />
                 ))
               )}
             </div>
 
-            {/* Footer hint */}
-            <div className="px-4 py-2.5 border-t border-gray-100  bg-gray-50 ">
-              <p className="text-[10px] text-gray-500  text-center">
-                Click a course to open its chatroom · Updates every 30s
-              </p>
-            </div>
+            <p className="border-t border-gray-200 px-4 py-2 text-xs text-gray-700">Updates every 30 seconds. Alt+C opens this from anywhere.</p>
           </div>
         )}
 
-        {/* FAB button */}
         <button
           onClick={() => setOpen(v => !v)}
-          title="Course Chatrooms (Alt+C)"
-          className={`relative w-14 h-14 rounded-full shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center text-white ${
-            open
-              ? "bg-violet-600  scale-95"
-              : "bg-indigo-600  hover:bg-indigo-700  hover:scale-110"
-          }`}
+          aria-expanded={open}
+          aria-label={totalUnread > 0 ? `Course chats, ${totalUnread} with new messages` : "Course chats"}
+          title="Course chats (Alt+C)"
+          className="relative flex h-12 w-12 items-center justify-center rounded-full border border-blue-800 bg-blue-600 text-white hover:bg-blue-700"
         >
-          {/* Chat icon */}
-          {open ? (
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            {open ? (
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          ) : (
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-            </svg>
-          )}
-
-          {/* Unread badge */}
+            ) : (
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+            )}
+          </svg>
           {!open && totalUnread > 0 && (
-            <span className="absolute -top-1 -right-1 min-w-[20px] h-5 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center px-1 shadow-md animate-pulse">
+            <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full border border-white bg-red-600 px-1 text-xs font-semibold text-white">
               {totalUnread > 9 ? "9+" : totalUnread}
             </span>
           )}
-
-          {/* Online pulse ring when someone is online */}
-          {!open && totalOnline > 0 && totalUnread === 0 && (
-            <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 bg-green-500 rounded-full border-2 border-white " />
-          )}
         </button>
-
-        {/* Keyboard shortcut tooltip (shown briefly on first load) */}
-        {!open && (
-          <div className="absolute bottom-16 right-0 pointer-events-none">
-            <span className="text-[10px] text-gray-500  bg-white  border border-gray-200  rounded-full px-2 py-1 shadow whitespace-nowrap opacity-0 group-hover:opacity-100">
-              Alt+C
-            </span>
-          </div>
-        )}
       </div>
-
-      {/* Slide-in animation */}
-      <style>{`
-        @keyframes slide-in {
-          from { opacity: 0; transform: translateY(10px) scale(0.97); }
-          to   { opacity: 1; transform: translateY(0)    scale(1); }
-        }
-        .animate-slide-in { animation: slide-in 0.2s ease-out; }
-      `}</style>
     </>
   );
 }

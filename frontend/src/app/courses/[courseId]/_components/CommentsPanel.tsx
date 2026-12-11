@@ -110,7 +110,7 @@ export default function CommentsPanel({ uploadId, currentUserId, userRole }: Com
       {/* Header */}
       <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
         <h3 className="text-sm font-semibold text-gray-700 ">
-          💬 Comments {total > 0 && <span className="text-gray-500  font-normal">({total})</span>}
+          Comments {total > 0 && <span className="text-gray-500  font-normal">({total})</span>}
         </h3>
         <div className="flex items-center gap-2">
           {/* Sort */}
@@ -128,7 +128,7 @@ export default function CommentsPanel({ uploadId, currentUserId, userRole }: Com
             onClick={handleAISummary}
             className="text-xs px-2.5 py-1 rounded-lg bg-purple-100  text-purple-700  hover:bg-purple-200  transition font-medium"
           >
-            ✨ AI Summary
+            AI Summary
           </button>
         </div>
       </div>
@@ -137,8 +137,8 @@ export default function CommentsPanel({ uploadId, currentUserId, userRole }: Com
       {showSummary && (
         <div className="mb-4 p-3 rounded-lg bg-purple-50  border border-purple-200 ">
           <div className="flex items-center justify-between mb-1.5">
-            <span className="text-xs font-semibold text-purple-700 ">✨ AI Discussion Summary</span>
-            <button onClick={() => setShowSummary(false)} className="text-purple-400 hover:text-purple-600 text-xs">✕</button>
+            <span className="text-xs font-semibold text-purple-700 ">AI Discussion Summary</span>
+            <button onClick={() => setShowSummary(false)} className="text-purple-400 hover:text-purple-600 text-xs">Hide</button>
           </div>
           {summaryLoading ? (
             <div className="animate-pulse space-y-1.5">
@@ -169,7 +169,7 @@ export default function CommentsPanel({ uploadId, currentUserId, userRole }: Com
         </div>
       ) : comments.length === 0 ? (
         <div className="py-8 text-center text-gray-500  text-sm">
-          <span className="block text-2xl mb-2">💬</span>
+          <span className="block text-2xl mb-2"></span>
           No comments yet. Be the first to share your thoughts!
         </div>
       ) : (

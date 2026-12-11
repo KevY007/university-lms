@@ -15,7 +15,7 @@ export default function AudioPlayer({ uploadId, name }: AudioPlayerProps) {
   return (
     <div className="rounded-xl border  bg-white  p-4 shadow-sm">
       <div className="flex items-center gap-3 mb-3">
-        <span className="text-2xl">🎵</span>
+        <span className="text-2xl"></span>
         <span className="text-sm font-medium truncate flex-1 ">{name}</span>
       </div>
       {error ? (

@@ -25,6 +25,7 @@ export default function CreateAssignmentModal({
   const isEdit = !!assignment;
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [removeFile, setRemoveFile] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const handleSubmit = async (values: {
     title: string;
@@ -36,6 +37,7 @@ export default function CreateAssignmentModal({
     is_coding_assignment: boolean;
     difficulty: string;
   }) => {
+    setSaveError(null);
     try {
       if (isEdit && assignment) {
         await updateAssignmentWithFile(
@@ -72,7 +74,7 @@ export default function CreateAssignmentModal({
       setRemoveFile(false);
     } catch (err) {
       console.error("Failed to save assignment:", err);
-      alert(err instanceof ApiError ? err.message : "Failed to save assignment");
+      setSaveError(err instanceof ApiError ? err.message : "Couldn't save the assignment. Try again.");
     }
   };
 
@@ -117,6 +119,7 @@ export default function CreateAssignmentModal({
           }}
         >
           <div className="px-1">
+          {saveError && <p role="alert" className="mb-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900">{saveError}</p>}
           <FormField label="Title" labelFor="title">
             {({ className }) => (
               <Field

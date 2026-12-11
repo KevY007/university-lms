@@ -136,8 +136,7 @@ export default function SubmitAssignmentModal({
             >
               {selectedFile ? (
                 <div className="flex items-center space-x-2">
-                  <span className="text-green-600 ">✓</span>
-                  <span className="text-sm">{selectedFile.name}</span>
+                  <span className="text-sm font-medium">{selectedFile.name}</span>
                   <span className="text-xs text-gray-500">
                     ({(selectedFile.size / 1024 / 1024).toFixed(2)} MB)
                   </span>
@@ -148,7 +147,7 @@ export default function SubmitAssignmentModal({
                   <span className="text-xs text-gray-500 ">
                     {assignment.requires_typed_plagiarism
                       ? "Accepted: .txt, .docx, .pdf"
-                      : "or drag and drop"}
+                      : "Any file type is accepted"}
                   </span>
                 </div>
               )}

@@ -158,7 +158,7 @@ export default function TakeQuizModal({
         {timeRemaining !== null && (
           <div className="mt-1 p-1.5 bg-blue-50  rounded">
             <div className="flex items-center space-x-2">
-              <span className="text-sm text-blue-600 ">⏰</span>
+              <span className="text-sm text-blue-600 "></span>
               <span className="text-sm font-semibold text-blue-600 ">
                 Time Remaining: {formatTime(timeRemaining)}
               </span>
@@ -178,7 +178,7 @@ export default function TakeQuizModal({
                 Question {index + 1} {question.marks && `(${question.marks} marks)`}
               </h4>
               {answers[question.id] && (
-                <span className="text-xs text-green-600 ">✓ Answered</span>
+                <span className="text-xs text-green-600 ">Answered</span>
               )}
             </div>
             <p className="mb-3 text-sm text-gray-700 ">{question.question_text}</p>

@@ -1,265 +1,208 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
-import { useParams, useRouter } from "next/navigation";
-import { fetchGradebook, GradebookData, GradebookColumn, fetchQuizPlagiarismReport, QuizPlagiarismReport } from "@/lib/api";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { useParams } from "next/navigation";
+import SectionMain from "../../../_components/Section/Main";
+import Button from "../../../_components/Button";
+import EmptyState from "../../../_components/EmptyState";
+import StatStrip from "../../../_components/StatStrip";
+import { SkeletonRows } from "../../../_components/Skeleton";
+import StatusChip from "../_components/StatusChip";
+import {
+  ApiError,
+  GradebookColumn,
+  GradebookData,
+  QuizPlagiarismReport,
+  fetchGradebook,
+  fetchQuizPlagiarismReport,
+} from "@/lib/api";
 
-function cellColor(pct: number | null): string {
-  if (pct === null) return "bg-gray-50  text-gray-500";
-  if (pct >= 80) return "bg-green-50  text-green-700 ";
-  if (pct >= 60) return "bg-yellow-50  text-yellow-700 ";
-  return "bg-red-50  text-red-700 ";
+function cellTone(pct: number | null): string {
+  if (pct === null) return "";
+  if (pct >= 80) return "bg-green-50 text-green-900";
+  if (pct >= 60) return "bg-yellow-50 text-yellow-900";
+  return "bg-red-50 text-red-900";
 }
 
 export default function GradebookPage() {
   const params = useParams();
-  const router = useRouter();
   const courseId = parseInt(params.courseId as string);
 
   const [data, setData] = useState<GradebookData | null>(null);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [plagReport, setPlagReport] = useState<QuizPlagiarismReport | null>(null);
-  const [plagLoading, setPlagLoading] = useState(false);
-  const [selectedQuizCol, setSelectedQuizCol] = useState<GradebookColumn | null>(null);
+  const [report, setReport] = useState<QuizPlagiarismReport | null>(null);
+  const [checking, setChecking] = useState<GradebookColumn | null>(null);
+  const [checkError, setCheckError] = useState<string | null>(null);
+  const [reportFor, setReportFor] = useState<GradebookColumn | null>(null);
 
   useEffect(() => {
-    (async () => {
-      try {
-        setLoading(true);
-        const gb = await fetchGradebook(courseId);
-        setData(gb);
-      } catch (e: any) {
-        setError(e.message || "Failed to load gradebook");
-      } finally {
-        setLoading(false);
-      }
-    })();
+    fetchGradebook(courseId)
+      .then(setData)
+      .catch((e) => setError(e instanceof ApiError ? e.message : "Couldn't load the gradebook."));
   }, [courseId]);
 
-  const exportCSV = () => {
+  function exportCSV() {
     if (!data) return;
+    const q = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
     const headers = ["Student", "Email", ...data.columns.map((c) => `${c.title} (/${c.total_marks})`), "Overall %"];
     const rows = data.rows.map((r) => [
       r.student.name,
       r.student.email,
       ...data.columns.map((c) => {
         const g = r.grades[c.id];
-        return g?.score !== null && g?.score !== undefined ? g.score.toString() : "—";
+        return g?.score !== null && g?.score !== undefined ? g.score : "";
       }),
-      r.overall_pct !== null ? `${r.overall_pct}%` : "—",
+      r.overall_pct !== null ? r.overall_pct : "",
     ]);
-    const csv = [headers, ...rows].map((row) => row.map((v) => `"${v}"`).join(",")).join("\n");
-    const blob = new Blob([csv], { type: "text/csv" });
-    const url = URL.createObjectURL(blob);
+    const csv = [headers, ...rows].map((row) => row.map(q).join(",")).join("\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     const a = document.createElement("a");
     a.href = url;
     a.download = `gradebook_course_${courseId}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-  };
+  }
 
-  const runPlagiarismCheck = async (col: GradebookColumn) => {
+  async function runCollusionCheck(col: GradebookColumn) {
     if (col.type !== "quiz") return;
-    const quizId = parseInt(col.id.replace("q_", ""));
-    setPlagLoading(true);
-    setSelectedQuizCol(col);
-    setPlagReport(null);
+    setChecking(col);
+    setReportFor(col);
+    setReport(null);
+    setCheckError(null);
     try {
-      const report = await fetchQuizPlagiarismReport(quizId, 0.75);
-      setPlagReport(report);
-    } catch (e: any) {
-      alert(e.message || "Plagiarism check failed");
+      setReport(await fetchQuizPlagiarismReport(parseInt(col.id.replace("q_", "")), 0.75));
+    } catch (e) {
+      setCheckError(e instanceof ApiError ? e.message : "The collusion check failed.");
     } finally {
-      setPlagLoading(false);
+      setChecking(null);
     }
-  };
+  }
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="text-gray-500 ">Loading gradebook…</div>
+  const header = (
+    <div className="mb-6">
+      <Link href={`/courses/${courseId}?tab=insights`} className="text-sm font-semibold text-blue-700 underline">← Back to the course</Link>
+      <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
+        <h1 className="text-3xl font-semibold">Gradebook</h1>
+        {data && data.rows.length > 0 && <Button label="Export CSV" color="white" small onClick={exportCSV} />}
       </div>
-    );
-  }
+    </div>
+  );
 
-  if (error) {
-    return (
-      <div className="p-6 text-red-600 ">{error}</div>
-    );
-  }
+  if (error) return <SectionMain>{header}<p role="alert" className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900">{error}</p></SectionMain>;
+  if (!data) return <SectionMain>{header}<SkeletonRows rows={6} /></SectionMain>;
 
-  if (!data) return null;
-
-  const assignmentCols = data.columns.filter((c) => c.type === "assignment");
-  const quizCols = data.columns.filter((c) => c.type === "quiz");
+  const withScore = data.rows.filter((r) => r.overall_pct !== null);
+  const classAvg = withScore.length ? Math.round(withScore.reduce((s, r) => s + (r.overall_pct ?? 0), 0) / withScore.length) : null;
 
   return (
-    <div className="p-4 md:p-6 space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <button
-            onClick={() => router.back()}
-            className="text-sm text-blue-600  hover:underline mb-1 block"
-          >
-            ← Back to Course
-          </button>
-          <h1 className="text-2xl font-bold text-gray-800 ">Gradebook</h1>
-          <p className="text-sm text-gray-500 ">
-            {data.rows.length} students · {data.columns.length} assessments
-          </p>
-        </div>
-        <button
-          onClick={exportCSV}
-          className="bg-green-600 hover:bg-green-700 text-white text-sm px-4 py-2 rounded shadow"
-        >
-          Export CSV
-        </button>
-      </div>
+    <SectionMain>
+      {header}
+      <StatStrip
+        stats={[
+          { label: "Students", value: data.rows.length },
+          { label: "Assignments", value: data.columns.filter((c) => c.type === "assignment").length },
+          { label: "Quizzes", value: data.columns.filter((c) => c.type === "quiz").length },
+          { label: "Class average", value: classAvg !== null ? `${classAvg}%` : "—", hint: classAvg === null ? "Nothing marked yet" : undefined },
+        ]}
+      />
 
-      {/* Summary cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="bg-white  rounded-lg border border-gray-200  p-3 text-center">
-          <div className="text-2xl font-bold text-blue-600">{data.rows.length}</div>
-          <div className="text-xs text-gray-500 ">Students</div>
-        </div>
-        <div className="bg-white  rounded-lg border border-gray-200  p-3 text-center">
-          <div className="text-2xl font-bold text-purple-600">{assignmentCols.length}</div>
-          <div className="text-xs text-gray-500 ">Assignments</div>
-        </div>
-        <div className="bg-white  rounded-lg border border-gray-200  p-3 text-center">
-          <div className="text-2xl font-bold text-orange-600">{quizCols.length}</div>
-          <div className="text-xs text-gray-500 ">Quizzes</div>
-        </div>
-        <div className="bg-white  rounded-lg border border-gray-200  p-3 text-center">
-          <div className="text-2xl font-bold text-green-600">
-            {data.rows.length > 0
-              ? Math.round(data.rows.filter((r) => r.overall_pct !== null).reduce((s, r) => s + (r.overall_pct ?? 0), 0) / Math.max(data.rows.filter((r) => r.overall_pct !== null).length, 1))
-              : 0}%
-          </div>
-          <div className="text-xs text-gray-500 ">Class Avg</div>
-        </div>
-      </div>
-
-      {/* Grade Table */}
-      <div className="bg-white  rounded-lg border border-gray-200  overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-gray-50 ">
+      {data.rows.length === 0 || data.columns.length === 0 ? (
+        <EmptyState title={data.rows.length === 0 ? "No students enrolled yet" : "Nothing to grade yet"}>
+          {data.rows.length === 0 ? "Grades appear here once students are enrolled and have work." : "Publish an assignment or quiz and marks will build up here."}
+        </EmptyState>
+      ) : (
+        <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
+          <table className="w-full text-sm [&_tr]:table-row! [&_td]:table-cell! [&_thead]:table-header-group! [&_tr]:border-0!">
+            <thead>
               <tr>
-                <th className="px-4 py-3 text-left font-semibold text-gray-700  sticky left-0 bg-gray-50  z-10 min-w-[180px]">
-                  Student
-                </th>
+                <th scope="col" className="sticky left-0 z-10 min-w-48 bg-white px-4 py-3 text-left">Student</th>
                 {data.columns.map((col) => (
-                  <th key={col.id} className="px-3 py-3 text-center font-medium text-gray-600  min-w-[110px]">
-                    <div className="flex flex-col items-center gap-1">
-                      <span className={`text-xs px-1.5 py-0.5 rounded font-semibold ${col.type === "assignment" ? "bg-purple-100 text-purple-700  " : "bg-orange-100 text-orange-700  "}`}>
-                        {col.type === "assignment" ? "A" : "Q"}
-                      </span>
-                      <span className="text-xs leading-tight text-center max-w-[100px]">{col.title}</span>
-                      {col.difficulty && (
-                        <span className="text-xs text-gray-500 ">{col.difficulty}</span>
-                      )}
-                      <span className="text-xs text-gray-500">/{col.total_marks}</span>
-                      {col.type === "quiz" && (
-                        <button
-                          onClick={() => runPlagiarismCheck(col)}
-                          className="text-xs text-blue-600  hover:underline"
-                        >
-                          Collusion check
-                        </button>
-                      )}
-                    </div>
+                  <th key={col.id} scope="col" className="min-w-28 px-3 py-3 text-center align-bottom">
+                    <span className="block text-xs font-normal normal-case text-gray-700">{col.type === "assignment" ? "Assignment" : "Quiz"}{col.difficulty ? ` · ${col.difficulty}` : ""}</span>
+                    <span className="block max-w-32 text-sm normal-case leading-tight text-ink">{col.title}</span>
+                    <span className="block text-xs font-normal normal-case text-gray-700">out of {col.total_marks}</span>
+                    {col.type === "quiz" && (
+                      <button type="button" onClick={() => runCollusionCheck(col)} disabled={checking?.id === col.id} className="mt-1 min-h-8 text-xs font-semibold normal-case text-blue-700 underline">
+                        {checking?.id === col.id ? "Checking…" : "Check for collusion"}
+                      </button>
+                    )}
                   </th>
                 ))}
-                <th className="px-4 py-3 text-center font-semibold text-gray-700  min-w-[80px]">Overall</th>
+                <th scope="col" className="min-w-24 px-4 py-3 text-center">Overall</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100 ">
-              {data.rows.length === 0 ? (
-                <tr>
-                  <td colSpan={data.columns.length + 2} className="px-4 py-8 text-center text-gray-500 ">
-                    No students enrolled.
-                  </td>
-                </tr>
-              ) : (
-                data.rows.map((row) => (
-                  <tr key={row.student.id} className="hover:bg-gray-50 ">
-                    <td className="px-4 py-2 sticky left-0 bg-white  hover:bg-gray-50  z-10">
-                      <div className="font-medium text-gray-800 ">{row.student.name}</div>
-                      <div className="text-xs text-gray-500 ">{row.student.email}</div>
-                    </td>
-                    {data.columns.map((col) => {
-                      const g = row.grades[col.id];
-                      return (
-                        <td key={col.id} className={`px-3 py-2 text-center ${cellColor(g?.pct ?? null)}`}>
-                          {g?.submitted ? (
-                            g.score !== null && g.score !== undefined ? (
-                              <div>
-                                <div className="font-semibold">{g.score}</div>
-                                <div className="text-xs opacity-75">{g.pct}%</div>
-                              </div>
-                            ) : (
-                              <span className="text-xs italic">Submitted</span>
-                            )
+            <tbody>
+              {data.rows.map((row) => (
+                <tr key={row.student.id}>
+                  <th scope="row" className="sticky left-0 z-10 bg-white px-4 py-2 text-left font-normal">
+                    <span className="block font-medium">{row.student.name}</span>
+                    <span className="block text-xs text-gray-700">{row.student.email}</span>
+                  </th>
+                  {data.columns.map((col) => {
+                    const g = row.grades[col.id];
+                    return (
+                      <td key={col.id} className={`px-3 py-2 text-center tabular-nums ${cellTone(g?.pct ?? null)}`}>
+                        {g?.submitted ? (
+                          g.score !== null && g.score !== undefined ? (
+                            <><span className="font-semibold">{g.score}</span><span className="block text-xs">{g.pct}%</span></>
                           ) : (
-                            <span className="text-gray-300 ">—</span>
-                          )}
-                        </td>
-                      );
-                    })}
-                    <td className={`px-4 py-2 text-center font-bold ${cellColor(row.overall_pct)}`}>
-                      {row.overall_pct !== null ? `${row.overall_pct}%` : "—"}
-                    </td>
-                  </tr>
-                ))
-              )}
+                            <span className="text-xs">Awaiting mark</span>
+                          )
+                        ) : (
+                          <span className="text-gray-700" aria-label="Not submitted">—</span>
+                        )}
+                      </td>
+                    );
+                  })}
+                  <td className={`px-4 py-2 text-center font-semibold tabular-nums ${cellTone(row.overall_pct)}`}>{row.overall_pct !== null ? `${row.overall_pct}%` : "—"}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
-      </div>
+      )}
 
-      {/* Plagiarism Report Panel */}
-      {(plagLoading || plagReport) && (
-        <div className="bg-white  border border-gray-200  rounded-lg p-4">
-          <h2 className="text-lg font-semibold text-gray-800  mb-2">
-            Collusion Report — {selectedQuizCol?.title}
-          </h2>
-          {plagLoading && <p className="text-gray-500 ">Analysing answer patterns…</p>}
-          {plagReport && (
+      {reportFor && (
+        <section className="mt-8" aria-labelledby="collusion-h" aria-live="polite">
+          <h2 id="collusion-h" className="text-xl font-semibold">Collusion check: {reportFor.title}</h2>
+          {checking && <p className="mt-2 text-sm text-gray-700">Comparing answer patterns…</p>}
+          {checkError && <p role="alert" className="mt-2 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900">{checkError}</p>}
+          {report && (
             <>
-              <p className="text-sm text-gray-500  mb-3">
-                {plagReport.total_submissions} submissions · {plagReport.total_questions} questions · threshold {plagReport.threshold_pct}%
+              <p className="mt-1 text-sm text-gray-700">
+                {report.total_submissions} submissions, {report.total_questions} questions. Pairs of students whose answers match at least {report.threshold_pct}% are listed. A match is a reason to look, not proof.
               </p>
-              {plagReport.flagged_pairs.length === 0 ? (
-                <div className="text-green-600  font-medium">No suspicious pairs found.</div>
+              {report.flagged_pairs.length === 0 ? (
+                <p className="mt-3"><StatusChip tone="success">No suspicious pairs found</StatusChip></p>
               ) : (
-                <table className="w-full text-sm">
-                  <thead className="bg-gray-50 ">
-                    <tr>
-                      <th className="px-3 py-2 text-left text-gray-600 ">Student A (ID)</th>
-                      <th className="px-3 py-2 text-left text-gray-600 ">Student B (ID)</th>
-                      <th className="px-3 py-2 text-right text-gray-600 ">Similarity</th>
-                      <th className="px-3 py-2 text-right text-gray-600 ">Matching / Compared</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100 ">
-                    {plagReport.flagged_pairs.map((pair, i) => (
-                      <tr key={i} className={pair.similarity >= 90 ? "bg-red-50 " : "bg-yellow-50 "}>
-                        <td className="px-3 py-2 text-gray-700 ">#{pair.student_a}</td>
-                        <td className="px-3 py-2 text-gray-700 ">#{pair.student_b}</td>
-                        <td className="px-3 py-2 text-right font-bold text-red-600 ">{pair.similarity}%</td>
-                        <td className="px-3 py-2 text-right text-gray-500 ">{pair.matching_answers}/{pair.total_compared}</td>
+                <div className="mt-3 overflow-x-auto rounded-lg border border-gray-200 bg-white">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr>
+                        <th className="px-3 py-2 text-left">Student A</th>
+                        <th className="px-3 py-2 text-left">Student B</th>
+                        <th className="px-3 py-2 text-right">Answers matching</th>
+                        <th className="px-3 py-2 text-right">Similarity</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {report.flagged_pairs.map((pair, i) => (
+                        <tr key={i}>
+                          <td data-label="Student A" className="px-3 py-2">#{pair.student_a}</td>
+                          <td data-label="Student B" className="px-3 py-2">#{pair.student_b}</td>
+                          <td data-label="Answers matching" className="px-3 py-2 text-right tabular-nums">{pair.matching_answers} of {pair.total_compared}</td>
+                          <td data-label="Similarity" className={`px-3 py-2 text-right font-semibold tabular-nums ${pair.similarity >= 90 ? "text-red-800" : "text-yellow-900"}`}>{pair.similarity}%</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
             </>
           )}
-        </div>
+        </section>
       )}
-    </div>
+    </SectionMain>
   );
 }

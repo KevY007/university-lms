@@ -104,7 +104,7 @@ export default function CourseAuditPanel({ courseId }: Props) {
                 : "border-transparent text-gray-500 hover:text-gray-700"
             }`}
           >
-            {t === "logs" ? "📋 Activity Log" : "👥 Student Summary"}
+            {t === "logs" ? "Activity Log" : "Student Summary"}
           </button>
         ))}
       </div>

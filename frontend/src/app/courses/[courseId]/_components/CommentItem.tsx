@@ -1,5 +1,6 @@
 "use client";
 
+import ConfirmDialog from "./ConfirmDialog";
 import { useState } from "react";
 import {
   CommentResponse,
@@ -84,6 +85,7 @@ export default function CommentItem({
   const [replies, setReplies] = useState<CommentResponse[]>(comment.replies ?? []);
   const [replyCount, setReplyCount] = useState(comment.reply_count);
   const [err, setErr] = useState("");
+  const [confirmDel, setConfirmDel] = useState(false);
 
   const isOwn = localComment.author_id === currentUserId;
   const canManage = userRole === "Faculty" || userRole === "Admin";
@@ -98,7 +100,6 @@ export default function CommentItem({
   };
 
   const handleDelete = async () => {
-    if (!confirm("Delete this comment?")) return;
     try {
       await deleteComment(localComment.id);
       onDelete(localComment.id);
@@ -140,13 +141,11 @@ export default function CommentItem({
   };
 
   const handleReport = async () => {
-    const reason = prompt("Reason for reporting (optional):");
-    if (reason === null) return;
     try {
-      await reportComment(localComment.id, reason || undefined);
-      alert("Reported. Thank you.");
+      await reportComment(localComment.id);
+      setErr("Reported. Thank you.");
     } catch (e) {
-      alert(e instanceof ApiError ? e.message : "Could not report");
+      setErr(e instanceof ApiError ? e.message : "Could not report");
     }
     setShowMenu(false);
   };
@@ -172,12 +171,12 @@ export default function CommentItem({
           <RoleBadge role={localComment.author_role} />
           {localComment.is_pinned && (
             <span className="text-[10px] bg-amber-100 text-amber-700   px-1.5 py-0.5 rounded font-semibold">
-              📌 Pinned
+              Pinned
             </span>
           )}
           {localComment.is_highlighted && (
             <span className="text-[10px] bg-green-100 text-green-700   px-1.5 py-0.5 rounded font-semibold">
-              ✅ Answered
+              Answered
             </span>
           )}
           <span className="text-xs text-gray-500  ml-auto shrink-0">
@@ -227,7 +226,7 @@ export default function CommentItem({
                   : "text-gray-500  hover:text-blue-600 "
               }`}
             >
-              <span>{localComment.user_has_liked ? "👍" : "👍"}</span>
+              <span>{localComment.user_has_liked ? "" : ""}</span>
               <span>{localComment.like_count > 0 ? localComment.like_count : ""}</span>
             </button>
 
@@ -268,14 +267,14 @@ export default function CommentItem({
                           onClick={() => { setEditing(true); setShowMenu(false); }}
                           className="w-full text-left px-3 py-1.5 text-xs hover:bg-gray-50  text-gray-700 "
                         >
-                          ✏️ Edit
+                          Edit
                         </button>
                       )}
                       <button
-                        onClick={handleDelete}
+                        onClick={() => { setConfirmDel(true); setShowMenu(false); }}
                         className="w-full text-left px-3 py-1.5 text-xs hover:bg-gray-50  text-red-600 "
                       >
-                        🗑️ Delete
+                        Delete
                       </button>
                     </>
                   )}
@@ -283,17 +282,17 @@ export default function CommentItem({
                     <>
                       {depth === 0 && (
                         <button onClick={handlePin} className="w-full text-left px-3 py-1.5 text-xs hover:bg-gray-50  text-amber-600 ">
-                          {localComment.is_pinned ? "📌 Unpin" : "📌 Pin"}
+                          {localComment.is_pinned ? "Unpin" : "Pin"}
                         </button>
                       )}
                       <button onClick={handleHighlight} className="w-full text-left px-3 py-1.5 text-xs hover:bg-gray-50  text-green-600 ">
-                        {localComment.is_highlighted ? "✅ Un-answer" : "✅ Mark Answered"}
+                        {localComment.is_highlighted ? "Un-answer" : "Mark Answered"}
                       </button>
                     </>
                   )}
                   {!isOwn && (
                     <button onClick={handleReport} className="w-full text-left px-3 py-1.5 text-xs hover:bg-gray-50  text-gray-500 ">
-                      🚩 Report
+                      Report
                     </button>
                   )}
                   <button onClick={() => setShowMenu(false)} className="w-full text-left px-3 py-1.5 text-xs hover:bg-gray-50  text-gray-500 ">
@@ -335,6 +334,15 @@ export default function CommentItem({
           </div>
         )}
       </div>
+      <ConfirmDialog
+        isActive={confirmDel}
+        title="Delete this comment?"
+        message="The comment and any replies to it will be removed."
+        confirmLabel="Delete"
+        danger
+        onConfirm={async () => { setConfirmDel(false); await handleDelete(); }}
+        onCancel={() => setConfirmDel(false)}
+      />
     </div>
   );
 }

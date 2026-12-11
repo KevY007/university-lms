@@ -1,36 +1,55 @@
 "use client";
 
-import { mdiArrowLeft, mdiDownload, mdiFileDocument, mdiCheckCircle, mdiClockOutline, mdiChevronDown, mdiChevronUp, mdiDelete } from "@mdi/js";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useParams } from "next/navigation";
 import SectionMain from "../../../../_components/Section/Main";
-import SectionTitleLineWithButton from "../../../../_components/Section/TitleLineWithButton";
-import CardBox from "../../../../_components/CardBox";
 import Button from "../../../../_components/Button";
-import Icon from "../../../../_components/Icon";
-import { useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import EmptyState from "../../../../_components/EmptyState";
+import { PageSkeleton } from "../../../../_components/Skeleton";
 import {
-  fetchCourseById,
-  fetchAssignmentById,
-  fetchAssignmentSubmissions,
-  getStudentSubmissionForAssignment,
-  gradeAssignmentSubmission,
+  ApiError,
   Assignment,
   AssignmentSubmission,
-  User,
-  fetchUser,
   Course,
   RegisteredCourse,
-  fetchCourseStudents,
-  API_BASE_URL,
-  GradeAssignmentSubmissionRequest,
+  User,
   deleteAssignmentSubmission,
+  fetchAssignmentById,
+  fetchAssignmentSubmissions,
+  fetchCourseById,
+  fetchCourseStudents,
+  fetchMyCourses,
+  fetchUser,
+  getStudentSubmissionForAssignment,
+  gradeAssignmentSubmission,
 } from "@/lib/api";
-import { ApiError } from "@/lib/api";
 import SubmitAssignmentModal from "../../_components/SubmitAssignmentModal";
+import ConfirmDialog from "../../_components/ConfirmDialog";
+import StatusChip from "../../_components/StatusChip";
+import { downloadUpload } from "../../_lib/download";
+import { formatDateTime, formatMarks, personName, relativeTime } from "../../_lib/format";
+
+function timing(submitted: string, deadline: string): { text: string; late: boolean } | null {
+  const diff = new Date(submitted).getTime() - new Date(deadline).getTime();
+  if (diff === 0) return null;
+  const abs = Math.abs(diff);
+  const d = Math.floor(abs / 86_400_000);
+  const h = Math.floor((abs % 86_400_000) / 3_600_000);
+  const m = Math.floor((abs % 3_600_000) / 60_000);
+  const span = d > 0 ? `${d} day${d === 1 ? "" : "s"}` : h > 0 ? `${h} hour${h === 1 ? "" : "s"}` : `${Math.max(m, 1)} minute${m === 1 ? "" : "s"}`;
+  return diff > 0 ? { text: `${span} late`, late: true } : { text: `${span} early`, late: false };
+}
+
+function similarity(score: number, coding: boolean): { tone: "danger" | "warning" | "success"; label: string } {
+  const flag = coding ? 90 : 70;
+  if (score >= flag) return { tone: "danger", label: `Above the ${flag}% review line. Open both files and compare.` };
+  if (score >= 40) return { tone: "warning", label: "Some overlap. Likely shared topic wording, but worth a glance." };
+  return { tone: "success", label: "Low overlap with other submissions." };
+}
 
 export default function AssignmentDetailPage() {
   const params = useParams();
-  const router = useRouter();
   const courseId = parseInt(params.courseId as string);
   const assignmentId = parseInt(params.assignmentId as string);
 
@@ -38,884 +57,335 @@ export default function AssignmentDetailPage() {
   const [course, setCourse] = useState<Course | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  const [isEnrolled, setIsEnrolled] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [studentSubmission, setStudentSubmission] = useState<AssignmentSubmission | null>(null);
-  const [allSubmissions, setAllSubmissions] = useState<AssignmentSubmission[]>([]);
-  const [enrolledStudents, setEnrolledStudents] = useState<RegisteredCourse[]>([]);
-  const [gradingSubmissions, setGradingSubmissions] = useState<{ [submissionId: number]: boolean }>({});
-  const [gradeInputs, setGradeInputs] = useState<{ [submissionId: number]: { grade: string; feedback: string } }>({});
-  const [isSubmitModalActive, setIsSubmitModalActive] = useState(false);
-  const [expandedSubmissions, setExpandedSubmissions] = useState<{ [submissionId: number]: boolean }>({});
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [isEnrolled, setIsEnrolled] = useState(false);
+  const [mine, setMine] = useState<AssignmentSubmission | null>(null);
+  const [all, setAll] = useState<AssignmentSubmission[]>([]);
+  const [roster, setRoster] = useState<RegisteredCourse[]>([]);
+  const [submitOpen, setSubmitOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [open, setOpen] = useState<Record<number, boolean>>({});
+  const [inputs, setInputs] = useState<Record<number, { grade: string; feedback: string }>>({});
+  const [inputErrors, setInputErrors] = useState<Record<number, string>>({});
+  const [saving, setSaving] = useState<Record<number, boolean>>({});
 
-  useEffect(() => {
-    const loadData = async () => {
-      try {
-        setLoading(true);
-        setError(null);
+  const isTeacher = user?.role === "Faculty" || user?.role === "Admin";
 
-        const userData = await fetchUser();
-        setUser(userData);
+  const load = useCallback(async () => {
+    try {
+      setError(null);
+      const u = await fetchUser();
+      setUser(u);
+      const [c, a] = await Promise.all([fetchCourseById(courseId), fetchAssignmentById(assignmentId)]);
+      setCourse(c);
+      setAssignment(a);
 
-        const [courseData, assignmentData] = await Promise.all([
-          fetchCourseById(courseId),
-          fetchAssignmentById(assignmentId),
-        ]);
-        setCourse(courseData);
-        setAssignment(assignmentData);
+      if (u.role === "Faculty" && c.instructor_id !== u.id) return setError("You are not the teacher of this course.");
+      if (u.role !== "Faculty" && u.role !== "Admin" && u.role !== "Student") return setError("You don't have permission to view this assignment.");
 
-        // Check enrollment for students
-        if (userData.role === "Student") {
-          const { fetchMyCourses } = await import("@/lib/api");
-          const myCourses = await fetchMyCourses(1, 100);
-          const enrolled = myCourses.some((rc) => rc.course_id === courseId);
-          setIsEnrolled(enrolled);
-        } else {
-          // Faculty/Admin are "enrolled" for UI purposes
-          setIsEnrolled(true);
-        }
-
-        if (userData.role === "Faculty") {
-          if (courseData.instructor_id !== userData.id) {
-            setError("You are not the instructor of this course");
-            setLoading(false);
-            return;
-          }
-        } else if (userData.role === "Admin") {
-          // Admin can view all
-        } else if (userData.role !== "Student") {
-          setError("You don't have permission to view this assignment");
-          setLoading(false);
-          return;
-        }
-
-        // Only load student submission if enrolled
-        if (userData.role === "Student" && isEnrolled) {
-          try {
-            const submission = await getStudentSubmissionForAssignment(assignmentId, userData.id);
-            setStudentSubmission(submission);
-          } catch (err) {
-            setStudentSubmission(null);
-          }
-        }
-
-        if (userData.role === "Faculty") {
-          // Load all submissions
-          const submissions = await fetchAssignmentSubmissions(assignmentId, 1, 100);
-          setAllSubmissions(submissions);
-
-          // Load enrolled students
-          const students = await fetchCourseStudents(courseId, 1, 100);
-          setEnrolledStudents(students);
-        } else if (userData.role === "Admin") {
-          // Load all submissions
-          const submissions = await fetchAssignmentSubmissions(assignmentId, 1, 100);
-          setAllSubmissions(submissions);
-
-          // Load enrolled students
-          const students = await fetchCourseStudents(courseId, 1, 100);
-          setEnrolledStudents(students);
-        }
-      } catch (err) {
-        console.error("Failed to load assignment data:", err);
-        setError(err instanceof ApiError ? err.message : "Failed to load assignment data");
-      } finally {
-        setLoading(false);
+      if (u.role === "Student") {
+        const enrolled = (await fetchMyCourses(1, 100)).some((rc) => rc.course_id === courseId);
+        setIsEnrolled(enrolled);
+        if (enrolled) setMine(await getStudentSubmissionForAssignment(assignmentId, u.id).catch(() => null));
+      } else {
+        setIsEnrolled(true);
+        const [subs, students] = await Promise.all([fetchAssignmentSubmissions(assignmentId, 1, 100), fetchCourseStudents(courseId, 1, 100)]);
+        setAll(subs);
+        setRoster(students);
       }
-    };
-
-    if (courseId && assignmentId) {
-      loadData();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Couldn't load this assignment.");
+    } finally {
+      setLoading(false);
     }
   }, [courseId, assignmentId]);
 
-  // Poll for plagiarism-check progress updates
   useEffect(() => {
-    if (!user || !studentSubmission) return;
-    
-    // Only poll if analysis is in progress
-    const isAnalyzing = assignment?.requires_typed_plagiarism && studentSubmission && 
-                       !studentSubmission.forensic_analysis_completed && 
-                       (studentSubmission.forensic_progress || 0) < 100;
-    
-    if (!isAnalyzing) return;
+    if (courseId && assignmentId) load();
+  }, [courseId, assignmentId, load]);
 
-    const pollInterval = setInterval(async () => {
-      try {
-        const updatedSubmission = await getStudentSubmissionForAssignment(assignmentId, user.id);
-        setStudentSubmission(updatedSubmission);
-        
-        // Stop polling when complete
-        if (updatedSubmission && (updatedSubmission.forensic_analysis_completed || (updatedSubmission.forensic_progress ?? 0) >= 100)) {
-          clearInterval(pollInterval);
-        }
-      } catch (err) {
-        console.error('Failed to poll submission status:', err);
-      }
-    }, 2000); // Poll every 2 seconds
-
-    return () => clearInterval(pollInterval);
-  }, [user, studentSubmission, assignmentId, assignment]);
-
-  // Poll for all submissions progress (Faculty/Admin view)
+  // While a plagiarism check is running, refresh every 2 seconds until it's done.
+  const checking = !!assignment?.requires_typed_plagiarism;
+  const mineBusy = checking && !!mine && !mine.forensic_analysis_completed && (mine.forensic_progress ?? 0) < 100;
+  const allBusy = checking && all.some((s) => !s.forensic_analysis_completed && (s.forensic_progress ?? 0) < 100);
   useEffect(() => {
-    if (!user || user.role === 'Student' || !assignment?.requires_typed_plagiarism) return;
-    
-    // Check if any submissions are being analyzed
-    const hasAnalyzingSubmissions = allSubmissions.some(
-      sub => !sub.forensic_analysis_completed && (sub.forensic_progress || 0) < 100
-    );
-    
-    if (!hasAnalyzingSubmissions) return;
-
-    const pollInterval = setInterval(async () => {
+    if (!user || (!mineBusy && !allBusy)) return;
+    const t = setInterval(async () => {
       try {
-        const updatedSubmissions = await fetchAssignmentSubmissions(assignmentId, 1, 100);
-        setAllSubmissions(updatedSubmissions);
-        
-        // Stop polling when all are complete
-        const stillAnalyzing = updatedSubmissions.some(
-          sub => !sub.forensic_analysis_completed && (sub.forensic_progress || 0) < 100
-        );
-        if (!stillAnalyzing) {
-          clearInterval(pollInterval);
-        }
-      } catch (err) {
-        console.error('Failed to poll submissions status:', err);
-      }
-    }, 2000); // Poll every 2 seconds
+        if (isTeacher) setAll(await fetchAssignmentSubmissions(assignmentId, 1, 100));
+        else setMine(await getStudentSubmissionForAssignment(assignmentId, user.id));
+      } catch { /* keep the last known state */ }
+    }, 2000);
+    return () => clearInterval(t);
+  }, [user, isTeacher, mineBusy, allBusy, assignmentId]);
 
-    return () => clearInterval(pollInterval);
-  }, [user, allSubmissions, assignmentId, assignment]);
+  const sorted = useMemo(
+    () =>
+      [...roster].sort((a, b) => {
+        const sa = all.find((s) => s.student_id === a.user_id);
+        const sb = all.find((s) => s.student_id === b.user_id);
+        const rank = (s?: AssignmentSubmission) => (!s ? 2 : s.grade === null ? 0 : 1); // ungraded submissions first
+        return rank(sa) - rank(sb);
+      }),
+    [roster, all],
+  );
 
-  const formatDateTime = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleString("en-US", {
-      month: "numeric",
-      day: "numeric",
-      year: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-      hour12: true,
-    });
-  };
-
-  const formatMarks = (marks: number | string) => {
-    const num = typeof marks === "string" ? parseFloat(marks) : marks;
-    if (isNaN(num)) return marks;
-    if (num % 1 === 0) return num.toString();
-    return num.toFixed(2);
-  };
-
-  const formatSubmissionTiming = (submissionTime: string, deadline: string) => {
-    const submission = new Date(submissionTime);
-    const deadlineDate = new Date(deadline);
-    const diffMs = submission.getTime() - deadlineDate.getTime();
-    
-    if (diffMs === 0) return null;
-    
-    const isLate = diffMs > 0;
-    const absDiffMs = Math.abs(diffMs);
-    const diffDays = Math.floor(absDiffMs / (1000 * 60 * 60 * 24));
-    const diffHours = Math.floor((absDiffMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-    const diffMinutes = Math.floor((absDiffMs % (1000 * 60 * 60)) / (1000 * 60));
-    
-    let timingText = isLate ? "Late: " : "Early: ";
-    if (diffDays > 0) {
-      timingText += `${diffDays} day(s)`;
-    } else if (diffHours > 0) {
-      timingText += `${diffHours} hour(s)`;
-    } else {
-      timingText += `${diffMinutes} minute(s)`;
-    }
-    
-    return {
-      text: timingText,
-      isLate,
-    };
-  };
-
-  const handleGradeSubmission = async (submissionId: number) => {
+  async function grade(sub: AssignmentSubmission) {
     if (!assignment) return;
-    
-    const gradeInput = gradeInputs[submissionId];
-    if (!gradeInput || !gradeInput.grade) {
-      alert("Please enter a grade");
-      return;
-    }
-
-    const gradeNum = parseFloat(gradeInput.grade);
-    const maxMarks = typeof assignment.total_marks === "string" ? parseFloat(assignment.total_marks) : assignment.total_marks;
-    if (isNaN(gradeNum) || gradeNum < 0 || gradeNum > maxMarks) {
-      alert(`Grade must be between 0 and ${maxMarks}`);
-      return;
-    }
-
+    const input = inputs[sub.id] ?? { grade: sub.grade ?? "", feedback: sub.feedback ?? "" };
+    const max = parseFloat(String(assignment.total_marks));
+    const n = parseFloat(input.grade);
+    if (input.grade === "" || Number.isNaN(n)) return setInputErrors((p) => ({ ...p, [sub.id]: "Enter a mark." }));
+    if (n < 0 || n > max) return setInputErrors((p) => ({ ...p, [sub.id]: `The mark must be between 0 and ${formatMarks(max)}.` }));
+    setInputErrors((p) => ({ ...p, [sub.id]: "" }));
+    setSaving((p) => ({ ...p, [sub.id]: true }));
     try {
-      setGradingSubmissions((prev) => ({ ...prev, [submissionId]: true }));
-      
-      const gradeData: GradeAssignmentSubmissionRequest = {
-        grade: gradeInput.grade,
-        feedback: gradeInput.feedback || undefined,
-      };
-
-      const updatedSubmission = await gradeAssignmentSubmission(submissionId, gradeData);
-      
-      // Update the submission in the list, preserving the upload field if it exists
-      setAllSubmissions((prev) =>
-        prev.map((s) => {
-          if (s.id === submissionId) {
-            // Preserve the upload field from the original submission if the updated one doesn't have it
-            return {
-              ...updatedSubmission,
-              upload: updatedSubmission.upload || s.upload,
-            };
-          }
-          return s;
-        })
-      );
-      
-      // Also update studentSubmission if it's the same submission
-      if (studentSubmission && studentSubmission.id === submissionId) {
-        setStudentSubmission((prev) => {
-          if (!prev) return prev;
-          return {
-            ...updatedSubmission,
-            upload: updatedSubmission.upload || prev.upload,
-          };
-        });
-      }
-
-      // Clear the input
-      setGradeInputs((prev) => {
-        const newInputs = { ...prev };
-        delete newInputs[submissionId];
-        return newInputs;
-      });
-    } catch (err) {
-      console.error("Failed to grade submission:", err);
-      alert(err instanceof ApiError ? err.message : "Failed to grade submission");
+      const updated = await gradeAssignmentSubmission(sub.id, { grade: input.grade, feedback: input.feedback || undefined });
+      setAll((prev) => prev.map((s) => (s.id === sub.id ? { ...updated, upload: updated.upload || s.upload } : s)));
+      setInputs((p) => { const next = { ...p }; delete next[sub.id]; return next; });
+    } catch (e) {
+      setInputErrors((p) => ({ ...p, [sub.id]: e instanceof ApiError ? e.message : "Couldn't save the mark. Try again." }));
     } finally {
-      setGradingSubmissions((prev) => ({ ...prev, [submissionId]: false }));
+      setSaving((p) => ({ ...p, [sub.id]: false }));
     }
-  };
-
-  const handleSubmitClick = () => {
-    if (!assignment) return;
-
-    setIsSubmitModalActive(true);
-  };
-
-  const handleDeleteSubmission = async () => {
-    if (!studentSubmission) return;
-
-    const confirmed = confirm(
-      'Are you sure you want to delete your submission?\n\n' +
-      'This action cannot be undone. You can submit a new file after deletion.'
-    );
-
-    if (!confirmed) return;
-
-    try {
-      await deleteAssignmentSubmission(studentSubmission.id);
-      alert('Submission deleted successfully');
-      
-      // Refresh the page data
-      setStudentSubmission(null);
-    } catch (error) {
-      console.error('Failed to delete submission:', error);
-      alert(error instanceof Error ? error.message : 'Failed to delete submission');
-    }
-  };
-
-  const downloadFile = async (uploadId: number, fileName: string) => {
-    try {
-      const { getAuthToken } = await import("@/lib/api");
-      const token = getAuthToken();
-      if (!token) {
-        alert("Authentication required");
-        return;
-      }
-
-      const response = await fetch(`${API_BASE_URL}/course-uploads/${uploadId}/download/`, {
-        headers: {
-          'accept': 'application/octet-stream',
-          'Authorization': `Bearer ${token}`,
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to download file");
-      }
-
-      const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      document.body.removeChild(a);
-    } catch (err) {
-      console.error("Failed to download file:", err);
-      alert("Failed to download file");
-    }
-  };
-
-  if (loading) {
-    return (
-      <SectionMain>
-        <div className="flex items-center justify-center h-64">
-          <div className="text-lg">Loading...</div>
-        </div>
-      </SectionMain>
-    );
   }
 
+  async function removeMine() {
+    if (!mine) return;
+    setDeleting(true);
+    try {
+      await deleteAssignmentSubmission(mine.id);
+      setMine(null);
+      setConfirmDelete(false);
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : "Couldn't delete your submission.");
+      setConfirmDelete(false);
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  const download = (id: number, name: string) => downloadUpload(id, name).catch((e: Error) => setActionError(e.message));
+
+  if (loading) return <PageSkeleton />;
   if (error || !assignment || !course || !user) {
     return (
       <SectionMain>
-        <div className="flex items-center justify-center h-64">
-          <div className="text-lg text-red-600">{error || "Failed to load assignment data"}</div>
-        </div>
+        <EmptyState title="This assignment isn't available" action={<Link href={`/courses/${courseId}?tab=work`}><Button label="Back to the course" color="info" /></Link>}>
+          {error || "We couldn't load it."}
+        </EmptyState>
       </SectionMain>
     );
   }
 
-  const isPastDeadline = new Date(assignment.deadline) < new Date();
-  const isLocked = assignment.lock_after_deadline && isPastDeadline;
+  const closed = new Date(assignment.deadline) < new Date();
+  const locked = assignment.lock_after_deadline && closed;
+  const coding = assignment.is_coding_assignment;
+
+  const plagiarismBlock = (s: AssignmentSubmission) => {
+    if (!assignment.requires_typed_plagiarism) return null;
+    if (!s.forensic_analysis_completed) {
+      return <p className="text-sm text-gray-700" role="status">Plagiarism check running{typeof s.forensic_progress === "number" && s.forensic_progress > 0 ? `, ${s.forensic_progress}%` : ""}…</p>;
+    }
+    if (s.plagiarism_score === null || s.plagiarism_score === undefined) {
+      return <p className="text-sm text-gray-700">Compared when submitted: there were no earlier submissions to check against. A later submission that matches this one is flagged on its own row.</p>;
+    }
+    const sim = similarity(s.plagiarism_score, coding);
+    return (
+      <p className="flex flex-wrap items-center gap-2 text-sm">
+        <StatusChip tone={sim.tone}>Highest match {s.plagiarism_score.toFixed(0)}%</StatusChip>
+        <span className="text-gray-800">{sim.label}</span>
+      </p>
+    );
+  };
 
   return (
     <SectionMain>
-      <SectionTitleLineWithButton icon={mdiFileDocument} title={assignment.title} main>
-        <Button
-          icon={mdiArrowLeft}
-          label="Back to Course"
-          color="info"
-          roundedFull
-          small
-          onClick={() => router.push(`/courses/${courseId}`)}
-        />
-      </SectionTitleLineWithButton>
+      <Link href={`/courses/${courseId}?tab=work`} className="text-sm font-semibold text-blue-700 underline">← {course.name}</Link>
+      <div className="mt-2 flex flex-wrap items-center gap-3">
+        <h1 className="text-3xl font-semibold">{assignment.title}</h1>
+        {isTeacher && (assignment.status === "draft" ? <StatusChip tone="warning">Draft</StatusChip> : <StatusChip tone="success">Published</StatusChip>)}
+      </div>
 
-      <CardBox className="mb-4">
-        <div className="space-y-4">
-          <div>
-            <h3 className="font-semibold text-lg mb-2">Description</h3>
-            <p className="text-gray-600 ">
-              {assignment.description || "No description provided."}
-            </p>
-          </div>
+      {isTeacher && assignment.status === "draft" && (
+        <p className="mt-3 rounded border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm text-yellow-900">
+          This is a draft, so students can&rsquo;t see it. Publish it from the course&rsquo;s <Link href={`/courses/${courseId}?tab=work`} className="font-semibold underline">Work tab</Link>.
+        </p>
+      )}
 
-          {assignment.assignment_file && (
-            <div className="pt-2">
-              <h3 className="font-semibold text-lg mb-3">Attached File</h3>
-              <a
-                href={`${API_BASE_URL}/course-uploads/${assignment.assignment_file?.id}/download/`}
-                download
-                className="inline-flex items-center max-w-full px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors cursor-pointer overflow-hidden"
-                onClick={async (e) => {
-                  e.preventDefault();
-                  try {
-                    const token = localStorage.getItem("auth_token");
-                    if (!token) {
-                      alert("Authentication required");
-                      return;
-                    }
-                    const response = await fetch(`${API_BASE_URL}/course-uploads/${assignment.assignment_file?.id}/download/`, {
-                      headers: {
-                        'accept': 'application/octet-stream',
-                        'Authorization': `Bearer ${token}`
-                      },
-                    });
-                    if (!response.ok) throw new Error("Failed to download");
-                    const blob = await response.blob();
-                    const url = window.URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    // @ts-ignore
-                    a.download = assignment.assignment_file?.name;
-                    document.body.appendChild(a);
-                    a.click();
-                    window.URL.revokeObjectURL(url);
-                    document.body.removeChild(a);
-                  } catch (error) {
-                    console.error("Download failed:", error);
-                    alert("Failed to download file");
-                  }
-                }}
-              >
-                <Icon path={mdiDownload} size={0.8} className="mr-2 shrink-0" />
-                <span className="truncate">{assignment.assignment_file?.name}</span>
-              </a>
-            </div>
-          )}
+      {actionError && <p role="alert" className="mt-4 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900">{actionError}</p>}
 
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-2">
-            <div>
-              <span className="text-sm text-gray-500 ">Deadline:</span>
-              <p className="font-semibold">{formatDateTime(assignment.deadline)}</p>
-            </div>
-            <div>
-              <span className="text-sm text-gray-500 ">Total Marks:</span>
-              <p className="font-semibold">{formatMarks(assignment.total_marks)}</p>
-            </div>
-            <div>
-              <span className="text-sm text-gray-500 ">Status:</span>
-              <p className="font-semibold">
-                {isLocked ? (
-                  <span className="text-red-600">Locked</span>
-                ) : isPastDeadline ? (
-                  <span className="text-orange-600">Past Deadline</span>
-                ) : (
-                  <span className="text-green-600">Open</span>
-                )}
+      <section className="mt-6 rounded-lg border border-gray-200 bg-white p-5" aria-labelledby="details-h">
+        <h2 id="details-h" className="sr-only">Assignment details</h2>
+        <p className="whitespace-pre-wrap text-gray-900">{assignment.description || "No description was provided."}</p>
+        {assignment.assignment_file && (
+          <p className="mt-3">
+            <button type="button" className="min-h-8 font-semibold text-blue-700 underline" onClick={() => download(assignment.assignment_file!.id, assignment.assignment_file!.name)}>
+              Download {assignment.assignment_file.name}
+            </button>
+          </p>
+        )}
+        <dl className="mt-4 grid grid-cols-2 gap-4 border-t border-gray-200 pt-4 text-sm md:grid-cols-4">
+          <div><dt className="text-gray-700">Deadline</dt><dd className="font-semibold">{formatDateTime(assignment.deadline)}</dd><dd className="text-xs text-gray-700">{closed ? "Closed" : "Due"} {relativeTime(assignment.deadline)}</dd></div>
+          <div><dt className="text-gray-700">Marks</dt><dd className="font-semibold">{formatMarks(assignment.total_marks)}</dd></div>
+          <div><dt className="text-gray-700">Status</dt><dd className="font-semibold">{locked ? "Locked" : closed ? "Past deadline" : "Open"}</dd></div>
+          {assignment.requires_typed_plagiarism && <div><dt className="text-gray-700">Plagiarism check</dt><dd className="font-semibold">On</dd></div>}
+        </dl>
+      </section>
+
+      {!isTeacher && (
+        <section className="mt-8" aria-labelledby="mine-h">
+          <h2 id="mine-h" className="mb-3 text-xl font-semibold">Your submission</h2>
+          {mine ? (
+            <div className="space-y-4 rounded-lg border border-gray-200 bg-white p-5">
+              <p className="flex flex-wrap items-center gap-2 text-sm">
+                <StatusChip tone={mine.grade !== null ? "success" : "accent"}>{mine.grade !== null ? "Graded" : "Submitted"}</StatusChip>
+                <span>{formatDateTime(mine.submission_time)}</span>
+                {(() => { const t = timing(mine.submission_time, assignment.deadline); return t ? <StatusChip tone={t.late ? "danger" : "success"}>{t.text}</StatusChip> : null; })()}
               </p>
-            </div>
-          </div>
-        </div>
-      </CardBox>
-
-      {user.role === "Student" && (
-        <CardBox>
-          <h3 className="font-semibold text-lg mb-4">My Submission</h3>
-          {studentSubmission ? (
-            <div className="space-y-4">
-              <div className="p-4 bg-green-50  rounded-lg border-2 border-green-200 ">
-                <div className="flex items-center space-x-2 mb-2">
-                  <span className="text-green-600 text-xl">✓</span>
-                  <span className="font-semibold text-lg">Submitted</span>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-sm text-gray-600  flex-1 min-w-0">
-                    Submitted on: {formatDateTime(studentSubmission.submission_time)}
-                  </p>
-                  {(() => {
-                    const timing = formatSubmissionTiming(studentSubmission.submission_time, assignment.deadline);
-                    if (!timing) return null;
-                    return (
-                      <span className={`px-2 py-1 text-xs rounded shrink-0 whitespace-nowrap ${
-                        timing.isLate
-                          ? "bg-red-100 text-red-800  "
-                          : "bg-green-100 text-green-800  "
-                      }`}>
-                        {timing.text}
-                      </span>
-                    );
-                  })()}
-                </div>
-                <p className="text-xs text-gray-500  mt-1">
-                  Note: To resubmit, delete this submission first and then submit a new file.
+              {mine.upload && (
+                <p className="flex flex-wrap items-center gap-3 text-sm">
+                  <span className="min-w-0 truncate font-medium">{mine.upload.name}</span>
+                  <Button label="Download" color="white" small onClick={() => download(mine.upload!.id, mine.upload!.name)} />
                 </p>
-              </div>
-
-              {studentSubmission.upload && (
-                <div className="flex items-center gap-3 p-4 border rounded-lg  min-w-0">
-                  <div className="flex items-center gap-2 min-w-0 flex-1">
-                    <span className="text-blue-600 shrink-0">📄</span>
-                    <span className="truncate min-w-0">{studentSubmission.upload.name}</span>
-                  </div>
-                  <div className="shrink-0">
-                    <Button
-                      icon={mdiDownload}
-                      label="Download"
-                      color="info"
-                      small
-                      onClick={() => downloadFile(studentSubmission.upload!.id, studentSubmission.upload!.name)}
-                    />
-                  </div>
+              )}
+              {checking && !mine.forensic_analysis_completed && <p role="status" className="text-sm text-gray-700">Your file is being checked for similarity to other submissions…</p>}
+              {mine.grade !== null && (
+                <div className="border-t border-gray-200 pt-4">
+                  <p className="font-serif text-2xl font-semibold tabular-nums">{formatMarks(mine.grade)} <span className="text-base font-normal text-gray-700">out of {formatMarks(assignment.total_marks)}</span></p>
+                  {mine.feedback && <p className="mt-2 whitespace-pre-wrap text-sm text-gray-900"><strong>Feedback:</strong> {mine.feedback}</p>}
                 </div>
               )}
-
-              {studentSubmission.grade !== null && (
-                <div className="p-4 bg-blue-50  rounded-lg">
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold">Grade:</span>
-                    <span className="text-xl font-bold text-blue-600">
-                      {formatMarks(studentSubmission.grade)} / {formatMarks(assignment.total_marks)}
-                    </span>
-                  </div>
-                  {studentSubmission.feedback && (
-                    <p className="mt-2 text-sm text-gray-600 ">
-                      Feedback: {studentSubmission.feedback}
-                    </p>
-                  )}
-                </div>
-              )}
-
-
-              {!isLocked && (
-                <div className="flex justify-center">
-                  <Button
-                    icon={mdiDelete}
-                    label="Delete Submission"
-                    color="danger"
-                    onClick={handleDeleteSubmission}
-                  />
+              {!locked && (
+                <div className="border-t border-gray-200 pt-4">
+                  <p className="mb-2 text-sm text-gray-700">To replace your file, delete this submission and submit again.</p>
+                  <Button label="Delete my submission" color="white" small onClick={() => setConfirmDelete(true)} />
                 </div>
               )}
             </div>
           ) : (
-            <div className="space-y-4">
-              <div className="p-4 bg-yellow-50  rounded-lg border-2 border-yellow-200 ">
-                <div className="flex items-center space-x-2 mb-2">
-                  <span className="text-yellow-600 text-xl">⚠</span>
-                  <span className="font-semibold text-lg">Not Submitted Yet</span>
-                </div>
-                {isEnrolled ? (
-                  <>
-                    <p className="text-yellow-800 ">
-                      You haven't submitted this assignment yet.
-                    </p>
-                    {isLocked && (
-                      <p className="text-sm text-red-600  mt-2 font-semibold">
-                        This assignment is locked. The deadline has passed and submissions are no longer accepted.
-                      </p>
-                    )}
-                  </>
-                ) : (
-                  <p className="text-gray-600 ">
-                    You are not enrolled in this course section. Submissions are only available for enrolled students.
-                  </p>
-                )}
-              </div>
-              {!isLocked && isEnrolled && (
-                <div className="flex justify-center">
-                  <Button
-                    icon={mdiFileDocument}
-                    label="Submit Assignment"
-                    color="info"
-                    onClick={handleSubmitClick}
-                  />
-                </div>
+            <div className="rounded-lg border border-gray-200 bg-white p-5">
+              {!isEnrolled ? (
+                <p className="text-sm text-gray-800">You aren&rsquo;t enrolled in this class, so you can read this assignment but not submit.</p>
+              ) : locked ? (
+                <p className="text-sm text-red-800"><strong>Locked.</strong> The deadline has passed and submissions are closed.</p>
+              ) : (
+                <>
+                  <p className="mb-3 text-sm text-gray-800">{closed ? "The deadline has passed, but late submissions are still accepted." : "You haven't submitted yet."}</p>
+                  <Button label="Submit assignment" color="info" onClick={() => setSubmitOpen(true)} />
+                </>
               )}
             </div>
           )}
-        </CardBox>
+        </section>
       )}
 
-      {(user.role === "Faculty" || user.role === "Admin") && (
-        <CardBox>
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-            <h3 className="font-semibold text-lg">Student Submissions</h3>
-          </div>
-          <div className="space-y-3">
-            {(() => {
-              // Sort: ungraded submissions first, then graded
-              const sortedStudents = [...enrolledStudents].sort((a, b) => {
-                const submissionA = allSubmissions.find((s) => s.student_id === a.user_id);
-                const submissionB = allSubmissions.find((s) => s.student_id === b.user_id);
-                const gradedA = submissionA?.grade !== null;
-                const gradedB = submissionB?.grade !== null;
-                if (gradedA === gradedB) return 0;
-                return gradedA ? 1 : -1; // Ungraded first
-              });
-              
-              return sortedStudents.map((registration) => {
-                const submission = allSubmissions.find((s) => s.student_id === registration.user_id);
-                const isGraded = submission?.grade !== null;
-                const isExpanded = expandedSubmissions[submission?.id || 0] ?? !isGraded; // Default: expanded if ungraded, collapsed if graded
-                
+      {isTeacher && (
+        <section className="mt-8" aria-labelledby="subs-h">
+          <h2 id="subs-h" className="mb-1 text-xl font-semibold">Student submissions</h2>
+          <p className="mb-3 text-sm text-gray-700">
+            {all.length} of {roster.length} submitted · {all.filter((s) => s.grade !== null).length} marked. Work that needs marking is listed first.
+          </p>
+          {roster.length === 0 ? (
+            <EmptyState title="No students are enrolled">Submissions appear here once students join the course.</EmptyState>
+          ) : (
+            <ul className="divide-y divide-gray-200 rounded-lg border border-gray-200 bg-white">
+              {sorted.map((reg) => {
+                const s = all.find((x) => x.student_id === reg.user_id);
+                const graded = s ? s.grade !== null : false;
+                const expanded = s ? open[s.id] ?? !graded : false;
+                const input = s ? inputs[s.id] ?? { grade: s.grade ?? "", feedback: s.feedback ?? "" } : null;
                 return (
-                  <div
-                    key={registration.id}
-                    className="p-4 border rounded-lg "
-                  >
-                    <div className="flex flex-wrap items-start gap-2 mb-2">
-                      <div className="flex items-center gap-2 flex-1 min-w-0">
-                        <button
-                          onClick={() => {
-                            if (submission) {
-                              setExpandedSubmissions((prev) => ({
-                                ...prev,
-                                [submission.id]: !isExpanded,
-                              }));
-                            }
-                          }}
-                          className="flex items-center gap-2 hover:opacity-70 min-w-0"
-                          disabled={!submission}
-                        >
-                          {submission && (
-                            <Icon
-                              path={isExpanded ? mdiChevronUp : mdiChevronDown}
-                              size={20}
-                              className="text-gray-500 shrink-0"
-                            />
-                          )}
-                          <div className="min-w-0">
-                            <h4 className="font-semibold truncate">
-                              {registration.user?.first_name} {registration.user?.last_name}
-                            </h4>
-                            <p className="text-sm text-gray-500  truncate">
-                              {registration.user?.email}
-                            </p>
-                          </div>
-                        </button>
+                  <li key={reg.id} className="px-4 py-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold">{personName(reg.user)}</p>
+                        <p className="truncate text-xs text-gray-700">{reg.user?.email}</p>
                       </div>
-                      {submission ? (
-                        <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
-                          <span className="px-2 py-1 text-xs bg-green-100 text-green-800   rounded whitespace-nowrap">
-                            Submitted
-                          </span>
-                          {submission.grade !== null && (
-                            <span className="font-semibold text-sm whitespace-nowrap">
-                              {formatMarks(submission.grade)} / {formatMarks(assignment.total_marks)}
-                            </span>
-                          )}
-                        </div>
-                      ) : (
-                        <span className="px-2 py-1 text-xs bg-red-100 text-red-800   rounded shrink-0 whitespace-nowrap">
-                          Not Submitted
-                        </span>
-                      )}
+                      <div className="flex items-center gap-2 text-sm">
+                        {!s ? <StatusChip>Not submitted</StatusChip> : graded ? <StatusChip tone="success">{formatMarks(s.grade)} / {formatMarks(assignment.total_marks)}</StatusChip> : <StatusChip tone="warning">Needs marking</StatusChip>}
+                        {s && <Button label={expanded ? "Hide" : "Open"} color="white" small onClick={() => setOpen((p) => ({ ...p, [s.id]: !expanded }))} ariaLabel={`${expanded ? "Hide" : "Open"} submission from ${personName(reg.user)}`} />}
+                      </div>
                     </div>
 
-                    {submission && isExpanded && (
-                      <div className="mt-3 space-y-3">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-sm text-gray-600  flex-1 min-w-0">
-                          Submitted: {formatDateTime(submission.submission_time)}
+                    {s && expanded && input && (
+                      <div className="mt-3 space-y-3 border-t border-gray-200 pt-3">
+                        <p className="flex flex-wrap items-center gap-2 text-sm">
+                          <span>Submitted {formatDateTime(s.submission_time)}</span>
+                          {(() => { const t = timing(s.submission_time, assignment.deadline); return t?.late ? <StatusChip tone="danger">{t.text}</StatusChip> : null; })()}
                         </p>
-                        {(() => {
-                          const submissionTime = new Date(submission.submission_time);
-                          const deadline = new Date(assignment.deadline);
-                          if (submissionTime > deadline) {
-                            const diffMs = submissionTime.getTime() - deadline.getTime();
-                            const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-                            const diffHours = Math.floor((diffMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-                            const diffMinutes = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
-                            
-                            let lateText = "Late: ";
-                            if (diffDays > 0) {
-                              lateText += `${diffDays} day(s)`;
-                            } else if (diffHours > 0) {
-                              lateText += `${diffHours} hour(s)`;
-                            } else {
-                              lateText += `${diffMinutes} minute(s)`;
-                            }
-                            
-                            return (
-                              <span className="px-2 py-1 text-xs bg-red-100 text-red-800   rounded">
-                                {lateText}
-                              </span>
-                            );
-                          }
-                          return null;
-                        })()}
-                      </div>
-                      {submission.upload && (
-                        <div className="flex items-center gap-3 p-2 bg-gray-50  rounded min-w-0">
-                          <div className="flex items-center gap-2 min-w-0 flex-1">
-                            <span className="text-blue-600 shrink-0">📄</span>
-                            <span className="text-sm truncate min-w-0">{submission.upload.name}</span>
-                          </div>
-                          <div className="shrink-0">
-                            <Button
-                              icon={mdiDownload}
-                              label="Download"
-                              color="info"
-                              small
-                              onClick={() => downloadFile(submission.upload!.id, submission.upload!.name)}
-                            />
-                          </div>
-                        </div>
-                      )}
-                      
-                      {/* Plagiarism Analysis Quick Summary for Faculty */}
-                      {assignment.requires_typed_plagiarism && submission.forensic_analysis_completed && (
-                        <div className="p-3 border rounded-lg  bg-purple-50 ">
-                          <h5 className="font-semibold mb-2 flex items-center text-sm">
-                            <span className="mr-2">🔍</span>
-                            Analysis Summary
-                          </h5>
-                          <div className="space-y-1 text-xs">
-                            {assignment.requires_typed_plagiarism && (
-                              <div className="flex items-center justify-between">
-                                <span className="text-gray-600 ">Plagiarism:</span>
-                                <span className={`font-bold ${
-                                  submission.plagiarism_score != null
-                                    ? submission.plagiarism_score >= 70
-                                      ? 'text-red-700 '
-                                      : submission.plagiarism_score >= 40
-                                      ? 'text-yellow-700 '
-                                      : 'text-green-700 '
-                                    : 'text-gray-500 '
-                                }`}>
-                                  {submission.plagiarism_score != null
-                                    ? `${submission.plagiarism_score.toFixed(1)}%`
-                                    : '—'}
-                                </span>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      )}
-
-                      {assignment.requires_typed_plagiarism && !submission.forensic_analysis_completed && (
-                        <div className="p-3 border rounded-lg  bg-yellow-50 ">
-                          <div className="flex items-center text-xs">
-                            <span className="mr-2">⏳</span>
-                            <span className="text-gray-600 ">
-                              Plagiarism check pending...
-                            </span>
-                          </div>
-                        </div>
-                      )}
-                      
-                      {submission.grade !== null ? (
-                        <div className="p-3 bg-blue-50  rounded-lg">
-                          <div className="flex items-center justify-between mb-1">
-                            <span className="font-semibold">Grade:</span>
-                            <span className="text-lg font-bold text-blue-600">
-                              {formatMarks(submission.grade)} / {formatMarks(assignment.total_marks)}
-                            </span>
-                          </div>
-                          {submission.feedback && (
-                            <p className="text-sm text-gray-600  mt-2">
-                              Feedback: {submission.feedback}
-                            </p>
-                          )}
-                          <div className="mt-3 pt-3 border-t border-blue-200 ">
-                            <p className="text-xs text-gray-600  mb-2">Update Grade:</p>
-                            <div className="space-y-2">
-                              <div>
-                                <label className="block text-sm font-medium mb-1">
-                                  Grade (out of {formatMarks(assignment.total_marks)}):
-                                </label>
-                                <input
-                                  type="number"
-                                  min="0"
-                                  max={parseFloat(assignment.total_marks.toString())}
-                                  step="0.1"
-                                  className="w-full px-3 py-2 border rounded-lg  "
-                                  placeholder="Enter grade"
-                                  defaultValue={submission.grade || ""}
-                                  onChange={(e) =>
-                                    setGradeInputs((prev) => ({
-                                      ...prev,
-                                      [submission.id]: {
-                                        ...prev[submission.id],
-                                        grade: e.target.value,
-                                      },
-                                    }))
-                                  }
-                                />
-                              </div>
-                              <div>
-                                <label className="block text-sm font-medium mb-1">Feedback (optional):</label>
-                                <textarea
-                                  className="w-full px-3 py-2 border rounded-lg  "
-                                  rows={3}
-                                  placeholder="Enter feedback"
-                                  defaultValue={submission.feedback || ""}
-                                  onChange={(e) =>
-                                    setGradeInputs((prev) => ({
-                                      ...prev,
-                                      [submission.id]: {
-                                        ...prev[submission.id],
-                                        feedback: e.target.value,
-                                      },
-                                    }))
-                                  }
-                                />
-                              </div>
-                              <Button
-                                label={gradingSubmissions[submission.id] ? "Updating..." : "Update Grade"}
-                                color="success"
-                                small
-                                disabled={gradingSubmissions[submission.id]}
-                                onClick={() => handleGradeSubmission(submission.id)}
-                              />
-                            </div>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="p-3 bg-yellow-50  rounded-lg border border-yellow-200 ">
-                          <p className="text-sm font-semibold text-yellow-800  mb-2">
-                            Not Graded Yet
+                        {s.upload && (
+                          <p className="flex flex-wrap items-center gap-3 text-sm">
+                            <span className="min-w-0 truncate font-medium">{s.upload.name}</span>
+                            <Button label="Download" color="white" small onClick={() => download(s.upload!.id, s.upload!.name)} />
                           </p>
-                          <div className="space-y-2">
-                            <div>
-                              <label className="block text-sm font-medium mb-1">
-                                Grade (out of {formatMarks(assignment.total_marks)}):
-                              </label>
-                              <input
-                                type="number"
-                                min="0"
-                                max={parseFloat(assignment.total_marks.toString())}
-                                step="0.1"
-                                className="w-full px-3 py-2 border rounded-lg  "
-                                placeholder="Enter grade"
-                                value={gradeInputs[submission.id]?.grade || ""}
-                                onChange={(e) =>
-                                  setGradeInputs((prev) => ({
-                                    ...prev,
-                                    [submission.id]: {
-                                      ...prev[submission.id],
-                                      grade: e.target.value,
-                                    },
-                                  }))
-                                }
-                              />
-                            </div>
-                            <div>
-                              <label className="block text-sm font-medium mb-1">Feedback (optional):</label>
-                              <textarea
-                                className="w-full px-3 py-2 border rounded-lg  "
-                                rows={3}
-                                placeholder="Enter feedback"
-                                value={gradeInputs[submission.id]?.feedback || ""}
-                                onChange={(e) =>
-                                  setGradeInputs((prev) => ({
-                                    ...prev,
-                                    [submission.id]: {
-                                      ...prev[submission.id],
-                                      feedback: e.target.value,
-                                    },
-                                  }))
-                                }
-                              />
-                            </div>
-                            <Button
-                              label={gradingSubmissions[submission.id] ? "Grading..." : "Submit Grade"}
-                              color="success"
-                              small
-                              disabled={gradingSubmissions[submission.id]}
-                              onClick={() => handleGradeSubmission(submission.id)}
+                        )}
+                        {plagiarismBlock(s)}
+                        <form
+                          className="grid gap-3 sm:grid-cols-[10rem_1fr]"
+                          onSubmit={(e) => { e.preventDefault(); grade(s); }}
+                          noValidate
+                        >
+                          <div>
+                            <label htmlFor={`g-${s.id}`} className="mb-1 block text-sm font-medium">Mark (out of {formatMarks(assignment.total_marks)})</label>
+                            <input
+                              id={`g-${s.id}`}
+                              type="number"
+                              inputMode="decimal"
+                              min={0}
+                              max={parseFloat(String(assignment.total_marks))}
+                              step="0.1"
+                              value={input.grade}
+                              onChange={(e) => setInputs((p) => ({ ...p, [s.id]: { ...input, grade: e.target.value } }))}
+                              aria-invalid={!!inputErrors[s.id]}
+                              className="w-full rounded-md border border-gray-300 bg-white px-3 py-2"
                             />
                           </div>
-                        </div>
-                      )}
-                    </div>
+                          <div>
+                            <label htmlFor={`f-${s.id}`} className="mb-1 block text-sm font-medium">Feedback <span className="font-normal text-gray-700">(optional)</span></label>
+                            <textarea
+                              id={`f-${s.id}`}
+                              rows={2}
+                              value={input.feedback}
+                              onChange={(e) => setInputs((p) => ({ ...p, [s.id]: { ...input, feedback: e.target.value } }))}
+                              className="w-full rounded-md border border-gray-300 bg-white px-3 py-2"
+                            />
+                          </div>
+                          <div className="sm:col-span-2">
+                            {inputErrors[s.id] && <p role="alert" className="mb-2 text-sm text-red-800">{inputErrors[s.id]}</p>}
+                            <Button type="submit" label={saving[s.id] ? "Saving…" : graded ? "Update mark" : "Save mark"} color="info" small disabled={saving[s.id]} />
+                          </div>
+                        </form>
+                      </div>
                     )}
-                  </div>
+                  </li>
                 );
-              });
-            })()}
-          </div>
-        </CardBox>
+              })}
+            </ul>
+          )}
+        </section>
       )}
 
-      {user.role === "Student" && assignment && (
-        <SubmitAssignmentModal
-          isActive={isSubmitModalActive}
-          assignment={assignment}
-          courseId={courseId}
-          onClose={() => setIsSubmitModalActive(false)}
-          onSuccess={async () => {
-            setIsSubmitModalActive(false);
-            // Reload submission
-            try {
-              const submission = await getStudentSubmissionForAssignment(assignmentId, user.id);
-              setStudentSubmission(submission);
-            } catch (err) {
-              setStudentSubmission(null);
-            }
-          }}
-        />
-      )}
+      <SubmitAssignmentModal
+        isActive={submitOpen}
+        assignment={assignment}
+        courseId={courseId}
+        onClose={() => setSubmitOpen(false)}
+        onSuccess={() => { setSubmitOpen(false); load(); }}
+      />
+
+      <ConfirmDialog
+        isActive={confirmDelete}
+        title="Delete your submission?"
+        message="Your file and any mark on it will be removed. You can submit again afterwards if the deadline hasn't locked."
+        confirmLabel="Delete"
+        danger
+        busy={deleting}
+        onConfirm={removeMine}
+        onCancel={() => setConfirmDelete(false)}
+      />
     </SectionMain>
   );
 }
-

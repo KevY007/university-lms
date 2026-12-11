@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import ConfirmDialog from "./ConfirmDialog";
 import {
   WeeklyRoadmapResponse,
   fetchRoadmap,
@@ -23,6 +24,7 @@ export default function RoadmapPanel({ courseId, isFaculty }: Props) {
     topic: "", objectives: "", notes: "",
   });
   const [saving, setSaving] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<number | null>(null);
 
   useEffect(() => {
     fetchRoadmap(courseId)
@@ -61,7 +63,6 @@ export default function RoadmapPanel({ courseId, isFaculty }: Props) {
   };
 
   const handleDelete = async (weekId: number) => {
-    if (!confirm("Delete this week?")) return;
     try {
       await deleteRoadmapWeek(courseId, weekId);
       setWeeks(prev => prev.filter(w => w.id !== weekId));
@@ -219,7 +220,7 @@ export default function RoadmapPanel({ courseId, isFaculty }: Props) {
                         </svg>
                       </button>
                       <button
-                        onClick={() => handleDelete(week.id)}
+                        onClick={() => setPendingDelete(week.id)}
                         className="p-1 rounded text-gray-500 hover:text-red-500"
                         title="Delete week"
                       >
@@ -236,6 +237,15 @@ export default function RoadmapPanel({ courseId, isFaculty }: Props) {
           </div>
         ))}
       </div>
-    </div>
+          <ConfirmDialog
+        isActive={pendingDelete !== null}
+        title="Delete this week?"
+        message="The week and its notes will be removed from the plan."
+        confirmLabel="Delete"
+        danger
+        onConfirm={async () => { const id = pendingDelete; setPendingDelete(null); if (id !== null) await handleDelete(id); }}
+        onCancel={() => setPendingDelete(null)}
+      />
+</div>
   );
 }

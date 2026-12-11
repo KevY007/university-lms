@@ -49,8 +49,7 @@ function StarRow({
             aria-label={`${star} star`}
           >
             <span className={(hover || value) >= star ? "text-yellow-400" : "text-gray-300 "}>
-              ★
-            </span>
+                          </span>
           </button>
         ))}
         {value > 0 && (
@@ -116,7 +115,7 @@ export default function ReviewSubmitForm({ courseId }: Props) {
   if (submitted) {
     return (
       <div className="p-4 bg-green-50  border border-green-200  rounded-lg text-center">
-        <div className="text-2xl mb-1">✅</div>
+        <div className="text-2xl mb-1"></div>
         <div className="font-semibold text-green-800 ">Review submitted!</div>
         <div className="text-sm text-green-700  mt-1">
           Your anonymous feedback helps improve teaching quality.
@@ -128,7 +127,7 @@ export default function ReviewSubmitForm({ courseId }: Props) {
   if (eligibility.already_reviewed) {
     return (
       <div className="p-4 bg-blue-50  border border-blue-200  rounded-lg text-center text-sm text-blue-700 ">
-        ✓ You have already reviewed this instructor for this semester.
+        You have already reviewed this instructor for this semester.
       </div>
     );
   }
@@ -136,7 +135,7 @@ export default function ReviewSubmitForm({ courseId }: Props) {
   if (!eligibility.can_review) {
     return (
       <div className="p-4 bg-gray-50  border  rounded-lg text-sm text-gray-600 ">
-        <div className="font-medium text-gray-700  mb-1">📋 Review Eligibility</div>
+        <div className="font-medium text-gray-700  mb-1">Review Eligibility</div>
         <div>{eligibility.reason}</div>
         <div className="mt-1 text-xs">
           Sessions attended: {eligibility.session_count} / {eligibility.min_sessions} required
@@ -158,7 +157,7 @@ export default function ReviewSubmitForm({ courseId }: Props) {
           onClick={() => setShowForm(true)}
           className="w-full py-3 px-4 flex items-center justify-center gap-2 bg-yellow-50  hover:bg-yellow-100  text-yellow-800  font-semibold text-sm transition-colors"
         >
-          ⭐ Rate Your Instructor (Anonymous)
+          Rate Your Instructor (Anonymous)
         </button>
       ) : (
         <div className="p-4">
@@ -173,7 +172,7 @@ export default function ReviewSubmitForm({ courseId }: Props) {
           </div>
 
           <p className="text-xs text-gray-500  mb-4 bg-gray-50  rounded p-2">
-            🔒 Your identity is never revealed. The instructor sees only aggregated anonymous feedback.
+            Your identity is never revealed. The instructor sees only aggregated anonymous feedback.
           </p>
 
           <div className="space-y-0">
