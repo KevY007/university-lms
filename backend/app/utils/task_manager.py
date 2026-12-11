@@ -1,5 +1,5 @@
 """
-Task Manager for Background Forensic Analysis
+Task manager for background plagiarism analysis
 Handles task cancellation and prevents resource abuse
 """
 
@@ -11,9 +11,9 @@ import asyncio
 logger = logging.getLogger(__name__)
 
 
-class ForensicTaskManager:
+class BackgroundTaskManager:
     """
-    Singleton manager for tracking and cancelling forensic analysis tasks
+    Singleton manager for tracking and cancelling plagiarism analysis tasks
     """
     _instance = None
 
@@ -34,10 +34,10 @@ class ForensicTaskManager:
         self.cancelled_submissions: Set[int] = set()
 
         self._initialized = True
-        logger.info("[TASK_MANAGER] Forensic Task Manager initialized")
+        logger.info("[TASK_MANAGER] Task Manager initialized")
 
     def register_task(self, submission_id: int, task: asyncio.Task):
-        """Register a new forensic analysis task"""
+        """Register a new plagiarism analysis task"""
         self.running_tasks[submission_id] = task
         logger.info(f"[TASK_MANAGER] Registered task for submission {submission_id}")
 
@@ -52,12 +52,12 @@ class ForensicTaskManager:
             self.cancelled_submissions.discard(submission_id)
 
     def cancel_task(self, submission_id: int):
-        """Cancel a running forensic analysis task"""
+        """Cancel a running plagiarism analysis task"""
         if submission_id in self.running_tasks:
             task = self.running_tasks[submission_id]
             if not task.done():
                 task.cancel()
-                logger.info(f"[TASK_MANAGER] ⛔ Cancelled forensic task for submission {submission_id}")
+                logger.info(f"[TASK_MANAGER] ⛔ Cancelled plagiarism task for submission {submission_id}")
             self.unregister_task(submission_id)
 
         # Mark as cancelled so the task can check this flag
@@ -68,9 +68,9 @@ class ForensicTaskManager:
         return submission_id in self.cancelled_submissions
 
     def get_active_task_count(self) -> int:
-        """Get number of currently running forensic tasks"""
+        """Get number of currently running plagiarism tasks"""
         return len(self.running_tasks)
 
 
 # Global singleton instance
-task_manager = ForensicTaskManager()
+task_manager = BackgroundTaskManager()

@@ -1,6 +1,6 @@
 "use client";
 
-import { mdiArrowLeft, mdiDownload, mdiFileDocument, mdiCheckCircle, mdiClockOutline, mdiChevronDown, mdiChevronUp, mdiFingerprint, mdiDelete } from "@mdi/js";
+import { mdiArrowLeft, mdiDownload, mdiFileDocument, mdiCheckCircle, mdiClockOutline, mdiChevronDown, mdiChevronUp, mdiDelete } from "@mdi/js";
 import SectionMain from "../../../../_components/Section/Main";
 import SectionTitleLineWithButton from "../../../../_components/Section/TitleLineWithButton";
 import CardBox from "../../../../_components/CardBox";
@@ -23,9 +23,6 @@ import {
   fetchCourseStudents,
   API_BASE_URL,
   GradeAssignmentSubmissionRequest,
-  getForensicReport,
-  analyzeSubmission,
-  getEnrollmentStatus,
   deleteAssignmentSubmission,
 } from "@/lib/api";
 import { ApiError } from "@/lib/api";
@@ -50,7 +47,6 @@ export default function AssignmentDetailPage() {
   const [gradeInputs, setGradeInputs] = useState<{ [submissionId: number]: { grade: string; feedback: string } }>({});
   const [isSubmitModalActive, setIsSubmitModalActive] = useState(false);
   const [expandedSubmissions, setExpandedSubmissions] = useState<{ [submissionId: number]: boolean }>({});
-  const [analyzingAll, setAnalyzingAll] = useState(false);
 
   useEffect(() => {
     const loadData = async () => {
@@ -133,12 +129,12 @@ export default function AssignmentDetailPage() {
     }
   }, [courseId, assignmentId]);
 
-  // Poll for forensic analysis progress updates
+  // Poll for plagiarism-check progress updates
   useEffect(() => {
     if (!user || !studentSubmission) return;
     
     // Only poll if analysis is in progress
-    const isAnalyzing = studentSubmission && 
+    const isAnalyzing = assignment?.requires_typed_plagiarism && studentSubmission && 
                        !studentSubmission.forensic_analysis_completed && 
                        (studentSubmission.forensic_progress || 0) < 100;
     
@@ -150,7 +146,7 @@ export default function AssignmentDetailPage() {
         setStudentSubmission(updatedSubmission);
         
         // Stop polling when complete
-        if (updatedSubmission && (updatedSubmission.forensic_analysis_completed || updatedSubmission.forensic_progress >= 100)) {
+        if (updatedSubmission && (updatedSubmission.forensic_analysis_completed || (updatedSubmission.forensic_progress ?? 0) >= 100)) {
           clearInterval(pollInterval);
         }
       } catch (err) {
@@ -159,11 +155,11 @@ export default function AssignmentDetailPage() {
     }, 2000); // Poll every 2 seconds
 
     return () => clearInterval(pollInterval);
-  }, [user, studentSubmission, assignmentId]);
+  }, [user, studentSubmission, assignmentId, assignment]);
 
   // Poll for all submissions progress (Faculty/Admin view)
   useEffect(() => {
-    if (!user || user.role === 'Student' || !assignment?.requires_handwriting) return;
+    if (!user || user.role === 'Student' || !assignment?.requires_typed_plagiarism) return;
     
     // Check if any submissions are being analyzed
     const hasAnalyzingSubmissions = allSubmissions.some(
@@ -304,100 +300,9 @@ export default function AssignmentDetailPage() {
     }
   };
 
-  const handleAnalyzeAll = async () => {
-    if (!assignment) return;
-    
-    const confirmed = confirm(
-      `This will analyze all ${allSubmissions.length} submissions for forensic analysis.\n\n` +
-      `This may take several minutes. Continue?`
-    );
-    
-    if (!confirmed) return;
-    
-    setAnalyzingAll(true);
-    try {
-      const { getAuthToken } = await import("@/lib/api");
-      const token = getAuthToken();
-      if (!token) {
-        alert("Authentication required");
-        return;
-      }
-
-      const response = await fetch(
-        `${API_BASE_URL}/forensics/analyze-assignment/${assignmentId}/`,
-        {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          }
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error('Failed to analyze submissions');
-      }
-
-      const result = await response.json();
-      
-      alert(
-        `Batch Analysis Complete!\n\n` +
-        `Total Submissions: ${result.total_submissions}\n` +
-        `Successfully Analyzed: ${result.analyzed}\n` +
-        `Failed: ${result.failed}\n\n` +
-        (result.errors && result.errors.length > 0 
-          ? `Errors:\n${result.errors.map((e: any) => `- Submission ${e.submission_id}: ${e.error}`).join('\n')}`
-          : 'All submissions processed successfully!')
-      );
-      
-      // Refresh submissions to show updated forensic status
-      const submissions = await fetchAssignmentSubmissions(assignmentId, 1, 100);
-      setAllSubmissions(submissions);
-      
-    } catch (error: any) {
-      console.error('Failed to analyze submissions:', error);
-      alert(`Failed to analyze submissions: ${error.message || 'Unknown error'}`);
-    } finally {
-      setAnalyzingAll(false);
-    }
-  };
-
-  const handleSubmitClick = async () => {
+  const handleSubmitClick = () => {
     if (!assignment) return;
 
-    // Check if assignment requires handwriting
-    if (assignment.requires_handwriting) {
-      try {
-        // Check enrollment status
-        const status = await getEnrollmentStatus();
-        
-        if (!status.is_enrollment_complete || (status.approved_samples || 0) < 3) {
-          alert(
-            'Baseline Enrollment Required\n\n' +
-            'This assignment requires handwriting analysis.\n\n' +
-            `You must enroll at least 3 approved handwriting baseline samples before submitting.\n\n` +
-            `Current Status:\n` +
-            `- Total Samples: ${status.total_samples || 0}\n` +
-            `- Approved Samples: ${status.approved_samples || 0}\n` +
-            `- Pending Samples: ${status.pending_samples || 0}\n\n` +
-            'Redirecting you to the baseline enrollment page...'
-          );
-          router.push('/dashboard/handwriting/enroll');
-          return;
-        }
-      } catch (error) {
-        console.error('Failed to check enrollment status:', error);
-        alert(
-          'Unable to verify your baseline enrollment status.\n\n' +
-          'Please ensure you have enrolled handwriting baseline samples before submitting.\n\n' +
-          'Redirecting you to the enrollment page...'
-        );
-        router.push('/dashboard/handwriting/enroll');
-        return;
-      }
-    }
-
-    // If all checks pass, open the modal
     setIsSubmitModalActive(true);
   };
 
@@ -694,16 +599,6 @@ export default function AssignmentDetailPage() {
         <CardBox>
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <h3 className="font-semibold text-lg">Student Submissions</h3>
-            {assignment.requires_handwriting && allSubmissions.length > 0 && (
-              <Button
-                icon={mdiFingerprint}
-                label={analyzingAll ? "Analyzing..." : "Analyze All"}
-                color="info"
-                onClick={handleAnalyzeAll}
-                disabled={analyzingAll}
-                small
-              />
-            )}
           </div>
           <div className="space-y-3">
             {(() => {
@@ -827,35 +722,15 @@ export default function AssignmentDetailPage() {
                         </div>
                       )}
                       
-                      {/* Forensic / Plagiarism Analysis Quick Summary for Faculty */}
-                      {(assignment.requires_handwriting || assignment.requires_typed_plagiarism) && submission.forensic_analysis_completed && (
+                      {/* Plagiarism Analysis Quick Summary for Faculty */}
+                      {assignment.requires_typed_plagiarism && submission.forensic_analysis_completed && (
                         <div className="p-3 border rounded-lg dark:border-slate-700 bg-purple-50 dark:bg-purple-900/20">
                           <h5 className="font-semibold mb-2 flex items-center text-sm">
                             <span className="mr-2">🔍</span>
                             Analysis Summary
                           </h5>
                           <div className="space-y-1 text-xs">
-                            {/* Writer Authentication — only if handwriting enabled */}
-                            {assignment.requires_handwriting && (
-                              <div className="flex items-center justify-between">
-                                <span className="text-gray-600 dark:text-slate-400">Writer Auth:</span>
-                                <span className={`font-bold ${
-                                  submission.writer_similarity_score != null
-                                    ? submission.writer_similarity_score >= 60
-                                      ? 'text-green-700 dark:text-green-400'
-                                      : submission.writer_similarity_score >= 35
-                                      ? 'text-yellow-700 dark:text-yellow-400'
-                                      : 'text-red-700 dark:text-red-400'
-                                    : 'text-gray-500 dark:text-gray-400'
-                                }`}>
-                                  {submission.writer_similarity_score != null
-                                    ? `${submission.writer_similarity_score.toFixed(1)}%`
-                                    : '—'}
-                                </span>
-                              </div>
-                            )}
-                            {/* Plagiarism — only if typed plagiarism or handwriting enabled */}
-                            {(assignment.requires_typed_plagiarism || assignment.requires_handwriting) && (
+                            {assignment.requires_typed_plagiarism && (
                               <div className="flex items-center justify-between">
                                 <span className="text-gray-600 dark:text-slate-400">Plagiarism:</span>
                                 <span className={`font-bold ${
@@ -873,24 +748,16 @@ export default function AssignmentDetailPage() {
                                 </span>
                               </div>
                             )}
-                            <div className="text-xs text-gray-500 dark:text-slate-400 mt-2">
-                              <a 
-                                href={`/dashboard/forensics/review/${submission.id}`}
-                                className="text-blue-600 dark:text-blue-400 hover:underline"
-                              >
-                                View Full Report →
-                              </a>
-                            </div>
                           </div>
                         </div>
                       )}
 
-                      {(assignment.requires_handwriting || assignment.requires_typed_plagiarism) && !submission.forensic_analysis_completed && (
+                      {assignment.requires_typed_plagiarism && !submission.forensic_analysis_completed && (
                         <div className="p-3 border rounded-lg dark:border-slate-700 bg-yellow-50 dark:bg-yellow-900/20">
                           <div className="flex items-center text-xs">
                             <span className="mr-2">⏳</span>
                             <span className="text-gray-600 dark:text-slate-400">
-                              {assignment.requires_handwriting ? 'Forensic analysis' : 'Plagiarism check'} pending...
+                              Plagiarism check pending...
                             </span>
                           </div>
                         </div>

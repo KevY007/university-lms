@@ -52,7 +52,6 @@ export default function AIAssistantModal({
   const [assignmentQuestionType, setAssignmentQuestionType] = useState<"Scenario Based" | "Theoretical Based">("Theoretical Based");
   const [assignmentEmphasize, setAssignmentEmphasize] = useState("");
   const [assignmentDeadline, setAssignmentDeadline] = useState("");
-  const [assignmentRequiresHandwriting, setAssignmentRequiresHandwriting] = useState(false);
   const [isGeneratingAssignment, setIsGeneratingAssignment] = useState(false);
   const [assignmentGenerationStatus, setAssignmentGenerationStatus] = useState<string>("");
   const [generatedAssignment, setGeneratedAssignment] = useState<any>(null);
@@ -104,7 +103,6 @@ export default function AIAssistantModal({
       setAssignmentQuestionType("Theoretical Based");
       setAssignmentEmphasize("");
       setAssignmentDeadline("");
-      setAssignmentRequiresHandwriting(false);
       setGeneratedAssignment(null);
       setAssignmentError(null);
       setAssignmentGenerationStatus("");
@@ -278,7 +276,6 @@ export default function AIAssistantModal({
         emphasize: assignmentEmphasize || null,
         deadline: new Date(assignmentDeadline).toISOString(),
         topic: "the course material",
-        requires_handwriting: assignmentRequiresHandwriting,
       };
 
       setAssignmentGenerationStatus("📖 Loading and processing PDF...");
@@ -1001,22 +998,6 @@ export default function AIAssistantModal({
                       disabled={isGeneratingAssignment}
                       required
                     />
-                  </div>
-
-                  {/* Requires Handwriting Analysis */}
-                  <div>
-                    <label className="block text-sm font-medium mb-2">
-                      Requires Handwriting Analysis
-                    </label>
-                    <select
-                      value={assignmentRequiresHandwriting ? "true" : "false"}
-                      onChange={(e) => setAssignmentRequiresHandwriting(e.target.value === "true")}
-                      className="w-full px-3 py-2 border rounded-md dark:bg-slate-700 dark:border-slate-600"
-                      disabled={isGeneratingAssignment}
-                    >
-                      <option value="false">No - Regular assignment</option>
-                      <option value="true">Yes - Enable forensic analysis</option>
-                    </select>
                   </div>
 
                   {/* Generate Button */}

@@ -4,8 +4,6 @@ import {
   mdiSchool,
   mdiAccountGroup,
   mdiBookEducation,
-  mdiFingerprint,
-  mdiAccountCheck,
   mdiCalendar,
   mdiCog,
   mdiBookPlus,
@@ -67,16 +65,6 @@ export function getMenuAside(role: User['role']): MenuAsideItem[] {
         icon: mdiDoorOpen,
       },
       {
-        href: "/dashboard/forensics",
-        label: "Forensics Analysis",
-        icon: mdiFingerprint,
-      },
-      {
-        href: "/dashboard/admin/baseline-management",
-        label: "Baseline Management",
-        icon: mdiAccountCheck,
-      },
-      {
         href: "/dashboard/admin/audit-logs",
         label: "Audit Logs",
         icon: mdiShieldAccount,
@@ -95,11 +83,6 @@ export function getMenuAside(role: User['role']): MenuAsideItem[] {
         label: "Courses",
         icon: mdiBookEducation,
       },
-      {
-        href: "/dashboard/forensics",
-        label: "Forensics Analysis",
-        icon: mdiFingerprint,
-      },
     ];
   } else if (role === "Student") {
     return [
@@ -113,11 +96,6 @@ export function getMenuAside(role: User['role']): MenuAsideItem[] {
         href: "/courses",
         label: "Courses",
         icon: mdiBookEducation,
-      },
-      {
-        href: "/dashboard/handwriting/enroll",
-        label: "Handwriting Enrollment",
-        icon: mdiFingerprint,
       },
     ];
   }

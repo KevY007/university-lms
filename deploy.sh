@@ -93,7 +93,6 @@ D_ALGORITHM="${ALGORITHM:-HS256}"
 D_ACCESS_TOKEN_EXPIRE_DAYS="${ACCESS_TOKEN_EXPIRE_DAYS:-30}"
 D_REFRESH_TOKEN_EXPIRE_DAYS="${REFRESH_TOKEN_EXPIRE_DAYS:-45}"
 D_GROQ_API_KEY="${GROQ_API_KEY:-}"
-D_GEMINI_API_KEY="${GEMINI_API_KEY:-}"
 D_ENVIRONMENT="${ENVIRONMENT:-production}"
 D_ALLOWED_ORIGINS="${ALLOWED_ORIGINS:-http://localhost:3000}"
 D_NEXT_PUBLIC_API_URL="${NEXT_PUBLIC_API_URL:-}"
@@ -144,7 +143,6 @@ if [ -z "${REFRESH_SECRET_KEY:-}" ]; then REFRESH_SECRET_KEY=$(openssl rand -hex
 echo
 echo "[LLM providers]"
 prompt_secret GROQ_API_KEY   "Groq API key (gsk_...)"             "$D_GROQ_API_KEY"
-prompt_secret GEMINI_API_KEY "Gemini API key (AIza... or AQ...)"  "$D_GEMINI_API_KEY"
 
 echo
 echo "[Frontend / Vercel]"
@@ -208,7 +206,6 @@ hf_push_secret "ALGORITHM"                "$ALGORITHM"
 hf_push_secret "ACCESS_TOKEN_EXPIRE_DAYS" "$ACCESS_TOKEN_EXPIRE_DAYS"
 hf_push_secret "REFRESH_TOKEN_EXPIRE_DAYS" "$REFRESH_TOKEN_EXPIRE_DAYS"
 hf_push_secret "GROQ_API_KEY"             "$GROQ_API_KEY"
-hf_push_secret "GEMINI_API_KEY"           "$GEMINI_API_KEY"
 hf_push_secret "ENVIRONMENT"              "$ENVIRONMENT"
 hf_push_secret "ALLOWED_ORIGINS"          "$ALLOWED_ORIGINS"
 

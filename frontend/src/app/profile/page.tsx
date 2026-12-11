@@ -6,11 +6,9 @@ import SectionTitleLineWithButton from "../_components/Section/TitleLineWithButt
 import CardBox from "../_components/CardBox";
 import { useEffect, useState } from "react";
 import {
-  BaselineEnrollmentStatus,
   fetchCourses,
   fetchMyCourses,
   fetchUser,
-  getEnrollmentStatus,
   User,
 } from "@/lib/api";
 import UserAvatarCurrentUser from "../dashboard/_components/UserAvatar/CurrentUser";
@@ -18,7 +16,6 @@ import UserAvatarCurrentUser from "../dashboard/_components/UserAvatar/CurrentUs
 type AcademicStats = {
   enrolledCourses?: number;
   weeklySessions?: number;
-  handwriting?: BaselineEnrollmentStatus;
   teachingCourses?: number;
   activeTeaching?: number;
 };
@@ -37,10 +34,7 @@ export default function ProfilePage() {
         // Role-aware academic summary — best-effort, never blocks the page.
         try {
           if (userData.role === "Student") {
-            const [my, hw] = await Promise.all([
-              fetchMyCourses(1, 100),
-              getEnrollmentStatus().catch(() => null),
-            ]);
+            const my = await fetchMyCourses(1, 100);
             const active = my.filter((rc) => rc.course?.is_active);
             const weekly = active.reduce((acc, rc) => {
               const c = rc.course!;
@@ -55,7 +49,6 @@ export default function ProfilePage() {
             setStats({
               enrolledCourses: active.length,
               weeklySessions: weekly,
-              handwriting: hw ?? undefined,
             });
           } else if (userData.role === "Faculty") {
             const resp = await fetchCourses(1, 200);
@@ -207,16 +200,6 @@ export default function ProfilePage() {
                   <div className="p-4 bg-gray-50 dark:bg-slate-700 rounded-lg text-center">
                     <div className="text-2xl font-bold">{stats.weeklySessions}</div>
                     <div className="text-xs text-gray-500 dark:text-slate-400 mt-1">Classes / Week</div>
-                  </div>
-                )}
-                {stats.handwriting && (
-                  <div className="p-4 bg-gray-50 dark:bg-slate-700 rounded-lg text-center">
-                    <div className={`text-2xl font-bold ${stats.handwriting.is_enrollment_complete ? "text-green-600 dark:text-green-400" : "text-amber-600 dark:text-amber-400"}`}>
-                      {stats.handwriting.approved_samples}/3
-                    </div>
-                    <div className="text-xs text-gray-500 dark:text-slate-400 mt-1">
-                      Handwriting Enrollment {stats.handwriting.is_enrollment_complete ? "(complete)" : "(incomplete)"}
-                    </div>
                   </div>
                 )}
                 {stats.teachingCourses !== undefined && (

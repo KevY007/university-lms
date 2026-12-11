@@ -8,7 +8,7 @@ from app.api.functions import auth as auth_functions
 from app.api.functions import assignment as assignment_functions
 from app.api.functions import course as course_functions
 from app.api.functions import course_upload as upload_functions
-from app.api.functions import forensic_orchestrator
+from app.api.functions import plagiarism as plagiarism_functions
 
 from app.core.dependencies import get_db
 from app.core.rolechecker import RoleChecker
@@ -41,7 +41,6 @@ async def create_assignment(
     deadline: str = Form(...),
     lock_after_deadline: bool = Form(True),
     total_marks: str = Form("2.00"),
-    requires_handwriting: bool = Form(False),
     requires_typed_plagiarism: bool = Form(False),
     is_coding_assignment: bool = Form(False),
     difficulty: Optional[str] = Form('Medium'),
@@ -103,7 +102,6 @@ async def create_assignment(
         deadline=deadline_dt,
         lock_after_deadline=lock_after_deadline,
         total_marks=total_marks,
-        requires_handwriting=requires_handwriting,
         requires_typed_plagiarism=requires_typed_plagiarism,
         is_coding_assignment=is_coding_assignment,
         difficulty=difficulty or 'Medium',
@@ -176,7 +174,6 @@ async def update_assignment(
     deadline: Optional[str] = Form(None),
     lock_after_deadline: Optional[bool] = Form(None),
     total_marks: Optional[str] = Form(None),
-    requires_handwriting: Optional[bool] = Form(None),
     requires_typed_plagiarism: Optional[bool] = Form(None),
     is_coding_assignment: Optional[bool] = Form(None),
     difficulty: Optional[str] = Form(None),
@@ -247,8 +244,6 @@ async def update_assignment(
         update_dict['lock_after_deadline'] = lock_after_deadline
     if total_marks is not None:
         update_dict['total_marks'] = total_marks
-    if requires_handwriting is not None:
-        update_dict['requires_handwriting'] = requires_handwriting
     if requires_typed_plagiarism is not None:
         update_dict['requires_typed_plagiarism'] = requires_typed_plagiarism
     if is_coding_assignment is not None:
@@ -313,7 +308,7 @@ async def create_assignment_submission(
     # Create submission first (returns quickly)
     new_submission = await assignment_functions.create_assignment_submission(db, submission, current_user.id)
 
-    # Get assignment to check if forensics required
+    # Get the assignment to check whether a plagiarism check is required
     assignment = await assignment_functions.get_assignment_by_id(db, submission.assignment_id)
 
     from app.utils.audit import log_audit
@@ -324,35 +319,12 @@ async def create_assignment_submission(
         details={"submission_id": new_submission.id},
     )
 
-    # Queue forensic analysis as background task if required
+    # Queue the typed-document plagiarism check as a background task if required
     from app.core.database import SessionLocal
     from app.utils.task_manager import task_manager
     import asyncio
     import logging
     logger = logging.getLogger(__name__)
-
-    if assignment.requires_handwriting:
-        def run_forensics_background():
-            bg_db = SessionLocal()
-            try:
-                loop = asyncio.new_event_loop()
-                asyncio.set_event_loop(loop)
-                task = loop.create_task(forensic_orchestrator.run_forensic_analysis(new_submission.id, bg_db))
-                task_manager.register_task(new_submission.id, task)
-                logger.info(f"[SUBMIT] 🚀 Handwriting forensic analysis started for submission {new_submission.id}")
-                loop.run_until_complete(task)
-            except asyncio.CancelledError:
-                logger.info(f"[FORENSICS] ⛔ Forensic analysis cancelled for submission {new_submission.id}")
-            except Exception as e:
-                logger.error(f"[FORENSICS] ❌ Background forensic analysis failed: {e}")
-            finally:
-                try:
-                    loop.close()
-                except:
-                    pass
-                bg_db.close()
-
-        background_tasks.add_task(run_forensics_background)
 
     if assignment.requires_typed_plagiarism:
         def run_text_plagiarism_background():
@@ -360,7 +332,7 @@ async def create_assignment_submission(
             try:
                 loop = asyncio.new_event_loop()
                 asyncio.set_event_loop(loop)
-                task = loop.create_task(forensic_orchestrator.run_text_plagiarism_analysis(new_submission.id, bg_db))
+                task = loop.create_task(plagiarism_functions.run_text_plagiarism_analysis(new_submission.id, bg_db))
                 task_manager.register_task(new_submission.id, task)
                 logger.info(f"[SUBMIT] 🚀 Text plagiarism analysis started for submission {new_submission.id}")
                 loop.run_until_complete(task)

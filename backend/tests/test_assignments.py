@@ -35,7 +35,7 @@ def test_create_assignment_success(client, test_db, auth_headers):
         "deadline": deadline,
         "total_marks": "100.00",
         "lock_after_deadline": True,
-        "requires_handwriting": False
+        "requires_typed_plagiarism": False
     })
 
     assert response.status_code == 200
@@ -46,12 +46,12 @@ def test_create_assignment_success(client, test_db, auth_headers):
     assert data["created_by_id"] == user.id
     assert float(data["total_marks"]) == 100.00
     assert data["lock_after_deadline"] is True
-    assert data["requires_handwriting"] is False
+    assert data["requires_typed_plagiarism"] is False
 
 
 @pytest.mark.unit
-def test_create_assignment_with_handwriting_requirement(client, test_db, auth_headers):
-    """Test creating assignment with handwriting requirement."""
+def test_create_assignment_with_plagiarism_check(client, test_db, auth_headers):
+    """Test creating assignment with the typed plagiarism check enabled."""
     from app.models.course import Course
     from app.models.user import User
     from app.utils.constant.globals import UserRole
@@ -68,16 +68,16 @@ def test_create_assignment_with_handwriting_requirement(client, test_db, auth_he
 
     response = client.post("/assignments/", headers=auth_headers, data={
         "course_id": course.id,
-        "title": "Handwriting Assignment",
-        "description": "Must be handwritten",
+        "title": "Essay Assignment",
+        "description": "Submit a typed essay",
         "deadline": deadline,
         "total_marks": "50.00",
-        "requires_handwriting": True
+        "requires_typed_plagiarism": True
     })
 
     assert response.status_code == 200
     data = response.json()
-    assert data["requires_handwriting"] is True
+    assert data["requires_typed_plagiarism"] is True
 
 
 @pytest.mark.unit

@@ -12,7 +12,6 @@ class AssignmentBase(BaseModel):
     lock_after_deadline: bool = True
     total_marks: Decimal = Decimal("2.00")
     assignment_file_id: Optional[int] = None
-    requires_handwriting: bool = False
     requires_typed_plagiarism: bool = False
     is_coding_assignment: bool = False
     difficulty: Optional[str] = 'Medium'
@@ -29,7 +28,6 @@ class AssignmentUpdate(BaseModel):
     lock_after_deadline: Optional[bool] = None
     total_marks: Optional[Decimal] = None
     assignment_file_id: Optional[int] = None
-    requires_handwriting: Optional[bool] = None
     requires_typed_plagiarism: Optional[bool] = None
     is_coding_assignment: Optional[bool] = None
     difficulty: Optional[str] = None
@@ -82,11 +80,10 @@ class AssignmentSubmission(AssignmentSubmissionBase):
     created_at: datetime
     updated_at: datetime
 
-    # Handwriting forensics fields
+    # Typed-document plagiarism check status
     ocr_text: Optional[str] = None
     ocr_confidence: Optional[Decimal] = None
     ocr_status: str = 'pending'
-    preprocessing_metadata: Optional[str] = None
     forensic_analysis_completed: bool = False
     forensic_analysis_at: Optional[datetime] = None
     forensic_progress: int = 0  # 0-100 percentage
@@ -109,10 +106,7 @@ class AssignmentSubmissionWithDetails(AssignmentSubmission):
     graded_by: Optional["User"] = None
     upload: Optional["CourseUpload"] = None
     
-    # Writer verification summary (computed field)
-    writer_verification_status: Optional[str] = None  # "verified", "flagged", "review_needed", or None
-    # Quick-overview scores (computed fields)
-    writer_similarity_score: Optional[float] = None   # 0-100 percentage
+    # Quick-overview score (computed field)
     plagiarism_score: Optional[float] = None          # 0-100 percentage (highest match found)
 
     class Config:

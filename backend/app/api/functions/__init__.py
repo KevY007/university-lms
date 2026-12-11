@@ -1,6 +1,5 @@
 from . import auth, user, course, course_upload, assignment, quiz
 
-# forensic_orchestrator and handwriting_forensics are intentionally NOT
-# eager-imported here: they pull the heavy ML chain (torch, opencv,
-# scikit-image). Their routers import them directly.
+# plagiarism is intentionally NOT eager-imported here: it pulls scikit-learn.
+# The assignment router imports it directly.
 __all__ = ["auth", "user", "course", "course_upload", "assignment", "quiz"]

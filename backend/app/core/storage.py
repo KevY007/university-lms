@@ -32,8 +32,8 @@ class StorageProvider(ABC):
     @abstractmethod
     def save_path(self, local_path: Path, key: str, content_type: Optional[str] = None) -> str:
         """Upload an already-on-disk file to *key* and return *key*.
-        Used by background pipelines (e.g. handwriting forensics) that
-        produce processed files locally and then need to persist them."""
+        Used by background jobs that produce files locally and then
+        need to persist them."""
 
     @abstractmethod
     def resolve(self, location: str) -> Optional[Path]:

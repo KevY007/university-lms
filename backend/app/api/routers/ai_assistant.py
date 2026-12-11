@@ -104,7 +104,6 @@ class AssignmentGenerationRequest(BaseModel):
     emphasize: Optional[str] = Field(None, description="Optional emphasis/focus areas for AI")
     deadline: datetime = Field(..., description="Assignment deadline")
     topic: Optional[str] = Field("the course material", description="Topic for assignment generation")
-    requires_handwriting: bool = Field(False, description="Whether assignment requires handwritten submission")
 
 
 class AssignmentQuestion(BaseModel):
@@ -555,7 +554,6 @@ async def generate_assignment(
         print(f"[API] Difficulty: {request.difficulty}")
         print(f"[API] Emphasize: {request.emphasize}")
         print(f"[API] Deadline: {request.deadline}")
-        print(f"[API] Requires Handwriting: {request.requires_handwriting}")
         
         # Get the uploaded course material
         upload = await upload_functions.get_course_upload_by_id(db, request.course_upload_id)
@@ -684,7 +682,6 @@ async def generate_assignment(
             deadline=request.deadline,
             max_marks=Decimal(str(request.max_marks)),
             assignment_file_id=new_upload.id,  # Link to the DOCX file
-            requires_handwriting=request.requires_handwriting  # Handwriting requirement
         )
         
         created_assignment = assignment_functions.create_assignment(
