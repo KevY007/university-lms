@@ -273,13 +273,14 @@ export default function SchedulePage() {
                         <Link
                           key={`${event.course.id}-${eventIdx}`}
                           href={`/courses/${event.course.id}`}
-                          className="pointer-events-auto absolute overflow-hidden rounded-md border border-blue-200 bg-blue-50 p-2 transition-colors hover:border-blue-400 hover:bg-blue-100"
+                          className="pointer-events-auto absolute overflow-hidden rounded-md border border-blue-200 bg-blue-50 p-1.5 transition-colors hover:border-blue-400 hover:bg-blue-100"
                           style={getEventStyle(event)}
+                          title={`${event.course.name}, ${event.startTimeStr}–${event.endTimeStr}${event.room ? `, ${event.room}` : ""}`}
                         >
                           <span className="block text-xs font-semibold text-blue-800">
                             {event.startTimeStr}&ndash;{event.endTimeStr}
                           </span>
-                          <span className="mt-0.5 block text-sm font-medium leading-tight text-ink">{event.course.name}</span>
+                          <span className="mt-0.5 block text-[13px] font-medium leading-tight text-ink [overflow-wrap:anywhere]">{event.course.name}</span>
                           {event.room && <span className="mt-0.5 block truncate text-xs text-gray-700">{event.room}</span>}
                         </Link>
                       ))}

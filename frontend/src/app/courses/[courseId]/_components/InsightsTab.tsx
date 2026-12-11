@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import Button from "../../../_components/Button";
-import StatStrip from "../../../_components/StatStrip";
 import { Course, User } from "@/lib/api";
-import CourseAnalyticsView from "./CourseAnalyticsView";
+import CourseInsightsView from "./CourseInsightsView";
+import CourseProgress from "./CourseProgress";
 import CourseAuditPanel from "./CourseAuditPanel";
 import WeeklyFeedbackDashboard from "./WeeklyFeedbackDashboard";
 import TeacherReviewDashboard from "./TeacherReviewDashboard";
@@ -33,20 +33,11 @@ export default function InsightsTab({ courseId, course, user, isEnrolled, stats 
   const isTeacher = user.role === "Faculty" || user.role === "Admin";
 
   if (!isTeacher) {
-    const done = stats.assignmentsSubmitted + stats.quizzesSubmitted;
-    const total = stats.totalAssignments + stats.totalQuizzes;
     return (
       <div className="flex flex-col gap-10">
         <section aria-labelledby="mine-h">
           <h2 id="mine-h" className="mb-3 text-xl font-semibold">Your progress in this course</h2>
-          <StatStrip
-            className="mb-3"
-            stats={[
-              { label: "Handed in", value: `${done} of ${total}` },
-              { label: "Assignments left", value: stats.assignmentsRemaining },
-              { label: "Quizzes left", value: stats.quizzesRemaining },
-            ]}
-          />
+          <CourseProgress courseId={courseId} />
           <p className="text-sm text-gray-700">Marks for each item appear on the Work tab. Your overall results across courses are on your dashboard.</p>
         </section>
         {isEnrolled && (
@@ -64,12 +55,12 @@ export default function InsightsTab({ courseId, course, user, isEnrolled, stats 
     <div className="flex flex-col gap-10">
       <section aria-labelledby="results-h">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h2 id="results-h" className="text-xl font-semibold">Class results</h2>
+          <h2 id="results-h" className="text-xl font-semibold">Class insights</h2>
           <Link href={`/courses/${courseId}/gradebook`}>
             <Button label="Open gradebook" color="info" small />
           </Link>
         </div>
-        <CourseAnalyticsView courseId={courseId} />
+        <CourseInsightsView courseId={courseId} />
       </section>
 
       <section aria-labelledby="more-h" className="space-y-3">

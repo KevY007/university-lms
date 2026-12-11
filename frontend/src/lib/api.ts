@@ -1,5 +1,6 @@
 // API functions for communicating with the backend
-export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+// 127.0.0.1 on purpose: on Windows `localhost` can add ~2 s per request (IPv6 fallback).
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000';
 
 interface LoginCredentials {
   username: string;
@@ -384,6 +385,8 @@ export interface Course {
   schedules: CourseScheduleSlot[];
   max_seats: number;
   prerequisite_names: string | null;
+  /** Online class link. The server only sends it to the teacher, admins and enrolled students. */
+  meeting_url?: string | null;
   enrolled_count: number;
   created_at: string;
   updated_at: string;
@@ -558,6 +561,7 @@ export interface CreateCourseRequest {
   schedules?: CourseScheduleSlot[];
   max_seats?: number;
   prerequisite_names?: string;
+  meeting_url?: string | null;
 }
 
 export async function createCourse(courseData: CreateCourseRequest): Promise<Course> {
@@ -655,6 +659,7 @@ export interface UpdateCourseRequest {
   schedules?: CourseScheduleSlot[];
   max_seats?: number;
   prerequisite_names?: string;
+  meeting_url?: string | null;
 }
 
 export async function updateCourse(courseId: number, courseData: UpdateCourseRequest): Promise<Course> {
@@ -2761,38 +2766,6 @@ export async function fetchGradebook(courseId: number): Promise<GradebookData> {
 
 // ── Analytics ──────────────────────────────────────────────────────────
 
-export interface AnalyticsTrendItem {
-  type: 'assignment' | 'quiz';
-  id: number;
-  title: string;
-  deadline: string;
-  difficulty: string | null;
-  total_marks: number;
-  submissions: number;
-  graded: number;
-  avg_score_pct: number | null;
-  max_score_pct: number | null;
-  min_score_pct: number | null;
-}
-
-export interface CourseAnalytics {
-  course_id: number;
-  enrolled_students: number;
-  total_assessments: number;
-  total_assignments: number;
-  total_quizzes: number;
-  course_materials_uploaded: number;
-  completion_rate_pct: number;
-  trend: AnalyticsTrendItem[];
-}
-
-export async function fetchCourseAnalytics(courseId: number): Promise<CourseAnalytics> {
-  const url = `${API_BASE_URL}/courses/${courseId}/analytics/`;
-  const res = await fetch(url, { headers: authHeaders() });
-  if (!res.ok) { const { message } = await getErrorDetails(res, url); throw new ApiError(message, res.status, res.statusText, undefined, url); }
-  return res.json();
-}
-
 // ── Quiz Plagiarism Report ──────────────────────────────────────────────
 
 export interface QuizPlagiarismPair {
@@ -3846,4 +3819,133 @@ export async function deleteAnnouncement(announcementId: number): Promise<void> 
   const url = `${API_BASE_URL}/announcements/${announcementId}/`;
   const res = await fetch(url, { method: 'DELETE', headers: authHeaders() });
   if (!res.ok) throw await apiErrorFromResponse(res, url);
+}
+
+
+// ── Insights, search, notifications, meeting links ──────────────────────
+
+export type InsightRange = '30d' | '90d' | 'term';
+
+async function getJson<T>(path: string): Promise<T> {
+  const url = `${API_BASE_URL}${path}`;
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) throw await apiErrorFromResponse(res, url);
+  return res.json();
+}
+
+export interface InstitutionInsights {
+  range: { key: InsightRange; start: string; end: string; days: number };
+  generated_at: string;
+  headline: {
+    students: number; teachers: number; admins: number; inactive_members: number;
+    active_courses: number; enrolments: number; published_assignments: number; published_quizzes: number;
+    submissions_in_range: number; ai_calls_in_range: number;
+  };
+  enrolment_by_course: Array<{
+    course_id: number; name: string; instructor_name: string | null; semester: string | null; year: number | null;
+    seats: number; enrolled: number; fill_pct: number;
+  }>;
+  enrolment_trend: Array<{ date: string; new: number; cumulative: number }>;
+  active_users: {
+    daily: Array<{ date: string; users: number }>;
+    weekly: Array<{ week_start: string; users: number }>;
+    daily_average: number; distinct_in_range: number; source: string;
+  };
+  room_utilisation: {
+    rooms: Array<{
+      room_id: number; name: string; room_type: string; capacity: number | null; booked_slots: number;
+      booked_hours_per_week: number; available_hours_per_week: number; utilisation_pct: number;
+      hours_by_day: Record<string, number>;
+    }>;
+    overall_pct: number; day_window: string; basis: string;
+  };
+  work: {
+    ungraded_submissions: number; graded_in_range: number; submissions_in_range: number;
+    average_grading_turnaround_hours: number | null;
+    oldest_ungraded: Array<{
+      assignment_id: number; title: string; course_id: number; course_name: string; waiting: number;
+      oldest_submitted_at: string; waiting_days: number;
+    }>;
+  };
+  ai_usage: {
+    enabled: boolean; daily_quota: number | null; used_today: number; quota_used_pct: number | null; in_range: number;
+    by_task: Array<{ label: string; count: number }>; by_day: Array<{ date: string; count: number }>;
+  };
+  quiet_courses: Array<{ course_id: number; name: string; instructor_name: string | null; enrolled: number; last_activity: string | null }>;
+}
+
+export interface CourseInsights {
+  range: { key: InsightRange; start: string; end: string; days: number };
+  generated_at: string;
+  drafts_hidden: number;
+  course: { id: number; name: string; instructor_name: string | null; enrolled: number; semester: string | null; year: number | null };
+  grade_distribution: {
+    buckets: Array<{ label: string; min_pct: number; max_pct: number; count: number }>;
+    graded_students: number; average_pct: number | null; median_pct: number | null;
+  };
+  assignments: Array<{
+    id: number; title: string; deadline: string; total_marks: number; expected: number; submitted: number;
+    submission_rate_pct: number; late: number; graded: number; average_pct: number | null;
+    plagiarism_flagged: number; plagiarism_checked: boolean;
+  }>;
+  quizzes: Array<{
+    id: number; title: string; deadline: string; total_marks: number; expected: number; attempts: number;
+    attempt_rate_pct: number; average_pct: number | null; hardest_questions: CourseInsightQuestion[];
+  }>;
+  hardest_questions: CourseInsightQuestion[];
+  at_risk: Array<{
+    student_id: number; name: string; email: string; average_pct: number | null; missing_items: number;
+    last_active: string | null; reasons: Array<{ code: 'LOW_AVERAGE' | 'MISSING_WORK' | 'INACTIVE'; detail: string }>;
+  }>;
+  engagement: Array<{ date: string; active_students: number; tutor_questions: number; submissions: number }>;
+  plagiarism: { assignments_checked: number; flagged_submissions: number; highest_similarity_pct: number | null };
+  tutor: {
+    questions_asked: number; answered_from_material: number; without_material_sources: number;
+    answered_from_material_pct: number | null; top_unanswered: Array<{ question: string; times_asked: number }>; note: string | null;
+  };
+}
+export interface CourseInsightQuestion { question_id: number; quiz_id: number; quiz_title: string; text: string; answered: number; correct_pct: number | null }
+
+export interface MyInsights {
+  summary: { overall_average_pct: number | null; graded: number; submitted: number; overdue: number; courses: number };
+  courses: Array<{
+    course_id: number; name: string; teacher_name: string | null; graded_items: number; submitted: number;
+    due_so_far: number; total_items: number; average_pct: number | null; course_average_pct: number | null;
+    standing: 'above' | 'near' | 'below' | null;
+  }>;
+  trend: Array<{ date: string; course_id: number; course: string; title: string; type: string; score_pct: number }>;
+  upcoming: Array<{ kind: string; id: number; course_id: number; course: string; title: string; deadline: string; days_left: number }>;
+  needs_attention: Array<{ kind: string; reason: 'overdue' | 'low_score'; id: number; course_id: number; course: string; title: string; detail: string; when: string | null }>;
+}
+
+export const fetchInstitutionInsights = (range: InsightRange = '30d') => getJson<InstitutionInsights>(`/insights/institution?range=${range}`);
+export const fetchCourseInsights = (courseId: number, range: InsightRange = '30d') => getJson<CourseInsights>(`/insights/course/${courseId}?range=${range}`);
+export const fetchMyInsights = () => getJson<MyInsights>('/insights/me');
+
+export type SearchType = 'courses' | 'people' | 'materials' | 'announcements';
+export interface SearchResult { type: SearchType; id: number; title: string; subtitle: string | null; href_hint: string | null }
+export const searchEverything = (q: string, types?: SearchType[], limit = 6) =>
+  getJson<{ query: string; results: SearchResult[] }>(
+    `/search?q=${encodeURIComponent(q)}${types?.length ? `&types=${types.join(',')}` : ''}&limit=${limit}`,
+  );
+
+export interface NotificationItem {
+  id: string; kind: string; title: string; body: string | null; course_id: number | null;
+  href_hint: string | null; created_at: string; unread: boolean;
+}
+export const fetchNotifications = (limit = 20) =>
+  getJson<{ items: NotificationItem[]; unread: number; seen_at: string | null }>(`/notifications?limit=${limit}`);
+export const fetchUnreadCount = () => getJson<{ unread: number }>('/notifications/unread-count');
+export async function markNotificationsSeen(): Promise<{ seen_at: string; unread: number }> {
+  const url = `${API_BASE_URL}/notifications/seen`;
+  const res = await fetch(url, { method: 'POST', headers: authHeaders() });
+  if (!res.ok) throw await apiErrorFromResponse(res, url);
+  return res.json();
+}
+
+export async function setMeetingLink(courseId: number, meetingUrl: string | null): Promise<{ course_id: number; meeting_url: string | null }> {
+  const url = `${API_BASE_URL}/courses/${courseId}/meeting-link/`;
+  const res = await fetch(url, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ meeting_url: meetingUrl }) });
+  if (!res.ok) throw await apiErrorFromResponse(res, url);
+  return res.json();
 }

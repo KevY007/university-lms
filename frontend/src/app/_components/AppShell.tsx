@@ -9,6 +9,8 @@ import StatusScreen from "./StatusScreen";
 import FloatingChatWidget from "./FloatingChatWidget";
 import NavBar from "../dashboard/_components/NavBar";
 import NavBarItemPlain from "../dashboard/_components/NavBar/Item/Plain";
+import SearchPalette from "../dashboard/_components/SearchPalette";
+import NotificationBell from "../dashboard/_components/NotificationBell";
 import AsideMenu from "../dashboard/_components/AsideMenu";
 import FooterBar from "../dashboard/_components/FooterBar";
 import { getMenuAside, getMenuNavBar, getPlatformMenu } from "../dashboard/_lib/menuConfig";
@@ -191,6 +193,13 @@ export default function AppShell({ children, area = "app", showChatWidget = fals
           >
             <Icon path={mdiMenu} size="24" />
           </NavBarItemPlain>
+          {!platform && (
+            <>
+              <SearchPalette />
+              <div className="flex-1" />
+              <NotificationBell />
+            </>
+          )}
         </NavBar>
         <AsideMenu
           brand={brand}

@@ -25,6 +25,13 @@ function cellTone(pct: number | null): string {
   return "bg-red-50 text-red-900";
 }
 
+/** Column titles usually start with the course name ("Matric Physics: Quiz 1"); drop a prefix every column shares. */
+function sharedPrefix(titles: string[]): string {
+  if (titles.length < 2) return "";
+  const first = titles[0].split(": ")[0];
+  return first && titles.every((t) => t.startsWith(`${first}: `)) ? `${first}: ` : "";
+}
+
 export default function GradebookPage() {
   const params = useParams();
   const courseId = parseInt(params.courseId as string);
@@ -92,6 +99,8 @@ export default function GradebookPage() {
   if (error) return <SectionMain>{header}<p role="alert" className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900">{error}</p></SectionMain>;
   if (!data) return <SectionMain>{header}<SkeletonRows rows={6} /></SectionMain>;
 
+  const prefix = sharedPrefix(data.columns.map((c) => c.title));
+  const shortTitle = (t: string) => (prefix && t.startsWith(prefix) ? t.slice(prefix.length) : t);
   const withScore = data.rows.filter((r) => r.overall_pct !== null);
   const classAvg = withScore.length ? Math.round(withScore.reduce((s, r) => s + (r.overall_pct ?? 0), 0) / withScore.length) : null;
 
@@ -120,7 +129,7 @@ export default function GradebookPage() {
                 {data.columns.map((col) => (
                   <th key={col.id} scope="col" className="min-w-28 px-3 py-3 text-center align-bottom">
                     <span className="block text-xs font-normal normal-case text-gray-700">{col.type === "assignment" ? "Assignment" : "Quiz"}{col.difficulty ? ` · ${col.difficulty}` : ""}</span>
-                    <span className="block max-w-32 text-sm normal-case leading-tight text-ink">{col.title}</span>
+                    <span className="block max-w-32 text-sm normal-case leading-tight text-ink" title={col.title}>{shortTitle(col.title)}</span>
                     <span className="block text-xs font-normal normal-case text-gray-700">out of {col.total_marks}</span>
                     {col.type === "quiz" && (
                       <button type="button" onClick={() => runCollusionCheck(col)} disabled={checking?.id === col.id} className="mt-1 min-h-8 text-xs font-semibold normal-case text-blue-700 underline">

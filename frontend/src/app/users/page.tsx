@@ -1,5 +1,6 @@
 "use client";
 
+import RowMenu from "../_components/RowMenu";
 import React, { useCallback, useEffect, useState } from "react";
 import SectionMain from "../_components/Section/Main";
 import SectionTitleLineWithButton from "../_components/Section/TitleLineWithButton";
@@ -201,13 +202,18 @@ export default function MembersPage() {
                           <td data-label="" className="lg:text-right">
                             <div className="flex flex-wrap justify-end gap-2">
                               <Button label="Edit" color="white" small onClick={() => setDialog({ kind: "edit", member: m })} ariaLabel={`Edit ${memberName(m)}`} />
-                              {!self && <Button label="Reset password" color="white" small onClick={() => setDialog({ kind: "reset", member: m })} ariaLabel={`Reset password for ${memberName(m)}`} />}
-                              {!self && (m.is_active ? (
-                                <Button label="Deactivate" color="white" small onClick={() => setDialog({ kind: "status", member: m, action: "deactivate" })} ariaLabel={`Deactivate ${memberName(m)}`} />
-                              ) : (
-                                <Button label="Reactivate" color="white" small onClick={() => setDialog({ kind: "status", member: m, action: "reactivate" })} ariaLabel={`Reactivate ${memberName(m)}`} />
-                              ))}
-                              {!self && <Button label="Delete" color="danger" outline small onClick={() => setDialog({ kind: "status", member: m, action: "delete" })} ariaLabel={`Delete ${memberName(m)}`} />}
+                              {!self && (
+                                <RowMenu
+                                  label={`More actions for ${memberName(m)}`}
+                                  items={[
+                                    { label: "Reset password", onSelect: () => setDialog({ kind: "reset", member: m }) },
+                                    m.is_active
+                                      ? { label: "Deactivate", onSelect: () => setDialog({ kind: "status", member: m, action: "deactivate" }) }
+                                      : { label: "Reactivate", onSelect: () => setDialog({ kind: "status", member: m, action: "reactivate" }) },
+                                    { label: "Delete", danger: true, onSelect: () => setDialog({ kind: "status", member: m, action: "delete" }) },
+                                  ]}
+                                />
+                              )}
                             </div>
                           </td>
                         </tr>

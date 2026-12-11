@@ -1,6 +1,7 @@
 "use client";
 
-import { mdiSchool, mdiBookEducation, mdiPlus, mdiDelete, mdiPencil, mdiAccountPlus, mdiAccountMinus, mdiAccountGroup, mdiCalendarClock, mdiArrowRight } from "@mdi/js";
+import RowMenu from "../_components/RowMenu";
+import { mdiPlus, mdiPencil, mdiAccountGroup } from "@mdi/js";
 import Link from "next/link";
 import SectionMain from "../_components/Section/Main";
 import Tabs from "../_components/Tabs";
@@ -454,7 +455,8 @@ export default function CoursesPage() {
   const handleAddCourse = async (values: CreateCourseRequest) => {
     try {
       setError(null);
-      const created = await createCourse(values);
+      const { meeting_url, ...rest } = values;
+      const created = await createCourse({ ...rest, ...(meeting_url?.trim() ? { meeting_url: meeting_url.trim() } : {}) });
       await reloadAdminCourses();
       setIsAddModalActive(false);
       setAiWizardCourse(created);
@@ -479,6 +481,7 @@ export default function CoursesPage() {
   const handleEditCourse = async (values: Record<string, any>) => {
     if (!selectedCourse) return;
     const updateData: any = { ...values };
+    updateData.meeting_url = typeof values.meeting_url === 'string' && values.meeting_url.trim() ? values.meeting_url.trim() : null;
     if (typeof updateData.is_active === 'string') {
       updateData.is_active = updateData.is_active === 'true';
     }
@@ -653,39 +656,33 @@ export default function CoursesPage() {
                           }}
                         />
                         <Button
-                          icon={mdiAccountPlus}
-                          small
-                          label="Enrol"
-                          onClick={async () => {
-                            setSelectedCourseForEnroll(course);
-                            await loadCourseStudents(course.id);
-                            setEnrollModalActive(true);
-                          }}
-                        />
-                        <Button
-                          icon={mdiAccountMinus}
-                          small
-                          label="Unenrol"
-                          onClick={async () => {
-                            setSelectedCourseForEnroll(course);
-                            await loadCourseStudents(course.id);
-                            setUnenrollModalActive(true);
-                          }}
-                        />
-                        <Button
                           icon={mdiPencil}
                           small
+                          label="Edit"
                           ariaLabel={`Edit ${course.name}`}
-                          title="Edit"
                           onClick={() => { setSelectedCourse(course); setIsEditModalActive(true); }}
                         />
-                        <Button
-                          icon={mdiDelete}
-                          small
-                          color="danger"
-                          outline
-                          label="Deactivate"
-                          onClick={() => { setSelectedCourse(course); setIsDeleteModalActive(true); }}
+                        <RowMenu
+                          label={`More actions for ${course.name}`}
+                          items={[
+                            {
+                              label: "Enrol students",
+                              onSelect: async () => {
+                                setSelectedCourseForEnroll(course);
+                                await loadCourseStudents(course.id);
+                                setEnrollModalActive(true);
+                              },
+                            },
+                            {
+                              label: "Unenrol students",
+                              onSelect: async () => {
+                                setSelectedCourseForEnroll(course);
+                                await loadCourseStudents(course.id);
+                                setUnenrollModalActive(true);
+                              },
+                            },
+                            { label: "Deactivate course", danger: true, onSelect: () => { setSelectedCourse(course); setIsDeleteModalActive(true); } },
+                          ]}
                         />
                       </div>
                     </div>
@@ -772,6 +769,7 @@ export default function CoursesPage() {
               year: semConfig?.current_year || 2026,
               max_seats: 30,
               prerequisite_names: "",
+              meeting_url: "",
               schedules: [] as CourseScheduleSlot[],
             }}
             onSubmit={(values) => handleAddCourse({
@@ -823,6 +821,9 @@ export default function CoursesPage() {
                 </div>
                 <FormField label="Max Seats" labelFor="max_seats">
                   {({ className }: { className: string }) => <Field name="max_seats" id="max_seats" type="number" className={className} />}
+                </FormField>
+                <FormField label="Online class link (optional)" labelFor="meeting_url" help="A Jitsi, Zoom or Meet link starting with https://. Only the teacher, admins and enrolled students see it.">
+                  {({ className }: { className: string }) => <Field name="meeting_url" id="meeting_url" type="url" inputMode="url" placeholder="https://meet.jit.si/your-class" className={className} />}
                 </FormField>
                 <PerDayScheduleEditor
                   slots={values.schedules}
@@ -878,6 +879,7 @@ export default function CoursesPage() {
               year: selectedCourse.year || 2026,
               max_seats: selectedCourse.max_seats || 30,
               prerequisite_names: selectedCourse.prerequisite_names || "",
+              meeting_url: selectedCourse.meeting_url || "",
               schedules: courseToSlots(selectedCourse),
             }}
             onSubmit={handleEditCourse}
@@ -928,6 +930,9 @@ export default function CoursesPage() {
                 </div>
                 <FormField label="Max Seats" labelFor="max_seats">
                   {({ className }: { className: string }) => <Field name="max_seats" id="max_seats" type="number" className={className} />}
+                </FormField>
+                <FormField label="Online class link (optional)" labelFor="meeting_url" help="A Jitsi, Zoom or Meet link starting with https://. Only the teacher, admins and enrolled students see it.">
+                  {({ className }: { className: string }) => <Field name="meeting_url" id="meeting_url" type="url" inputMode="url" placeholder="https://meet.jit.si/your-class" className={className} />}
                 </FormField>
                 <PerDayScheduleEditor
                   slots={values.schedules}

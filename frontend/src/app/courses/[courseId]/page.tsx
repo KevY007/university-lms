@@ -249,7 +249,7 @@ function CourseView() {
 
   return (
     <SectionMain>
-      <CourseHeader course={course} user={user} onOtherClasses={openOtherClasses} />
+      <CourseHeader course={course} user={user} onOtherClasses={openOtherClasses} onMeetingChange={(url) => setCourse((c) => (c ? { ...c, meeting_url: url } : c))} />
 
       <Tabs tabs={tabs} active={active} onChange={goTab} ariaLabel="Course sections" className="mb-6" />
 
