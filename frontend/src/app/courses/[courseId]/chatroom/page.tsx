@@ -1,5 +1,6 @@
 "use client";
 
+import { roleLabel } from "../../../_lib/roles";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -130,7 +131,7 @@ function rolePill(role: string | null) {
   };
   return (
     <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold ${s[r] ?? s.Student}`}>
-      {r}
+      {roleLabel(r)}
     </span>
   );
 }

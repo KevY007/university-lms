@@ -17,14 +17,24 @@ export default function AsideMenuList({
 }: Props) {
   return (
     <ul className={className}>
-      {menu.map((item, index) => (
+      {menu.map((item, index) =>
+        item.section ? (
+          <li
+            key={index}
+            role="presentation"
+            className="px-5 pt-5 pb-1 text-xs font-semibold tracking-wide text-gray-600 uppercase"
+          >
+            {item.section}
+          </li>
+        ) : (
         <AsideMenuItem
           key={index}
           item={item}
           isDropdownList={isDropdownList}
           onRouteChange={props.onRouteChange}
         />
-      ))}
+        ),
+      )}
     </ul>
   );
 }

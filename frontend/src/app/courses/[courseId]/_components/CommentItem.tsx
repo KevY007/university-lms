@@ -1,5 +1,6 @@
 "use client";
 
+import { roleLabel } from "../../../_lib/roles";
 import ConfirmDialog from "./ConfirmDialog";
 import { useState } from "react";
 import {
@@ -50,7 +51,7 @@ function RoleBadge({ role }: { role: string }) {
     : "bg-purple-100 text-purple-700  ";
   return (
     <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${style}`}>
-      {role}
+      {roleLabel(role)}
     </span>
   );
 }

@@ -295,7 +295,7 @@ export default function DashboardPage() {
     const finished = myCourses.filter((rc) => rc.course?.is_active === false).length;
     return (
       <SectionMain>
-        <SectionTitleLineWithButton title="Dashboard" description={`Welcome back, ${getDisplayName(user)}.`} main />
+        <SectionTitleLineWithButton title="Home" description={`Welcome back, ${getDisplayName(user)}.`} main />
 
         <StatStrip
           stats={[
@@ -459,7 +459,7 @@ export default function DashboardPage() {
 
     return (
       <SectionMain>
-        <SectionTitleLineWithButton title="Dashboard" description={`Welcome back, ${getDisplayName(user)}.`} main />
+        <SectionTitleLineWithButton title="Home" description={`Welcome back, ${getDisplayName(user)}.`} main />
 
         <StatStrip
           stats={[
@@ -496,7 +496,7 @@ export default function DashboardPage() {
   if (user.role === "Admin") {
     return (
       <SectionMain>
-        <SectionTitleLineWithButton title="Dashboard" description="Institution overview" main />
+        <SectionTitleLineWithButton title="Home" description="Institution overview" main />
 
         <StatStrip
           stats={[
@@ -545,7 +545,7 @@ export default function DashboardPage() {
   // Fallback for unknown roles
   return (
     <SectionMain>
-      <SectionTitleLineWithButton title="Dashboard" main />
+      <SectionTitleLineWithButton title="Home" main />
       <EmptyState title={`Unknown role: ${user.role}`}>Ask an administrator to check your account.</EmptyState>
     </SectionMain>
   );

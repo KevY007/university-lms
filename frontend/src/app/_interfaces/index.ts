@@ -4,6 +4,8 @@ export type UserPayloadObject = {
 };
 
 export type MenuAsideItem = {
+  /** When set, the item is a non-clickable group heading and only `section` is used. */
+  section?: string;
   label: string;
   icon?: string;
   href?: string;

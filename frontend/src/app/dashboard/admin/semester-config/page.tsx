@@ -62,7 +62,7 @@ export default function AdminSemesterConfigPage() {
   if (loading) {
     return (
       <SectionMain>
-        <SectionTitleLineWithButton title="Semester" main />
+        <SectionTitleLineWithButton title="Terms and registration" main />
         <CardBox><SkeletonRows rows={3} /></CardBox>
       </SectionMain>
     );
@@ -70,7 +70,7 @@ export default function AdminSemesterConfigPage() {
   if (!config) {
     return (
       <SectionMain>
-        <SectionTitleLineWithButton title="Semester" main />
+        <SectionTitleLineWithButton title="Terms and registration" main />
         <EmptyState title="The semester settings could not be loaded">{error ?? "Refresh the page to try again."}</EmptyState>
       </SectionMain>
     );
@@ -80,7 +80,7 @@ export default function AdminSemesterConfigPage() {
 
   return (
     <SectionMain>
-      <SectionTitleLineWithButton title="Semester" description="The current term, who can register, and rolling over to the next term." main />
+      <SectionTitleLineWithButton title="Terms and registration" description="The current term, who can register, and rolling over to the next term." main />
 
       {error && (
         <div role="alert" className="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">

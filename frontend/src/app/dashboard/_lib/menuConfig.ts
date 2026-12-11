@@ -21,85 +21,42 @@ import { MenuAsideItem, MenuNavBarItem } from "../../_interfaces";
 import { User } from "@/lib/api";
 
 export function getMenuAside(role: User['role']): MenuAsideItem[] {
-  const baseMenu: MenuAsideItem[] = [
-    {
-      href: "/dashboard",
-      icon: mdiMonitor,
-      label: "Dashboard",
-    },
-    {
-      href: "/profile",
-      label: "Profile",
-      icon: mdiAccountCircle,
-    },
-    {
-      href: "/schedule",
-      label: "Schedule",
-      icon: mdiCalendar,
-    },
+  const home: MenuAsideItem[] = [
+    { href: "/dashboard", icon: mdiMonitor, label: "Home" },
   ];
 
-  // Role-specific menu items - all roles use the same /courses route
   if (role === "Admin") {
     return [
-      ...baseMenu,
-      {
-        href: "/dashboard/admin/semester-config",
-        label: "Semester Config",
-        icon: mdiCog,
-      },
-      {
-        href: "/users",
-        label: "Users",
-        icon: mdiAccountGroup,
-      },
-      {
-        href: "/courses",
-        label: "Courses",
-        icon: mdiSchool,
-      },
-      {
-        href: "/dashboard/admin/rooms",
-        label: "Rooms",
-        icon: mdiDoorOpen,
-      },
-      {
-        href: "/dashboard/admin/audit-logs",
-        label: "Audit Logs",
-        icon: mdiShieldAccount,
-      },
-      {
-        href: "/dashboard/admin/teacher-reviews",
-        label: "Teacher Reviews",
-        icon: mdiStarCircle,
-      },
+      ...home,
+      { section: "Teaching", label: "" },
+      { href: "/courses", label: "Courses", icon: mdiSchool },
+      { href: "/schedule", label: "Timetable", icon: mdiCalendar },
+      { section: "People", label: "" },
+      { href: "/users", label: "Members", icon: mdiAccountGroup },
+      { href: "/dashboard/admin/teacher-reviews", label: "Teacher reviews", icon: mdiStarCircle },
+      { section: "Institution", label: "" },
+      { href: "/dashboard/admin/rooms", label: "Rooms", icon: mdiDoorOpen },
+      { href: "/dashboard/admin/semester-config", label: "Terms and registration", icon: mdiCog },
+      { href: "/dashboard/admin/audit-logs", label: "Activity log", icon: mdiShieldAccount },
     ];
   } else if (role === "Faculty") {
     return [
-      ...baseMenu,
-      {
-        href: "/courses",
-        label: "Courses",
-        icon: mdiBookEducation,
-      },
+      ...home,
+      { section: "Teaching", label: "" },
+      { href: "/courses", label: "My courses", icon: mdiBookEducation },
+      { href: "/schedule", label: "Timetable", icon: mdiCalendar },
     ];
   } else if (role === "Student") {
     return [
-      ...baseMenu,
-      {
-        href: "/dashboard/student/registration",
-        label: "Self Registration",
-        icon: mdiBookPlus,
-      },
-      {
-        href: "/courses",
-        label: "Courses",
-        icon: mdiBookEducation,
-      },
+      ...home,
+      { section: "Study", label: "" },
+      { href: "/courses", label: "My courses", icon: mdiBookEducation },
+      { href: "/schedule", label: "Timetable", icon: mdiCalendar },
+      { href: "/dashboard/student/registration", label: "Join a course", icon: mdiBookPlus },
     ];
   }
 
-  return baseMenu;
+  return home;
 }
 
 export function getMenuNavBar(role: User['role']): MenuNavBarItem[] {
@@ -109,7 +66,7 @@ export function getMenuNavBar(role: User['role']): MenuNavBarItem[] {
       menu: [
         {
           icon: mdiAccount,
-          label: "My Profile",
+          label: "Profile and password",
           href: "/profile",
         },
         // {

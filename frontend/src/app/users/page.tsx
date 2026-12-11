@@ -1,5 +1,6 @@
 "use client";
 
+import { roleLabel } from "../_lib/roles";
 import {
   mdiAccountGroup,
   mdiPlus,
@@ -180,7 +181,7 @@ export default function UsersPage() {
   if (loading) {
     return (
       <SectionMain>
-        <SectionTitleLineWithButton title="Users" main />
+        <SectionTitleLineWithButton title="Members" main />
         <CardBox>
           <SkeletonRows rows={6} />
         </CardBox>
@@ -191,7 +192,7 @@ export default function UsersPage() {
   if (currentUser?.role !== "Admin") {
     return (
       <SectionMain>
-        <SectionTitleLineWithButton title="Users" main />
+        <SectionTitleLineWithButton title="Members" main />
         <EmptyState title="Administrators only">This page manages accounts and is not available for your role.</EmptyState>
       </SectionMain>
     );
@@ -200,8 +201,8 @@ export default function UsersPage() {
   return (
     <SectionMain>
       <SectionTitleLineWithButton
-        title="Users"
-        description={`${plural(filteredUsers.length, "account")}${roleFilter === "all" ? "" : ` with the role ${roleFilter}`}`}
+        title="Members"
+        description={`${plural(filteredUsers.length, "account")}${roleFilter === "all" ? "" : ` with the role ${roleLabel(roleFilter)}`}`}
         main
       >
         <label htmlFor="roleFilter" className="sr-only">Filter by role</label>
@@ -213,7 +214,7 @@ export default function UsersPage() {
         >
           <option value="all">All roles</option>
           <option value="Admin">Admin</option>
-          <option value="Faculty">Faculty</option>
+          <option value="Faculty">Teacher</option>
           <option value="Student">Student</option>
         </select>
         <Button icon={mdiPlus} label="Add user" color="info" onClick={() => setIsAddModalActive(true)} />
@@ -263,7 +264,7 @@ export default function UsersPage() {
                   <td data-label="Email">{user.email}</td>
                   <td data-label="Role">
                     <span className="rounded-full border border-gray-300 px-2.5 py-0.5 text-xs font-medium text-gray-800">
-                      {user.role || "N/A"}
+                      {roleLabel(user.role) || "N/A"}
                     </span>
                   </td>
                   <td data-label="Status">
@@ -436,7 +437,7 @@ export default function UsersPage() {
                     className={className}
                   >
                     <option value="Student">Student</option>
-                    <option value="Faculty">Faculty</option>
+                    <option value="Faculty">Teacher</option>
                     <option value="Admin">Admin</option>
                   </Field>
                 )}
@@ -522,7 +523,7 @@ export default function UsersPage() {
                     className={className}
                   >
                     <option value="Student">Student</option>
-                    <option value="Faculty">Faculty</option>
+                    <option value="Faculty">Teacher</option>
                     <option value="Admin">Admin</option>
                   </Field>
                 )}

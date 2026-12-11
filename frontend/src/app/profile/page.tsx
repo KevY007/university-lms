@@ -1,5 +1,6 @@
 "use client";
 
+import { roleLabel } from "../_lib/roles";
 import SectionMain from "../_components/Section/Main";
 import SectionTitleLineWithButton from "../_components/Section/TitleLineWithButton";
 import CardBox from "../_components/CardBox";
@@ -95,7 +96,7 @@ export default function ProfilePage() {
     ["First name", user.first_name || "Not set"],
     ["Last name", user.last_name || "Not set"],
     ["Email", user.email],
-    ["Role", user.role],
+    ["Role", roleLabel(user.role)],
     [
       "Account status",
       <span key="status" className={`inline-flex items-center gap-2 ${user.is_active ? "text-green-700" : "text-gray-700"}`}>

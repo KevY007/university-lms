@@ -86,7 +86,7 @@ export default function AdminAuditLogsPage() {
 
   return (
     <SectionMain>
-      <SectionTitleLineWithButton title="Audit log" description="A record of who did what, and when." main>
+      <SectionTitleLineWithButton title="Activity log" description="A record of who did what, and when." main>
         <Button icon={mdiRefresh} label="Refresh" onClick={load} />
       </SectionTitleLineWithButton>
 

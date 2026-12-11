@@ -189,7 +189,7 @@ export default function StudentRegistrationPage() {
   if (loading) {
     return (
       <SectionMain>
-        <SectionTitleLineWithButton title="Course registration" main />
+        <SectionTitleLineWithButton title="Join a course" main />
         <CardBox><SkeletonRows rows={5} /></CardBox>
       </SectionMain>
     );
@@ -198,7 +198,7 @@ export default function StudentRegistrationPage() {
   if (config && !config.is_self_registration_open) {
     return (
       <SectionMain>
-        <SectionTitleLineWithButton title="Course registration" main />
+        <SectionTitleLineWithButton title="Join a course" main />
         <EmptyState title="Registration is closed">
           Self-registration for {config.current_semester} {config.current_year} is closed. If you need a change to your
           courses, contact the administration office.
