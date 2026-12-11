@@ -198,7 +198,7 @@ async def get_clo_attainment(
         quiz_rows = db.execute(quiz_clos.select().where(quiz_clos.c.clo_id == clo.id)).fetchall()
         for row in quiz_rows:
             quiz = db.query(Quiz).filter(Quiz.id == row.quiz_id).first()
-            if not quiz:
+            if not quiz or quiz.status == "draft":
                 continue
             assessment_count += 1
             possible = float(quiz.total_marks) * max(enrolled_count, 1)
@@ -215,7 +215,7 @@ async def get_clo_attainment(
         asgn_rows = db.execute(assignment_clos.select().where(assignment_clos.c.clo_id == clo.id)).fetchall()
         for row in asgn_rows:
             assignment = db.query(Assignment).filter(Assignment.id == row.assignment_id).first()
-            if not assignment:
+            if not assignment or assignment.status == "draft":
                 continue
             assessment_count += 1
             possible = float(assignment.total_marks) * max(enrolled_count, 1)

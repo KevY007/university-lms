@@ -21,6 +21,8 @@ class Assignment(ConcreteDataModel):
     requires_typed_plagiarism = Column(Boolean, default=False, nullable=False)
     is_coding_assignment = Column(Boolean, default=False, nullable=False)
     difficulty = Column(String(20), nullable=True, default='Medium')  # Easy, Medium, Hard
+    # 'draft' (AI-generated, awaiting teacher approval; hidden from students) or 'published'
+    status = Column(String(20), nullable=False, default='published', server_default='published')
 
     # Relationships
     course = relationship("Course", foreign_keys=[course_id])

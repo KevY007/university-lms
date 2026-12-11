@@ -76,7 +76,17 @@ class LocalStorageProvider(StorageProvider):
         return key
 
     def resolve(self, location: str) -> Optional[Path]:
-        return self._base / location
+        """Local path for ``location``. Uploads are saved under ``data/`` while callers
+        often pass the bare key (``course_uploads/…``, as Supabase keys look), so try both."""
+        direct = self._base / location
+        if direct.exists():
+            return direct
+        normalized = location.replace("\\", "/").lstrip("/")
+        if not normalized.startswith("data/"):
+            under_data = self._base / "data" / normalized
+            if under_data.exists():
+                return under_data
+        return direct
 
     def delete(self, location: str) -> None:
         path = self.resolve(location)

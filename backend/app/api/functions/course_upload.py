@@ -157,3 +157,25 @@ async def delete_course_upload(db: Session, upload_id: int):
     db.delete(db_upload)
     db.commit()
     return {"msg": f"Course upload '{db_upload.id}' deleted successfully"}
+
+
+def get_course_pdf_uploads(db: Session, course_id: int) -> list:
+    """``[(upload_id, local_pdf_path, file_name)]`` for the PDF materials of a course.
+
+    Resolves through the storage provider so Supabase-backed objects are downloaded
+    to a local cache before the RAG loader reads them.
+    """
+    from app.core.storage import get_storage
+
+    storage = get_storage()
+    result = []
+    for m in get_course_materials(db, course_id, skip=0, limit=200):
+        if not m.name.lower().endswith(".pdf"):
+            continue
+        key = (m.location or "").replace("\\", "/").lstrip("/")
+        if key.startswith("data/"):
+            key = key[len("data/"):]
+        p = storage.resolve(key)
+        if p and p.exists():
+            result.append((m.id, str(p), m.name))
+    return result

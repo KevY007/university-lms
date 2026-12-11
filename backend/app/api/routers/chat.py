@@ -2,6 +2,7 @@
 AI Learning Tutor chat router.
 Students can have RAG-powered conversations about course content.
 """
+import json
 import os
 from pathlib import Path
 from typing import Annotated, List, Optional
@@ -13,23 +14,37 @@ from sqlalchemy.orm import Session
 from app.api.functions import auth as auth_functions
 from app.api.functions import course as course_functions
 from app.api.functions import course_upload as upload_functions
+from app.core import llm
 from app.core.dependencies import get_db
+from app.core.throttle import enforce_ai_limit
 from app.core.storage import get_storage
 from app.models.chat import ChatMessage, ChatSession
 from app.models.course import Course as CourseModel
 from app.utils.ai_chat import generate_chat_response
 from app.utils.constant.globals import UserRole
 
+import logging
+
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
 # ── Schemas ─────────────────────────────────────────────────────────────────
+
+class SourceOut(BaseModel):
+    ref: Optional[int] = None
+    upload_id: Optional[int] = None
+    file_name: str
+    page: Optional[int] = None
+    snippet: str = ""
+
 
 class ChatMessageOut(BaseModel):
     id: int
     role: str
     content: str
     created_at: str
+    sources: List[SourceOut] = []
 
     class Config:
         from_attributes = True
@@ -52,6 +67,7 @@ class SendMessageRequest(BaseModel):
 class SendMessageResponse(BaseModel):
     user_message: ChatMessageOut
     assistant_message: ChatMessageOut
+    status: str = "answer"  # answer | not_in_material | out_of_scope
 
 
 class NewSessionResponse(BaseModel):
@@ -86,24 +102,8 @@ def _require_course_access(db: Session, course_id: int, current_user) -> None:
 
 
 def _get_course_pdf_uploads(db: Session, course_id: int) -> list:
-    """Return list of (upload_id, pdf_path) for all PDF materials in the course.
-
-    Resolves through the storage provider so Supabase-backed objects are
-    downloaded to a local temp cache before being passed to the RAG loader.
-    """
-    materials = upload_functions.get_course_materials(db, course_id, skip=0, limit=200)
-    storage = get_storage()
-    result = []
-    for m in materials:
-        if not m.name.lower().endswith(".pdf"):
-            continue
-        key = (m.location or "").replace("\\", "/").lstrip("/")
-        if key.startswith("data/"):
-            key = key[len("data/"):]
-        p = storage.resolve(key)
-        if p and p.exists():
-            result.append((m.id, str(p)))
-    return result
+    """Return [(upload_id, pdf_path, file_name)] for the course's PDF materials."""
+    return upload_functions.get_course_pdf_uploads(db, course_id)
 
 
 def _session_to_out(session: ChatSession) -> ChatSessionOut:
@@ -116,11 +116,16 @@ def _session_to_out(session: ChatSession) -> ChatSessionOut:
 
 
 def _message_to_out(msg: ChatMessage) -> ChatMessageOut:
+    try:
+        sources = json.loads(msg.sources) if msg.sources else []
+    except (TypeError, ValueError):
+        sources = []
     return ChatMessageOut(
         id=msg.id,
         role=msg.role,
         content=msg.content,
         created_at=msg.created_at.isoformat(),
+        sources=sources,
     )
 
 
@@ -190,15 +195,16 @@ async def get_session_messages(
 
 
 @router.post("/sessions/{course_id}/{session_id}/messages/", response_model=SendMessageResponse)
-async def send_message(
+def send_message(
     course_id: int,
     session_id: int,
     body: SendMessageRequest,
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
 ):
-    """Send a message and receive AI tutor response."""
+    """Send a message and receive the AI tutor response, with citations to the course material."""
     _require_course_access(db, course_id, current_user)
+    enforce_ai_limit(current_user.id, "chat")
 
     if not body.content.strip():
         raise HTTPException(status_code=400, detail="Message cannot be empty")
@@ -224,19 +230,28 @@ async def send_message(
 
     # Generate AI response
     try:
-        ai_text = generate_chat_response(
+        reply = generate_chat_response(
             user_message=body.content.strip(),
             history=history,
             course_name=course_name,
             upload_ids_and_paths=upload_ids_and_paths,
             user_role=current_user.role.value,
         )
-    except Exception as e:
+    except llm.LLMError as e:
         db.rollback()
-        raise HTTPException(status_code=500, detail=f"AI generation failed: {str(e)}")
+        raise llm.to_http_exception(e)
+    except Exception:
+        db.rollback()
+        logger.exception("[Chat] unexpected failure generating reply")
+        raise HTTPException(status_code=500, detail="Something went wrong generating the reply. Please try again.")
 
-    # Persist assistant message
-    assistant_msg = ChatMessage(session_id=session_id, role="assistant", content=ai_text)
+    # Persist assistant message (with its citations)
+    assistant_msg = ChatMessage(
+        session_id=session_id,
+        role="assistant",
+        content=reply.text,
+        sources=json.dumps(reply.sources) if reply.sources else None,
+    )
     db.add(assistant_msg)
 
     # Auto-update session title from first user message (truncated)
@@ -257,6 +272,7 @@ async def send_message(
     return SendMessageResponse(
         user_message=_message_to_out(user_msg),
         assistant_message=_message_to_out(assistant_msg),
+        status=reply.status,
     )
 
 

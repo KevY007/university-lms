@@ -11,6 +11,9 @@ from app.api.functions import course_upload as upload_functions
 from app.api.functions import plagiarism as plagiarism_functions
 
 from app.core.dependencies import get_db
+from app.core.visibility import can_manage_course, ensure_visible
+from app.models.assignment import AssignmentSubmission as AssignmentSubmissionModel
+from app.models.course_upload import CourseUpload as CourseUploadModel
 from app.core.rolechecker import RoleChecker
 from app.schemas.pagination import PaginationParams
 from app.schemas.assignment import (
@@ -44,6 +47,7 @@ async def create_assignment(
     requires_typed_plagiarism: bool = Form(False),
     is_coding_assignment: bool = Form(False),
     difficulty: Optional[str] = Form('Medium'),
+    status: str = Form('published'),
     file: Optional[UploadFile] = File(default=None),
     db: Session = Depends(get_db),
     current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
@@ -106,6 +110,7 @@ async def create_assignment(
         is_coding_assignment=is_coding_assignment,
         difficulty=difficulty or 'Medium',
         assignment_file_id=assignment_file_id,
+        status=status if status in ('draft', 'published') else 'published',
     )
 
     created = assignment_functions.create_assignment(db, assignment_data, current_user.id)
@@ -134,7 +139,9 @@ async def get_assignments_by_course(
         raise HTTPException(status_code=403, detail="You do not have permission to view assignments for this course")
     
     skip = (pagination.page - 1) * pagination.size
-    assignments = assignment_functions.get_assignments_by_course(db, course_id, skip, pagination.size)
+    assignments = assignment_functions.get_assignments_by_course(
+        db, course_id, skip, pagination.size, include_drafts=can_manage_course(current_user, course)
+    )
     
     # Add submission counts and details
     result = []
@@ -153,13 +160,74 @@ async def get_assignment_by_id(
 ):
     """Get a specific assignment by ID"""
     assignment = await assignment_functions.get_assignment_with_details(db, assignment_id)
-    
+    course = await course_functions.get_course_by_id(db, assignment.course_id)
+
     if current_user.role == UserRole.STUDENT:
-        course = await course_functions.get_course_by_id(db, assignment.course_id)
         if not course_functions.can_view_course_timeline(db, current_user.id, course):
             raise HTTPException(status_code=403, detail="You do not have permission to view assignments for this course")
-            
+
+    ensure_visible(assignment, current_user, course, "Assignment")
     return assignment
+
+
+async def _set_assignment_status(db: Session, assignment_id: int, current_user, status: str):
+    assignment = await assignment_functions.get_assignment_by_id(db, assignment_id)
+    course = await course_functions.get_course_by_id(db, assignment.course_id)
+    if not can_manage_course(current_user, course):
+        raise HTTPException(status_code=403, detail="You can only publish assignments for your own courses")
+    if status == "draft":
+        has_submissions = db.query(AssignmentSubmissionModel).filter(
+            AssignmentSubmissionModel.assignment_id == assignment_id
+        ).first()
+        if has_submissions:
+            raise HTTPException(status_code=400, detail="This assignment already has submissions and can't be unpublished")
+    if assignment.status != status:
+        assignment.status = status
+        # The assignment's own file follows its visibility: hidden from students while a draft.
+        if assignment.assignment_file_id:
+            upload = db.query(CourseUploadModel).filter(CourseUploadModel.id == assignment.assignment_file_id).first()
+            if upload is not None:
+                upload.access_role = UserRole.STUDENT if status == "published" else UserRole.FACULTY
+                db.add(upload)
+        db.add(assignment)
+        db.commit()
+        db.refresh(assignment)
+        from app.utils.audit import log_audit
+        log_audit(
+            user_id=current_user.id, user_email=current_user.email, user_role=str(current_user.role),
+            action="UPDATE", resource_type="ASSIGNMENT", resource_id=assignment.id,
+            resource_name=assignment.title, course_id=assignment.course_id,
+            details={"status": status},
+        )
+    return assignment
+
+
+@router.post(
+    "/{assignment_id}/publish/",
+    response_model=Assignment,
+    dependencies=[Depends(RoleChecker([UserRole.ADMIN, UserRole.FACULTY]))],
+)
+async def publish_assignment(
+    assignment_id: int,
+    db: Session = Depends(get_db),
+    current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
+):
+    """Publish a draft assignment so enrolled students can see it (owning teacher or admin)."""
+    return await _set_assignment_status(db, assignment_id, current_user, "published")
+
+
+@router.post(
+    "/{assignment_id}/unpublish/",
+    response_model=Assignment,
+    dependencies=[Depends(RoleChecker([UserRole.ADMIN, UserRole.FACULTY]))],
+)
+async def unpublish_assignment(
+    assignment_id: int,
+    db: Session = Depends(get_db),
+    current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
+):
+    """Move a published assignment back to draft. Refused once students have submitted."""
+    return await _set_assignment_status(db, assignment_id, current_user, "draft")
 
 
 @router.patch(

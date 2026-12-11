@@ -27,10 +27,12 @@ from datetime import datetime, timezone
 from typing import Annotated, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
 from app.api.functions import auth as auth_functions
 from app.core.dependencies import get_db
+from app.utils import ai_text
 from app.models.audit_log import AuditLog
 from app.models.course import Course
 from app.models.registered_course import RegisteredCourse
@@ -203,58 +205,29 @@ def _ai_anomaly_score(body: ReviewCreate) -> float:
 
 
 async def _run_sentiment(text: str) -> float:
-    """Call Groq to score sentiment of review text. Returns -1.0 to 1.0."""
+    """Score the sentiment of review text, -1.0 to 1.0 (0.0 if unavailable)."""
     if not text or len(text.strip()) < 5:
         return 0.0
-    try:
-        from groq import Groq
-        client = Groq(api_key=os.environ["GROQ_API_KEY"])
-        prompt = (
-            "Rate the sentiment of this student course review on a scale from -1.0 (very negative) "
-            "to 1.0 (very positive). Respond with ONLY a decimal number, nothing else.\n\n"
-            f"Review: {text[:500]}"
-        )
-        resp = client.chat.completions.create(
-            model="openai/gpt-oss-120b",
-            messages=[{"role": "user", "content": prompt}],
-            temperature=0.0,
-            # 256 not 10: gpt-oss reasons before emitting, and a tiny budget
-            # returns empty content, which float() then rejects.
-            max_tokens=256,
-        )
-        raw = resp.choices[0].message.content.strip()
-        val = float(raw)
-        return max(-1.0, min(1.0, val))
-    except Exception:
-        return 0.0
+    score = await run_in_threadpool(ai_text.sentiment_score, "student course review", text[:500])
+    return score if score is not None else 0.0
 
 
 async def _run_ai_course_summary(reviews: list) -> str:
-    """Generate a text summary of a course's reviews using Groq."""
+    """Generate a text summary of a course's reviews ("" if the AI is unavailable)."""
     if not reviews:
         return ""
     lines = [r.review_text for r in reviews if r.review_text][:30]
     if not lines:
         return "No written feedback available."
     blob = "\n".join(f"- {t}" for t in lines)
-    try:
-        from groq import Groq
-        client = Groq(api_key=os.environ["GROQ_API_KEY"])
-        prompt = (
-            "You are an academic quality analyst. Below are anonymous student reviews of a university course/teacher.\n"
-            "Summarize the key themes in 2-3 concise sentences. Focus on strengths and areas of improvement.\n"
-            "Do NOT mention any identifying info.\n\n"
-            f"Reviews:\n{blob}"
-        )
-        resp = client.chat.completions.create(
-            model="openai/gpt-oss-120b",
-            messages=[{"role": "user", "content": prompt}],
-            temperature=0.3,
-            max_tokens=200,
-        )
-        return resp.choices[0].message.content.strip()
-    except Exception:
-        return ""
+    prompt = (
+        "You are an academic quality analyst. Below are anonymous student reviews of a course/teacher.\n"
+        "Summarize the key themes in 2-3 concise sentences. Focus on strengths and areas of improvement.\n"
+        "Do NOT mention any identifying info.\n\n"
+        f"Reviews:\n{blob}"
+    )
+    summary = await run_in_threadpool(ai_text.short_completion, prompt, 400)
+    return summary or ""
 
 
 # ── Student endpoints ─────────────────────────────────────────────────────────

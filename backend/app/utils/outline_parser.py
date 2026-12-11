@@ -110,25 +110,25 @@ def _extract_json(text: str) -> dict:
 
 def parse_outline(outline_text: str) -> dict:
     """
-    Send outline_text to Groq and return a dict:
+    Send outline_text to the LLM layer and return a dict:
       { "clos": [...], "roadmap": [...] }
     Raises on failure.
     """
-    from groq import Groq
-    client = Groq(api_key=os.environ["GROQ_API_KEY"])
+    from app.core import llm
 
+    # ~12k chars keeps the prompt inside Groq's free-tier budget if Gemini is rate limited
     prompt = _PARSE_PROMPT.replace("{outline_text}", outline_text[:12000])  # avoid KeyError from { } in PDF
 
-    logger.info("[OutlineParser] Sending %d chars to Groq…", len(outline_text))
-    response = client.chat.completions.create(
-        model="openai/gpt-oss-120b",
-        messages=[{"role": "user", "content": prompt}],
+    logger.info("[OutlineParser] Sending %d chars to the LLM…", len(outline_text))
+    result = llm.complete(
+        "generation",
+        [{"role": "user", "content": prompt}],
         temperature=0.2,
         max_tokens=4096,
+        strict_output=True,
     )
-
-    raw = response.choices[0].message.content or ""
-    logger.info("[OutlineParser] Received %d chars from Groq", len(raw))
+    raw = result.text or ""
+    logger.info("[OutlineParser] Received %d chars from %s", len(raw), result.model_id)
     logger.info("[OutlineParser] Raw response (first 800 chars):\n%s", raw[:800])
 
     parsed = _extract_json(raw)

@@ -13,6 +13,17 @@ from app.main import app
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
+@pytest.fixture(autouse=True)
+def _reset_ai_state():
+    """Clear in-memory LLM cooldowns and AI throttles between tests."""
+    from app.core import llm, throttle
+    llm.reset_state()
+    throttle.reset()
+    yield
+    llm.reset_state()
+    throttle.reset()
+
+
 @pytest.fixture
 def test_db():
     """Create in-memory SQLite database for testing."""
@@ -25,9 +36,14 @@ def test_db():
     Base.metadata.create_all(bind=engine)
 
     db = TestingSessionLocal()
+    # log_audit() opens its own session; keep it on the test database, not the real one.
+    import app.core.database as database_module
+    original_session_local = database_module.SessionLocal
+    database_module.SessionLocal = TestingSessionLocal
     try:
         yield db
     finally:
+        database_module.SessionLocal = original_session_local
         db.close()
         Base.metadata.drop_all(bind=engine)
 

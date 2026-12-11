@@ -336,17 +336,7 @@ async def ai_discussion_summary(
         f"Comments:\n{text_blob}"
     )
 
-    try:
-        from groq import Groq
-        client = Groq(api_key=os.environ["GROQ_API_KEY"])
-        resp = client.chat.completions.create(
-            model="openai/gpt-oss-120b",
-            messages=[{"role": "user", "content": prompt}],
-            temperature=0.3,
-            max_tokens=300,
-        )
-        summary = resp.choices[0].message.content or "Could not generate summary."
-    except Exception as e:
-        summary = f"AI summary unavailable: {e}"
+    from app.utils import ai_text
+    summary = ai_text.short_completion(prompt, max_tokens=500) or "AI summary is unavailable right now. Please try again shortly."
 
     return AISummaryResponse(summary=summary, comment_count=len(comments))

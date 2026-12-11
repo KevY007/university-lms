@@ -9,6 +9,7 @@ from app.api.routers import teacher_review
 from app.api.routers import lecture_feedback
 from app.api.routers import weekly_feedback as weekly_feedback_router
 from app.api.routers import room as room_router
+from app.api.routers import announcement as announcement_router
 
 NOT_FOUND_RESPONSE: Dict[int | str, Dict[str, Any]] = {
     404: {"description": "Not found"}
@@ -151,5 +152,13 @@ router.include_router(
 router.include_router(
     weekly_feedback_router.router,
     tags=["weekly-feedback"],
+    responses=NOT_FOUND_RESPONSE,
+)
+
+
+router.include_router(
+    announcement_router.router,
+    prefix="/announcements",
+    tags=["announcements"],
     responses=NOT_FOUND_RESPONSE,
 )

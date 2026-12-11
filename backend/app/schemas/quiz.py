@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Optional, List
+from typing import Literal, Optional, List
 from decimal import Decimal
 
 from pydantic import BaseModel
@@ -61,6 +61,7 @@ class QuizBase(BaseModel):
     total_marks: Decimal = Decimal("2.00")
     time_limit_minutes: Optional[int] = None
     difficulty: Optional[str] = 'Medium'
+    status: Literal["draft", "published"] = "published"
 
 
 class QuizCreate(QuizBase):

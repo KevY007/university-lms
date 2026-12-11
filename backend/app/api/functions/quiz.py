@@ -60,6 +60,9 @@ async def get_quiz_with_details(db: Session, quiz_id: int, include_correct_answe
     if not include_correct_answers:
         for question in db_quiz.questions:
             for option in question.options:
+                # Detach first: blanking a live ORM object would be autoflushed by the
+                # next query as UPDATE ... is_correct = NULL (and fail / wipe the answer key).
+                db.expunge(option)
                 option.is_correct = None  # Hide correct answer
     
     return db_quiz
@@ -101,6 +104,7 @@ def create_quiz(db: Session, quiz: QuizCreate, created_by_id: int):
         lock_after_deadline=quiz.lock_after_deadline,
         total_marks=quiz.total_marks,
         time_limit_minutes=quiz.time_limit_minutes,
+        status=quiz.status,
     )
     db.add(new_quiz)
     db.flush()  # Get the quiz ID
@@ -131,19 +135,18 @@ def create_quiz(db: Session, quiz: QuizCreate, created_by_id: int):
     return new_quiz
 
 
-def get_quizzes_by_course(db: Session, course_id: int, skip: int, limit: int):
-    """Get all quizzes for a specific course"""
+def get_quizzes_by_course(db: Session, course_id: int, skip: int, limit: int, include_drafts: bool = False):
+    """Get the quizzes of a course (drafts only when ``include_drafts``)"""
     # Verify course exists
     course = db.query(CourseModel).filter(CourseModel.id == course_id).first()
     if course is None:
         raise HTTPException(status_code=404, detail="Course not found")
     
+    query = db.query(QuizModel).options(joinedload(QuizModel.created_by)).filter(QuizModel.course_id == course_id)
+    if not include_drafts:
+        query = query.filter(QuizModel.status != "draft")
     return (
-        db.query(QuizModel)
-        .options(
-            joinedload(QuizModel.created_by)
-        )
-        .filter(QuizModel.course_id == course_id)
+        query
         .order_by(QuizModel.deadline.asc())
         .offset(skip)
         .limit(limit)
@@ -239,8 +242,10 @@ async def create_quiz_submission(
     student_id: int
 ):
     """Create a new quiz submission and auto-grade it"""
-    # Verify quiz exists
+    # Verify quiz exists (drafts are invisible to students)
     quiz = await get_quiz_by_id(db, submission.quiz_id)
+    if quiz.status == "draft":
+        raise HTTPException(status_code=404, detail="Quiz not found")
 
     # Verify student is enrolled
     from app.api.functions.course import is_enrolled

@@ -21,7 +21,7 @@ import statistics
 from typing import Annotated, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from groq import Groq
+from app.utils import ai_text
 from sqlalchemy.orm import Session
 
 from app.api.functions import auth as auth_functions
@@ -62,55 +62,21 @@ def _avg(vals: list) -> float:
 # ── AI helpers ────────────────────────────────────────────────────────────────
 
 def _run_sentiment(text: str) -> Optional[float]:
-    api_key = os.getenv("GROQ_API_KEY")
-    if not api_key:
-        return None
-    try:
-        client = Groq(api_key=api_key)
-        resp = client.chat.completions.create(
-            model="openai/gpt-oss-120b",
-            messages=[{
-                "role": "user",
-                "content": (
-                    f"Rate the sentiment of this lecture feedback from -1.0 (very negative) "
-                    f"to 1.0 (very positive). Reply with only a decimal number.\n\nText: {text}"
-                ),
-            }],
-            # 256 not 10: gpt-oss reasons before emitting, and a tiny budget
-            # returns empty content, which float() then rejects.
-            max_tokens=256,
-        )
-        return float(resp.choices[0].message.content.strip())
-    except Exception:
-        return None
+    return ai_text.sentiment_score("lecture feedback", text)
 
 
 def _run_ai_summary(texts: list[str], confidence_label: str) -> Optional[str]:
     if not texts:
         return None
-    api_key = os.getenv("GROQ_API_KEY")
-    if not api_key:
-        return None
-    try:
-        combined = "\n- ".join(texts[:30])
-        client = Groq(api_key=api_key)
-        resp = client.chat.completions.create(
-            model="openai/gpt-oss-120b",
-            messages=[{
-                "role": "user",
-                "content": (
-                    f"You are analysing anonymous student feedback for a university lecture. "
-                    f"The following feedback was submitted (note: confidence is {confidence_label} based on response volume). "
-                    f"Write a 2-sentence anonymized summary for the instructor focusing on what worked well "
-                    f"and what to improve. Do not reveal individual student identities.\n\n"
-                    f"Feedback:\n- {combined}"
-                ),
-            }],
-            max_tokens=150,
-        )
-        return resp.choices[0].message.content.strip()
-    except Exception:
-        return None
+    combined = "\n- ".join(texts[:30])
+    return ai_text.short_completion(
+        f"You are analysing anonymous student feedback for a lecture. "
+        f"The following feedback was submitted (note: confidence is {confidence_label} based on response volume). "
+        f"Write a 2-sentence anonymized summary for the instructor focusing on what worked well "
+        f"and what to improve. Do not reveal individual student identities.\n\n"
+        f"Feedback:\n- {combined}",
+        max_tokens=300,
+    )
 
 
 # ── Aggregation helper ────────────────────────────────────────────────────────

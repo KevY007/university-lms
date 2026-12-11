@@ -31,6 +31,8 @@ class ChatMessage(ConcreteDataModel):
     session_id = Column(Integer, ForeignKey("chat_sessions.id"), nullable=False)
     role = Column(String(20), nullable=False)  # "user" or "assistant"
     content = Column(Text, nullable=False)
+    # JSON list of citations ({ref, upload_id, file_name, page, snippet}) for assistant messages
+    sources = Column(Text, nullable=True)
 
     session = relationship("ChatSession", back_populates="messages")
 

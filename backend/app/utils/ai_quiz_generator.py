@@ -1,31 +1,20 @@
 """
-AI Quiz Generator using Groq and LangChain
-Generates multiple-choice quizzes from PDF documents
+AI Quiz Generator
+Generates multiple-choice quizzes from PDF documents (retrieval via embedding_store,
+generation through the provider-agnostic app.core.llm layer).
 """
 import os
 import re
-from pathlib import Path
 from typing import List, Dict, Any
-from langchain_community.document_loaders import PyPDFLoader
-from langchain_text_splitters import RecursiveCharacterTextSplitter
-try:
-    from langchain_chroma import Chroma
-except ImportError:
-    from langchain_community.vectorstores import Chroma
-from langchain_groq import ChatGroq
 from dotenv import load_dotenv
 
-# Handle import compatibility
-try:
-    from langchain_huggingface import HuggingFaceEmbeddings
-except ImportError:
-    try:
-        from langchain_community.embeddings import HuggingFaceEmbeddings
-    except ImportError:
-        # Fallback: use OpenAI embeddings if HuggingFace is not available
-        from langchain_openai import OpenAIEmbeddings as HuggingFaceEmbeddings
+from app.core import llm
+from app.utils.embedding_store import source_info
 
 load_dotenv()
+
+# Context fed to the model; small enough for Groq's free-tier budget when Gemini is rate limited.
+CONTEXT_TOKEN_BUDGET = 3000
 
 
 class QuizGenerator:
@@ -33,21 +22,9 @@ class QuizGenerator:
 
     def __init__(self):
         """Initialize the quiz generator with LLM (embeddings shared via embedding_store)"""
-        print("[AI Quiz Generator] Initializing...")
-        self.groq_api_key = os.environ.get("GROQ_API_KEY")
-        if not self.groq_api_key:
-            print("[AI Quiz Generator] ERROR: GROQ_API_KEY not found")
-            raise ValueError("GROQ_API_KEY not found in environment variables")
-
-        print("[AI Quiz Generator] Initializing Groq LLM...")
-        self.llm = ChatGroq(
-            model="openai/gpt-oss-120b",
-            api_key=self.groq_api_key
-        )
-        print("[AI Quiz Generator] LLM initialized")
-
+        if not llm.llm_available("generation"):
+            raise llm.LLMNotConfigured("No API key configured for the AI generation models")
         self.retriever = None
-        print("[AI Quiz Generator] Initialization complete")
     
     def load_pdf(self, pdf_path: str, upload_id: int = None) -> None:
         """
@@ -109,8 +86,10 @@ class QuizGenerator:
         # Retrieve relevant documents
         print("[AI Quiz Generator] Retrieving relevant content from PDF...")
         docs = self.retriever.invoke(topic)
-        context = "\n\n".join([doc.page_content for doc in docs])
-        print(f"[AI Quiz Generator] Retrieved {len(docs)} relevant chunks ({len(context)} characters)")
+        chunks = llm.fit_chunks([doc.page_content for doc in docs], CONTEXT_TOKEN_BUDGET)
+        context = "\n\n".join(chunks)
+        used_docs = docs[: len(chunks)]
+        print(f"[AI Quiz Generator] Retrieved {len(used_docs)} relevant chunks ({len(context)} characters)")
         
         # Calculate marks per question if max_marks provided
         marks_per_question = None
@@ -139,7 +118,6 @@ class QuizGenerator:
             emphasis_instruction = f"\n\nIMPORTANT: Pay special attention to and emphasize the following aspects:\n{emphasize}\n"
         
         # Create quiz generation prompt
-        print("[AI Quiz Generator] Sending request to Groq AI (Llama 3.3 70B)...")
         quiz_prompt = f"""Course name this is being generated for is {course_name} so you can know the context behind it and that it's a course. Using only the following context from the document, generate {num_questions} multiple-choice questions about {topic}.
 
 Difficulty Level: {difficulty}
@@ -170,9 +148,15 @@ Quiz:"""
         
         # Generate quiz using LLM
         print("[AI Quiz Generator] Waiting for AI response...")
-        response = self.llm.invoke(quiz_prompt)
-        quiz_text = response.content
-        print(f"[AI Quiz Generator] AI response received ({len(quiz_text)} characters)")
+        result = llm.complete(
+            "generation",
+            [{"role": "user", "content": quiz_prompt}],
+            max_tokens=min(8000, 400 + 250 * num_questions),
+            temperature=0.4,
+            strict_output=True,
+        )
+        quiz_text = result.text
+        print(f"[AI Quiz Generator] AI response received from {result.model_id} ({len(quiz_text)} characters)")
         
         # Parse the generated quiz into structured format
         print("[AI Quiz Generator] Parsing quiz text into structured format...")
@@ -185,7 +169,9 @@ Quiz:"""
             "total_questions": len(questions),
             "marks_per_question": marks_per_question,
             "total_marks": max_marks if max_marks else len(questions),
-            "raw_text": quiz_text
+            "raw_text": quiz_text,
+            "model": result.model_id,
+            "sources": _unique_sources(used_docs),
         }
     
     def _parse_quiz_text(self, quiz_text: str, marks_per_question: float = None) -> List[Dict[str, Any]]:
@@ -271,3 +257,14 @@ def generate_quiz_from_pdf(
         return generator.generate_quiz(num_questions, max_marks, course_name, difficulty, question_type, emphasize, topic)
     finally:
         generator.cleanup()
+
+
+def _unique_sources(docs) -> List[Dict[str, Any]]:
+    seen, out = set(), []
+    for d in docs:
+        info = source_info(d)
+        sig = (info["upload_id"], info["file_name"], info["page"])
+        if sig not in seen:
+            seen.add(sig)
+            out.append(info)
+    return out

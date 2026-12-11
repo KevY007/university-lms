@@ -82,6 +82,9 @@ def create_assignment(db: Session, assignment: AssignmentCreate, created_by_id: 
         total_marks=assignment.total_marks,
         assignment_file_id=assignment.assignment_file_id,
         requires_typed_plagiarism=assignment.requires_typed_plagiarism,
+        is_coding_assignment=assignment.is_coding_assignment,
+        difficulty=assignment.difficulty or 'Medium',
+        status=assignment.status,
     )
     db.add(new_assignment)
     db.commit()
@@ -89,19 +92,22 @@ def create_assignment(db: Session, assignment: AssignmentCreate, created_by_id: 
     return new_assignment
 
 
-def get_assignments_by_course(db: Session, course_id: int, skip: int, limit: int):
-    """Get all assignments for a specific course"""
+def get_assignments_by_course(db: Session, course_id: int, skip: int, limit: int, include_drafts: bool = False):
+    """Get the assignments of a course (drafts only when ``include_drafts``)"""
     # Verify course exists
     course = db.query(CourseModel).filter(CourseModel.id == course_id).first()
     if course is None:
         raise HTTPException(status_code=404, detail="Course not found")
     
-    return (
+    query = (
         db.query(AssignmentModel)
-        .options(
-            joinedload(AssignmentModel.created_by)
-        )
+        .options(joinedload(AssignmentModel.created_by))
         .filter(AssignmentModel.course_id == course_id)
+    )
+    if not include_drafts:
+        query = query.filter(AssignmentModel.status != "draft")
+    return (
+        query
         .order_by(AssignmentModel.deadline.asc())
         .offset(skip)
         .limit(limit)
@@ -204,7 +210,9 @@ async def create_assignment_submission(
     """Create a new assignment submission"""
     # Verify assignment exists
     assignment = await get_assignment_by_id(db, submission.assignment_id)
-    
+    if assignment.status == "draft":
+        raise HTTPException(status_code=404, detail="Assignment not found")
+
     # Verify student is enrolled
     from app.api.functions.course import is_enrolled
     if not is_enrolled(db, student_id, assignment.course_id):

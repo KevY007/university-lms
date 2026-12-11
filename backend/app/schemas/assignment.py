@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Optional
+from typing import Literal, Optional
 from decimal import Decimal
 
 from pydantic import BaseModel, field_serializer
@@ -15,6 +15,7 @@ class AssignmentBase(BaseModel):
     requires_typed_plagiarism: bool = False
     is_coding_assignment: bool = False
     difficulty: Optional[str] = 'Medium'
+    status: Literal["draft", "published"] = "published"
 
 
 class AssignmentCreate(AssignmentBase):

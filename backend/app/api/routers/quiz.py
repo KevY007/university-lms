@@ -9,6 +9,7 @@ from app.api.functions import quiz as quiz_functions
 from app.api.functions import course as course_functions
 
 from app.core.dependencies import get_db
+from app.core.visibility import can_manage_course, ensure_visible
 from app.core.rolechecker import RoleChecker
 from app.schemas.pagination import PaginationParams
 from app.schemas.quiz import (
@@ -77,7 +78,9 @@ async def get_quizzes_by_course(
         raise HTTPException(status_code=403, detail="You do not have permission to view quizzes for this course")
     
     skip = (pagination.page - 1) * pagination.size
-    quizzes = quiz_functions.get_quizzes_by_course(db, course_id, skip, pagination.size)
+    quizzes = quiz_functions.get_quizzes_by_course(
+        db, course_id, skip, pagination.size, include_drafts=can_manage_course(current_user, course)
+    )
     
     # Add details (without correct answers for students)
     include_correct_answers = current_user.role in [UserRole.FACULTY, UserRole.ADMIN]
@@ -114,12 +117,13 @@ async def get_quiz_by_id(
         include_correct_answers = False
     
     quiz = await quiz_functions.get_quiz_with_details(db, quiz_id, include_correct_answers=include_correct_answers)
-    
+    course = await course_functions.get_course_by_id(db, quiz.course_id)
+
     if current_user.role == UserRole.STUDENT:
-        course = await course_functions.get_course_by_id(db, quiz.course_id)
         if not course_functions.can_view_course_timeline(db, current_user.id, course):
             raise HTTPException(status_code=403, detail="You do not have permission to view quizzes for this course")
-            
+
+    ensure_visible(quiz, current_user, course, "Quiz")
     return quiz
 
 
@@ -180,6 +184,58 @@ async def delete_quiz(
         resource_name=db_quiz.title, course_id=db_quiz.course_id,
     )
     return result
+
+
+@router.post(
+    "/{quiz_id}/publish/",
+    response_model=Quiz,
+    dependencies=[Depends(RoleChecker([UserRole.ADMIN, UserRole.FACULTY]))],
+)
+async def publish_quiz(
+    quiz_id: int,
+    db: Session = Depends(get_db),
+    current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
+):
+    """Publish a draft quiz so enrolled students can see and take it (owning teacher or admin)."""
+    return await _set_quiz_status(db, quiz_id, current_user, "published")
+
+
+@router.post(
+    "/{quiz_id}/unpublish/",
+    response_model=Quiz,
+    dependencies=[Depends(RoleChecker([UserRole.ADMIN, UserRole.FACULTY]))],
+)
+async def unpublish_quiz(
+    quiz_id: int,
+    db: Session = Depends(get_db),
+    current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
+):
+    """Move a published quiz back to draft. Refused once students have submitted."""
+    return await _set_quiz_status(db, quiz_id, current_user, "draft")
+
+
+async def _set_quiz_status(db: Session, quiz_id: int, current_user, status: str):
+    quiz = await quiz_functions.get_quiz_by_id(db, quiz_id)
+    course = await course_functions.get_course_by_id(db, quiz.course_id)
+    if not can_manage_course(current_user, course):
+        raise HTTPException(status_code=403, detail="You can only publish quizzes for your own courses")
+    if status == "draft":
+        has_submissions = db.query(QuizSubmissionModel).filter(QuizSubmissionModel.quiz_id == quiz_id).first()
+        if has_submissions:
+            raise HTTPException(status_code=400, detail="This quiz already has submissions and can't be unpublished")
+    if quiz.status != status:
+        quiz.status = status
+        db.add(quiz)
+        db.commit()
+        db.refresh(quiz)
+        from app.utils.audit import log_audit
+        log_audit(
+            user_id=current_user.id, user_email=current_user.email, user_role=str(current_user.role),
+            action="UPDATE", resource_type="QUIZ", resource_id=quiz.id,
+            resource_name=quiz.title, course_id=quiz.course_id,
+            details={"status": status},
+        )
+    return quiz
 
 
 # Submission endpoints

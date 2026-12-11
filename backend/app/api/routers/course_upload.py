@@ -107,7 +107,7 @@ async def create_course_upload(
         resolved = get_storage().resolve(upload.location)
         if resolved and resolved.exists():
             from app.utils.embedding_store import build_and_save
-            background_tasks.add_task(build_and_save, upload.id, str(resolved))
+            background_tasks.add_task(build_and_save, upload.id, str(resolved), upload.name)
 
     from app.utils.audit import log_audit
     log_audit(

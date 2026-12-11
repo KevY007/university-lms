@@ -1,15 +1,19 @@
 """
-AI Assignment Generator using Groq and LangChain
-Generates assignments from PDF documents
+AI Assignment Generator
+Generates assignments from PDF documents (retrieval via embedding_store,
+generation through the provider-agnostic app.core.llm layer).
 """
 import os
 import re
-from pathlib import Path
 from typing import List, Dict, Any
-from langchain_groq import ChatGroq
 from dotenv import load_dotenv
 
+from app.core import llm
+
 load_dotenv()
+
+# Context fed to the model; small enough for Groq's free-tier budget when Gemini is rate limited.
+CONTEXT_TOKEN_BUDGET = 3000
 
 
 class AssignmentGenerator:
@@ -17,21 +21,9 @@ class AssignmentGenerator:
 
     def __init__(self):
         """Initialize the assignment generator with LLM (embeddings shared via embedding_store)"""
-        print("[AI Assignment Generator] Initializing...")
-        self.groq_api_key = os.environ.get("GROQ_API_KEY")
-        if not self.groq_api_key:
-            print("[AI Assignment Generator] ERROR: GROQ_API_KEY not found")
-            raise ValueError("GROQ_API_KEY not found in environment variables")
-
-        print("[AI Assignment Generator] Initializing Groq LLM...")
-        self.llm = ChatGroq(
-            model="openai/gpt-oss-120b",
-            api_key=self.groq_api_key
-        )
-        print("[AI Assignment Generator] LLM initialized")
-
+        if not llm.llm_available("generation"):
+            raise llm.LLMNotConfigured("No API key configured for the AI generation models")
         self.retriever = None
-        print("[AI Assignment Generator] Initialization complete")
 
     def load_pdf(self, pdf_path: str, upload_id: int = None) -> None:
         """
@@ -88,7 +80,7 @@ class AssignmentGenerator:
         # Retrieve relevant documents
         print("[AI Assignment Generator] Retrieving relevant content from PDF...")
         docs = self.retriever.invoke(topic)
-        context = "\n\n".join([doc.page_content for doc in docs])
+        context = "\n\n".join(llm.fit_chunks([doc.page_content for doc in docs], CONTEXT_TOKEN_BUDGET))
         print(f"[AI Assignment Generator] Retrieved {len(docs)} relevant chunks ({len(context)} characters)")
         
         # Adjust difficulty instructions
@@ -112,7 +104,6 @@ class AssignmentGenerator:
             emphasis_instruction = f"\n\nIMPORTANT: Pay special attention to and emphasize the following aspects:\n{emphasize}\n"
         
         # Create assignment generation prompt
-        print("[AI Assignment Generator] Sending request to Groq AI (Llama 3.3 70B)...")
         assignment_prompt = f"""Course name this is being generated for is {course_name} so you can know the context behind it and that it's a course. Using only the following context from the document, generate {num_questions} assignment questions about {topic}.
 
 Difficulty Level: {difficulty}
@@ -143,9 +134,15 @@ Assignment Questions and Solutions:"""
         
         # Generate assignment using LLM
         print("[AI Assignment Generator] Waiting for AI response...")
-        response = self.llm.invoke(assignment_prompt)
-        assignment_text = response.content
-        print(f"[AI Assignment Generator] AI response received ({len(assignment_text)} characters)")
+        result = llm.complete(
+            "generation",
+            [{"role": "user", "content": assignment_prompt}],
+            max_tokens=min(8000, 500 + 450 * num_questions),
+            temperature=0.4,
+            strict_output=True,
+        )
+        assignment_text = result.text
+        print(f"[AI Assignment Generator] AI response received from {result.model_id} ({len(assignment_text)} characters)")
         
         # Parse the generated assignment into structured format
         print("[AI Assignment Generator] Parsing assignment text into structured format...")

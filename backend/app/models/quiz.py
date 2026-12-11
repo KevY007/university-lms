@@ -19,6 +19,8 @@ class Quiz(ConcreteDataModel):
     total_marks = Column(Numeric(10, 2), nullable=False, default=2.00)
     time_limit_minutes = Column(Integer, nullable=True)  # Optional time limit in minutes
     difficulty = Column(String(20), nullable=True, default='Medium')  # Easy, Medium, Hard
+    # 'draft' (AI-generated, awaiting teacher approval; hidden from students) or 'published'
+    status = Column(String(20), nullable=False, default='published', server_default='published')
 
     # Relationships
     course = relationship("Course", foreign_keys=[course_id])

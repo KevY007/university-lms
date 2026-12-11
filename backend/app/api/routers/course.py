@@ -452,8 +452,8 @@ async def get_gradebook(
     student_map = {s.id: {"id": s.id, "name": f"{s.first_name or ''} {s.last_name or ''}".strip() or s.email, "email": s.email} for s in students}
 
     # Assessments
-    assignments = db.query(Assignment).filter(Assignment.course_id == course_id).order_by(Assignment.deadline).all()
-    quizzes = db.query(Quiz).filter(Quiz.course_id == course_id).order_by(Quiz.deadline).all()
+    assignments = db.query(Assignment).filter(Assignment.course_id == course_id, Assignment.status != "draft").order_by(Assignment.deadline).all()
+    quizzes = db.query(Quiz).filter(Quiz.course_id == course_id, Quiz.status != "draft").order_by(Quiz.deadline).all()
 
     columns = (
         [{"id": f"a_{a.id}", "type": "assignment", "title": a.title, "total_marks": float(a.total_marks), "difficulty": a.difficulty} for a in assignments] +
@@ -530,8 +530,8 @@ async def get_course_analytics(
 
     enrolled_count = db.query(RegisteredCourse).filter(RegisteredCourse.course_id == course_id).count()
 
-    assignments = db.query(Assignment).filter(Assignment.course_id == course_id).order_by(Assignment.deadline).all()
-    quizzes = db.query(Quiz).filter(Quiz.course_id == course_id).order_by(Quiz.deadline).all()
+    assignments = db.query(Assignment).filter(Assignment.course_id == course_id, Assignment.status != "draft").order_by(Assignment.deadline).all()
+    quizzes = db.query(Quiz).filter(Quiz.course_id == course_id, Quiz.status != "draft").order_by(Quiz.deadline).all()
     materials = db.query(CourseUpload).filter(CourseUpload.course_id == course_id, CourseUpload.is_course_material == True).count()
 
     # Per-assessment trend: average score % over time (chronological)
@@ -650,8 +650,8 @@ async def get_my_performance_summary(
     course_summaries: List[Dict[str, Any]] = []
 
     for course in courses:
-        assignments = db.query(Assignment).filter(Assignment.course_id == course.id).all()
-        quizzes = db.query(Quiz).filter(Quiz.course_id == course.id).all()
+        assignments = db.query(Assignment).filter(Assignment.course_id == course.id, Assignment.status != "draft").all()
+        quizzes = db.query(Quiz).filter(Quiz.course_id == course.id, Quiz.status != "draft").all()
         course_scores: List[float] = []
         course_attempted = 0
 

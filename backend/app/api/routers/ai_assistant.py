@@ -3,6 +3,7 @@ AI Assistant API Router
 Provides endpoints for AI-powered quiz and assignment generation
 """
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 from typing import Annotated, Optional, Any
 from pydantic import BaseModel, Field
@@ -15,7 +16,9 @@ import re
 import shutil
 from uuid import uuid4
 
+from app.core import llm
 from app.core.dependencies import get_db
+from app.core.throttle import enforce_ai_limit
 from app.core.settings import config
 from app.core.storage import get_storage
 from app.utils.constant.globals import UserRole
@@ -90,6 +93,10 @@ class QuizGenerationResponse(BaseModel):
     marks_per_question: Optional[float]
     total_marks: int
     raw_text: str
+    quiz_id: Optional[int] = None
+    status: str = "draft"  # AI quizzes are saved as drafts until the teacher publishes them
+    model: Optional[str] = None
+    sources: list[dict] = []
 
 
 class AssignmentGenerationRequest(BaseModel):
@@ -121,6 +128,7 @@ class AssignmentGenerationResponse(BaseModel):
     file_path: str
     solution_file_name: str
     solution_file_base64: str
+    status: str = "draft"  # saved as a draft until the teacher publishes it
 
 
 class ExamMCQQuestion(BaseModel):
@@ -269,19 +277,17 @@ def _parse_exam_response(raw_text: str) -> dict[str, Any]:
 
 def _generate_exam_from_pdfs(upload_ids_and_paths: list[tuple], request: ExamGenerationRequest, course_name: str) -> dict[str, Any]:
     from app.utils.embedding_store import load_course_retriever
-    from langchain_groq import ChatGroq
-    import os
 
-    groq_api_key = os.environ.get("GROQ_API_KEY")
-    if not groq_api_key:
-        raise ValueError("GROQ_API_KEY not found in environment variables")
+    if not llm.llm_available("generation"):
+        raise llm.LLMNotConfigured("No API key configured for the AI generation models")
 
-    retriever = load_course_retriever(upload_ids_and_paths, k=10)
+    retriever = load_course_retriever(upload_ids_and_paths, k=8)
     if not retriever:
         raise ValueError("No content found in selected PDFs")
 
     context_docs = retriever.invoke(request.topic or "the course material")
-    context_text = "\n\n".join([doc.page_content for doc in context_docs])
+    # Keep the prompt inside Groq's free-tier budget in case Gemini is rate limited.
+    context_text = "\n\n".join(llm.fit_chunks([doc.page_content for doc in context_docs], 3500))
 
     if not context_text.strip():
         raise ValueError("No relevant context found from selected materials")
@@ -346,8 +352,15 @@ Provide:
 2) concise marking points for written sections.
 """
 
-    llm = ChatGroq(model="openai/gpt-oss-120b", api_key=groq_api_key)
-    raw_text = llm.invoke(prompt).content
+    n_questions = request.num_mcq_questions + request.num_scenario_questions + request.num_conceptual_questions
+    result = llm.complete(
+        "generation",
+        [{"role": "user", "content": prompt}],
+        max_tokens=min(8000, 800 + 220 * max(n_questions, 1)),
+        temperature=0.4,
+        strict_output=True,
+    )
+    raw_text = result.text
     parsed = _parse_exam_response(raw_text)
 
     total_questions = (
@@ -384,13 +397,16 @@ async def generate_quiz(
             status_code=403,
             detail="Only faculty can generate quizzes"
         )
-    
+    enforce_ai_limit(current_user.id, "generate")
+
     # Get the course upload (PDF file)
     try:
         upload = await upload_functions.get_course_upload_with_details(
             db, 
             request.course_upload_id
         )
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(
             status_code=404,
@@ -414,17 +430,11 @@ async def generate_quiz(
     
     # Verify faculty owns the course
     from app.api.functions import course as course_functions
-    try:
-        course = await course_functions.get_course_by_id(db, upload.course_id)
-        if course.instructor_id != current_user.id:
-            raise HTTPException(
-                status_code=403,
-                detail="You can only generate quizzes for your own courses"
-            )
-    except Exception as e:
+    course = await course_functions.get_course_by_id(db, upload.course_id)
+    if course.instructor_id != current_user.id:
         raise HTTPException(
-            status_code=404,
-            detail=f"Course not found: {str(e)}"
+            status_code=403,
+            detail="You can only generate quizzes for your own courses"
         )
     
     # Generate quiz using AI
@@ -447,7 +457,8 @@ async def generate_quiz(
         print(f"[API] Topic: {request.topic}")
         print(f"{'='*60}\n")
         
-        result = generate_quiz_from_pdf(
+        result = await run_in_threadpool(
+            generate_quiz_from_pdf,
             pdf_path=str(pdf_path),
             num_questions=request.num_questions,
             max_marks=request.max_marks,
@@ -493,7 +504,8 @@ async def generate_quiz(
             lock_after_deadline=request.lock_after_deadline,
             total_marks=Decimal(str(result['total_marks'])),
             time_limit_minutes=request.time_limit_minutes,
-            questions=quiz_questions
+            questions=quiz_questions,
+            status="draft",  # teacher reviews and publishes before students can see it
         )
         
         created_quiz = quiz_functions.create_quiz(db, quiz_create, current_user.id)
@@ -504,10 +516,19 @@ async def generate_quiz(
             user_id=current_user.id, user_email=current_user.email, user_role=str(current_user.role),
             action="GENERATE", resource_type="QUIZ", resource_id=created_quiz.id,
             resource_name=request.quiz_name, course_id=upload.course_id,
-            details={"num_questions": result["total_questions"], "difficulty": request.difficulty, "source_upload_id": request.course_upload_id},
+            details={"num_questions": result["total_questions"], "difficulty": request.difficulty, "source_upload_id": request.course_upload_id, "status": "draft", "model": result.get("model")},
         )
-        return QuizGenerationResponse(**result)
-    
+        return QuizGenerationResponse(
+            **{k: v for k, v in result.items() if k in QuizGenerationResponse.model_fields},
+            quiz_id=created_quiz.id,
+            status="draft",
+        )
+
+    except HTTPException:
+        raise
+    except llm.LLMError as e:
+        print(f"[API ERROR] Quiz generation: AI unavailable ({type(e).__name__})")
+        raise llm.to_http_exception(e)
     except FileNotFoundError as e:
         print(f"[API ERROR] File not found: {str(e)}")
         raise HTTPException(status_code=404, detail=str(e))
@@ -520,7 +541,7 @@ async def generate_quiz(
         traceback.print_exc()
         raise HTTPException(
             status_code=500,
-            detail=f"Quiz generation failed: {str(e)}"
+            detail="Quiz generation failed. Please try again."
         )
 
 
@@ -543,7 +564,8 @@ async def generate_assignment(
             status_code=403,
             detail="Only faculty members can generate assignments"
         )
-    
+    enforce_ai_limit(current_user.id, "generate")
+
     try:
         print(f"\n{'='*50}")
         print(f"[API] Assignment Generation Request")
@@ -586,17 +608,19 @@ async def generate_assignment(
         print(f"[API] Generating assignment from PDF: {pdf_path}")
         
         # Generate assignment using AI
-        generator = AssignmentGenerator()
-        generator.load_pdf(str(pdf_path), upload_id=request.course_upload_id)
-        
-        result = generator.generate_assignment(
-            num_questions=request.num_questions,
-            course_name=course.name,
-            difficulty=request.difficulty,
-            question_type=request.question_type,
-            emphasize=request.emphasize,
-            topic=request.topic
-        )
+        def _generate():
+            generator = AssignmentGenerator()
+            generator.load_pdf(str(pdf_path), upload_id=request.course_upload_id)
+            return generator.generate_assignment(
+                num_questions=request.num_questions,
+                course_name=course.name,
+                difficulty=request.difficulty,
+                question_type=request.question_type,
+                emphasize=request.emphasize,
+                topic=request.topic,
+            )
+
+        result = await run_in_threadpool(_generate)
         
         print(f"[API] Generated {len(result['questions'])} questions")
         
@@ -649,7 +673,7 @@ async def generate_assignment(
             course_id=assignment_upload.course_id,
             uploader_id=current_user.id,
             upload_time=datetime.now(timezone.utc),
-            access_role=assignment_upload.access_role,
+            access_role=UserRole.FACULTY,  # hidden from students until the assignment is published
             name=assignment_upload.name,
             location="",  # Will be updated after file is uploaded
             is_course_material=assignment_upload.is_course_material,
@@ -680,8 +704,9 @@ async def generate_assignment(
             title=request.assignment_name or "Assignment",
             description=request.assignment_description,
             deadline=request.deadline,
-            max_marks=Decimal(str(request.max_marks)),
+            total_marks=Decimal(str(request.max_marks)),
             assignment_file_id=new_upload.id,  # Link to the DOCX file
+            status="draft",  # teacher reviews and publishes before students can see it
         )
         
         created_assignment = assignment_functions.create_assignment(
@@ -724,7 +749,7 @@ async def generate_assignment(
             user_id=current_user.id, user_email=current_user.email, user_role=str(current_user.role),
             action="GENERATE", resource_type="ASSIGNMENT", resource_id=created_assignment.id,
             resource_name=request.assignment_name, course_id=course.id,
-            details={"num_questions": len(result["questions"]), "difficulty": request.difficulty, "source_upload_id": request.course_upload_id},
+            details={"num_questions": len(result["questions"]), "difficulty": request.difficulty, "source_upload_id": request.course_upload_id, "status": "draft"},
         )
         return AssignmentGenerationResponse(
             assignment_id=created_assignment.id,
@@ -733,9 +758,15 @@ async def generate_assignment(
             total_marks=request.max_marks,
             file_path=stored_key,
             solution_file_name=solution_file_name,
-            solution_file_base64=solution_base64
+            solution_file_base64=solution_base64,
+            status="draft",
         )
-    
+
+    except HTTPException:
+        raise
+    except llm.LLMError as e:
+        print(f"[API ERROR] Assignment generation: AI unavailable ({type(e).__name__})")
+        raise llm.to_http_exception(e)
     except FileNotFoundError as e:
         print(f"[API ERROR] File not found: {str(e)}")
         raise HTTPException(status_code=404, detail=str(e))
@@ -748,7 +779,7 @@ async def generate_assignment(
         traceback.print_exc()
         raise HTTPException(
             status_code=500,
-            detail=f"Assignment generation failed: {str(e)}"
+            detail="Assignment generation failed. Please try again."
         )
 
 
@@ -776,6 +807,7 @@ async def generate_exam(
 
     if current_user.role != UserRole.FACULTY:
         raise HTTPException(status_code=403, detail="Only faculty members can generate exams")
+    enforce_ai_limit(current_user.id, "generate")
 
     if not (request.include_mcq or request.include_scenario_written or request.include_conceptual_written):
         raise HTTPException(status_code=400, detail="Select at least one exam section to generate")
@@ -805,7 +837,7 @@ async def generate_exam(
             raise HTTPException(status_code=400, detail="All selected PDFs must belong to the same course")
 
         uploads.append(upload)
-        upload_ids_and_paths.append((upload_id, str(path)))
+        upload_ids_and_paths.append((upload_id, str(path), upload.name))
         print(f"[API] Using PDF source: {upload.name} ({path})")
 
     temp_dir = Path(tempfile.mkdtemp(prefix="exam_gen_"))
@@ -815,7 +847,7 @@ async def generate_exam(
 
     try:
         print("[API] Generating exam content with AI...")
-        generated = _generate_exam_from_pdfs(upload_ids_and_paths, request, course.name)
+        generated = await run_in_threadpool(_generate_exam_from_pdfs, upload_ids_and_paths, request, course.name)
         parsed = generated["parsed"]
         marking_parts = _split_marking_key(parsed.get("marking_key_text", ""))
         print(
@@ -884,14 +916,87 @@ async def generate_exam(
         raise HTTPException(status_code=400, detail=str(error))
     except HTTPException:
         raise
+    except llm.LLMError as error:
+        print(f"[API ERROR] Exam generation: AI unavailable ({type(error).__name__})")
+        raise llm.to_http_exception(error)
     except Exception as error:
         print(f"[API ERROR] Exam generation failed: {str(error)}")
-        raise HTTPException(status_code=500, detail=f"Exam generation failed: {str(error)}")
+        raise HTTPException(status_code=500, detail="Exam generation failed. Please try again.")
     finally:
         try:
             shutil.rmtree(temp_dir, ignore_errors=True)
         except Exception:
             pass
+
+
+class PracticeQuizRequest(BaseModel):
+    course_id: int
+    num_questions: int = Field(5, ge=1, le=10, description="Number of questions (1-10)")
+    topic: Optional[str] = Field(None, max_length=200, description="Optional topic to focus on")
+
+
+class PracticeOption(BaseModel):
+    label: str
+    text: str
+
+
+class PracticeQuestion(BaseModel):
+    question_text: str
+    options: list[PracticeOption]
+    correct_label: str
+    explanation: str
+    source: Optional[dict] = None  # {file_name, page}
+
+
+class PracticeQuizResponse(BaseModel):
+    course_id: int
+    topic: str
+    questions: list[PracticeQuestion]
+    sources: list[dict]  # [{ref, upload_id, file_name, page, snippet}]
+
+
+@router.post("/practice-quiz/", response_model=PracticeQuizResponse)
+async def generate_practice_quiz_endpoint(
+    request: PracticeQuizRequest,
+    db: Session = Depends(get_db),
+    current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
+):
+    """
+    Generate an ungraded AI practice quiz grounded only in the course's own material.
+
+    Students must be enrolled in the course (teachers of the course and admins can preview).
+    Nothing is saved: the answers and explanations come back with the questions.
+    """
+    from app.api.functions import course as course_functions
+    from app.core.visibility import can_manage_course
+    from app.utils.practice_quiz import NoCourseMaterial, generate_practice_quiz
+
+    course = await course_functions.get_course_by_id(db, request.course_id)
+    if current_user.role == UserRole.STUDENT:
+        if not course_functions.is_enrolled(db, current_user.id, course.id):
+            raise HTTPException(status_code=403, detail="You are not enrolled in this course")
+    elif not can_manage_course(current_user, course):
+        raise HTTPException(status_code=403, detail="Access denied")
+    enforce_ai_limit(current_user.id, "practice")
+
+    uploads = upload_functions.get_course_pdf_uploads(db, course.id)
+    try:
+        result = await run_in_threadpool(
+            generate_practice_quiz, uploads, course.name, request.num_questions, request.topic
+        )
+    except NoCourseMaterial as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    except llm.LLMError as e:
+        raise llm.to_http_exception(e)
+
+    from app.utils.audit import log_audit
+    log_audit(
+        user_id=current_user.id, user_email=current_user.email, user_role=str(current_user.role),
+        action="GENERATE", resource_type="PRACTICE_QUIZ", resource_id=None,
+        resource_name=course.name, course_id=course.id,
+        details={"num_questions": len(result["questions"]), "topic": result["topic"][:100]},
+    )
+    return PracticeQuizResponse(course_id=course.id, **result)
 
 
 @router.get("/check-pdf-materials/{course_id}/")

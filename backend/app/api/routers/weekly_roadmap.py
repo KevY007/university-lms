@@ -76,8 +76,16 @@ async def parse_course_outline(
 
     # ── Call LLM ─────────────────────────────────────────────────────────────
     try:
+        from fastapi.concurrency import run_in_threadpool
+        from app.core import llm
+        from app.core.throttle import enforce_ai_limit
         from app.utils.outline_parser import parse_outline
-        result = parse_outline(outline_text)
+        enforce_ai_limit(current_user.id, "generate")
+        result = await run_in_threadpool(parse_outline, outline_text)
+    except HTTPException:
+        raise
+    except llm.LLMError as e:
+        raise llm.to_http_exception(e)
     except Exception as e:
         raise HTTPException(500, f"AI parsing failed: {e}")
 

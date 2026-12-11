@@ -8,6 +8,7 @@ from .quiz import Quiz, QuizQuestion, QuizOption, QuizSubmission, QuizSubmission
 from .plagiarism import PlagiarismCheck
 from .semester_config import SemesterConfig
 from .chat import ChatSession, ChatMessage
+from .announcement import Announcement
 from .course_objective import CourseObjective, quiz_clos, assignment_clos
 from .audit_log import AuditLog
 from .chatroom import ChatRoomMessage, ChatRoomPoll, ChatRoomPollVote
@@ -35,6 +36,7 @@ __all__ = [
     "SemesterConfig",
     "ChatSession",
     "ChatMessage",
+    "Announcement",
     "CourseObjective",
     "quiz_clos",
     "assignment_clos",

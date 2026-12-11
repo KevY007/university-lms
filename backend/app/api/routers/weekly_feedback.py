@@ -23,7 +23,7 @@ from datetime import date, timedelta
 from typing import Annotated, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from groq import Groq
+from app.utils import ai_text
 from sqlalchemy.orm import Session
 
 from app.api.functions import auth as auth_functions
@@ -69,56 +69,22 @@ def _avg(vals: list) -> float:
 
 
 def _run_sentiment(text: str) -> Optional[float]:
-    key = os.getenv("GROQ_API_KEY")
-    if not key:
-        return None
-    try:
-        client = Groq(api_key=key)
-        resp = client.chat.completions.create(
-            model="openai/gpt-oss-120b",
-            messages=[{
-                "role": "user",
-                "content": (
-                    "Rate the sentiment of this weekly class feedback from -1.0 (very negative) "
-                    f"to 1.0 (very positive). Reply with only a decimal number.\n\nText: {text}"
-                ),
-            }],
-            # 256 not 10: gpt-oss reasons before emitting, and a tiny budget
-            # returns empty content, which float() then rejects.
-            max_tokens=256,
-        )
-        return float(resp.choices[0].message.content.strip())
-    except Exception:
-        return None
+    return ai_text.sentiment_score("weekly class feedback", text)
 
 
 def _run_ai_summary(texts: list[str], confidence_label: str, week_label: str) -> Optional[str]:
     if not texts:
         return None
-    key = os.getenv("GROQ_API_KEY")
-    if not key:
-        return None
-    try:
-        combined = "\n- ".join(texts[:20])
-        client = Groq(api_key=key)
-        resp = client.chat.completions.create(
-            model="openai/gpt-oss-120b",
-            messages=[{
-                "role": "user",
-                "content": (
-                    f"You are analysing anonymous student feedback for a university class session "
-                    f"(week: {week_label}, data confidence: {confidence_label}). "
-                    "Write a 2-sentence teaching-improvement summary for the instructor. "
-                    "Highlight what worked well and one specific area to improve. "
-                    "Do not reveal individual students. Keep it actionable and constructive.\n\n"
-                    f"Feedback:\n- {combined}"
-                ),
-            }],
-            max_tokens=160,
-        )
-        return resp.choices[0].message.content.strip()
-    except Exception:
-        return None
+    combined = "\n- ".join(texts[:20])
+    return ai_text.short_completion(
+        f"You are analysing anonymous student feedback for a class session "
+        f"(week: {week_label}, data confidence: {confidence_label}). "
+        "Write a 2-sentence teaching-improvement summary for the instructor. "
+        "Highlight what worked well and one specific area to improve. "
+        "Do not reveal individual students. Keep it actionable and constructive.\n\n"
+        f"Feedback:\n- {combined}",
+        max_tokens=300,
+    )
 
 
 def _build_week_summary(
