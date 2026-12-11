@@ -38,7 +38,6 @@ Set these in Space Settings > Variables and secrets:
   ACCESS_TOKEN_EXPIRE_DAYS    30
   REFRESH_TOKEN_EXPIRE_DAYS   45
   GROQ_API_KEY                https://console.groq.com/keys
-  GEMINI_API_KEY              https://aistudio.google.com/apikey
   ENVIRONMENT                 production
   ALLOWED_ORIGINS             your Vercel URLs, comma separated
 
@@ -46,11 +45,13 @@ Set these in Space Settings > Variables and secrets:
 3. Frontend (Vercel)
 
 Import the repo and set the root directory to "frontend".
-Set one variable, on Production and Development:
+Set these variables, on Production and Development:
 
   NEXT_PUBLIC_API_URL         https://<user>-<space>.hf.space
+  NEXT_PUBLIC_SITE_URL        https://<your-frontend-domain>   (optional; social-preview links)
 
-It is baked into the bundle at build time, so redeploy after changing it.
+They are baked into the bundle at build time, so redeploy after changing them.
+Without NEXT_PUBLIC_SITE_URL, social previews point at http://localhost:3000.
 Skip the Preview scope. The Vercel CLI prompts for a branch name there and hangs
 when scripted.
 
