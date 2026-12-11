@@ -48,7 +48,7 @@ export default function LoginForm() {
           <div className="">
             <Image
               src="/logo.png"
-              alt="University LMS logo"
+              alt="UniLMS logo"
               width={140}
               height={140}
               priority
@@ -56,7 +56,7 @@ export default function LoginForm() {
             />
           </div>
           <h1 className="text-4xl font-[family-name:var(--font-playfair)] font-bold mb-3 tracking-wide" style={{ color: '#b89756' }}>
-            University LMS
+            UniLMS
           </h1>
           <p className="text-xs font-light text-gray-500 dark:text-gray-400 text-center tracking-widest uppercase">
             Academic Excellence Management System

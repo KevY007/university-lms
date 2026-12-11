@@ -90,7 +90,7 @@ class SupabaseStorageProvider(StorageProvider):
     Object key shape: `course_uploads/<course_id>/<upload_id><ext>` (no leading
     `data/` so DB locations stay short and predictable).
 
-    `resolve()` downloads to `<tempdir>/university-lms-cache/<sha1-of-key>.<ext>` and
+    `resolve()` downloads to `<tempdir>/unilms-cache/<sha1-of-key>.<ext>` and
     re-uses the cached copy on subsequent calls in the same container.
     """
 
@@ -102,7 +102,7 @@ class SupabaseStorageProvider(StorageProvider):
             "Authorization": f"Bearer {service_key}",
             "apikey": service_key,
         }
-        self._cache = Path(tempfile.gettempdir()) / "university-lms-cache"
+        self._cache = Path(tempfile.gettempdir()) / "unilms-cache"
         self._cache.mkdir(parents=True, exist_ok=True)
 
     def _object_url(self, location: str) -> str:

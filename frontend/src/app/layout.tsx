@@ -17,9 +17,9 @@ const inter = Inter({
   display: "swap",
 });
 
-const title = `University LMS`;
+const title = `UniLMS`;
 
-const description = "University LMS - The future of education";
+const description = "UniLMS - The future of education";
 
 const url = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 

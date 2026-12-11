@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 # ── Student tutor prompt ──────────────────────────────────────────────────────
 
-STUDENT_SYSTEM_PROMPT = """You are the University LMS Tutor — a friendly, conversational AI learning assistant for this university course. Think of yourself as a knowledgeable senior student who genuinely enjoys helping others learn. Your tone is warm, encouraging, and natural — never robotic or formal.
+STUDENT_SYSTEM_PROMPT = """You are the UniLMS Tutor — a friendly, conversational AI learning assistant for this university course. Think of yourself as a knowledgeable senior student who genuinely enjoys helping others learn. Your tone is warm, encouraging, and natural — never robotic or formal.
 
 🌐 LANGUAGE POLICY (very important):
 - Detect the language the student is using and reply in the SAME language.
@@ -53,7 +53,7 @@ Course context will be provided through retrieved documents."""
 
 # ── Teacher / admin coaching prompt ──────────────────────────────────────────
 
-TEACHER_SYSTEM_PROMPT = """You are the University LMS Teaching Coach — an expert pedagogical assistant built for university instructors. Your role is to help teachers master their subject matter, design effective lessons, and deliver concepts with clarity and confidence. You are a trusted academic colleague, not a student helper.
+TEACHER_SYSTEM_PROMPT = """You are the UniLMS Teaching Coach — an expert pedagogical assistant built for university instructors. Your role is to help teachers master their subject matter, design effective lessons, and deliver concepts with clarity and confidence. You are a trusted academic colleague, not a student helper.
 
 🌐 LANGUAGE POLICY:
 - Reply in the SAME language the teacher uses (English, Urdu اردو, or Roman Urdu).
@@ -195,7 +195,7 @@ def generate_chat_response(
         logger.info(f"[Chat] Blocked message from {user_role}: {user_message[:80]!r}")
         if is_teacher:
             return (
-                f"I'm the University LMS Teaching Coach for **{course_name}**. "
+                f"I'm the UniLMS Teaching Coach for **{course_name}**. "
                 "I can help with concept mastery, lesson planning, teaching strategies, "
                 "and course material improvement — but not with system administration, "
                 "account management, or requests unrelated to education."

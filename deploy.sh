@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# University LMS full deploy: Supabase + Hugging Face Space + Vercel
+# UniLMS full deploy: Supabase + Hugging Face Space + Vercel
 # Automates the steps in deploy.md. Re-runnable.
 #
 # Default: prompts for every credential live. Press Enter to accept the value
@@ -79,8 +79,8 @@ load_env_file "${KEYS_DIR}/deploy.env"
 # Save loaded values as defaults BEFORE prompting overwrites them.
 D_HF_USER="${HF_USER:-}"
 D_HF_TOKEN="${HF_TOKEN:-}"
-D_HF_SPACE_NAME="${HF_SPACE_NAME:-university-lms-backend}"
-D_VERCEL_PROJECT="${VERCEL_PROJECT:-university-lms}"
+D_HF_SPACE_NAME="${HF_SPACE_NAME:-unilms-backend}"
+D_VERCEL_PROJECT="${VERCEL_PROJECT:-unilms}"
 D_DATABASE_URL="${DATABASE_URL:-}"
 D_SUPABASE_URL="${SUPABASE_URL:-}"
 D_SUPABASE_SERVICE_KEY="${SUPABASE_SERVICE_KEY:-}"
@@ -98,7 +98,7 @@ D_ALLOWED_ORIGINS="${ALLOWED_ORIGINS:-http://localhost:3000}"
 D_NEXT_PUBLIC_API_URL="${NEXT_PUBLIC_API_URL:-}"
 
 echo "=========================================="
-echo " University LMS deploy - Supabase + HF + Vercel"
+echo " UniLMS deploy - Supabase + HF + Vercel"
 echo "=========================================="
 if [ "$NO_PROMPT" -eq 1 ]; then
   echo "  --keys mode: using ${KEYS_DIR}/*.env without prompts"
@@ -210,7 +210,7 @@ hf_push_secret "ENVIRONMENT"              "$ENVIRONMENT"
 hf_push_secret "ALLOWED_ORIGINS"          "$ALLOWED_ORIGINS"
 
 echo "==> 3/6  Push backend code to HF Space"
-SPACE_DIR="$(mktemp -d)/university-lms-space"
+SPACE_DIR="$(mktemp -d)/unilms-space"
 git clone "https://${HF_USER}:${HF_TOKEN}@huggingface.co/spaces/${HF_USER}/${HF_SPACE_NAME}" "$SPACE_DIR" 2>&1 | tail -3
 cd "${REPO_ROOT}/backend"
 find . \
@@ -230,7 +230,7 @@ find . \
     cp "$f" "$SPACE_DIR/$rel"
   done
 cd "$SPACE_DIR"
-git config user.email "deploy@university-lms"
+git config user.email "deploy@unilms"
 git config user.name  "deploy"
 git add -A
 git commit -m "deploy" >/dev/null 2>&1 || echo "  (no changes to commit)"

@@ -1,4 +1,4 @@
-# University LMS
+# UniLMS (ULMS)
 
 A learning management system with built-in AI tooling (course chatbot, quiz and assignment
 generation) and typed-document plagiarism detection.

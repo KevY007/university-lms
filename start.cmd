@@ -4,8 +4,8 @@ REM Requires: backend\.env and frontend\.env populated; uv installed; node + npm
 
 set ROOT=%~dp0
 
-start "university-lms-backend" cmd /k "cd /d %ROOT%backend && start.cmd"
-start "university-lms-frontend" cmd /k "cd /d %ROOT%frontend && npm run dev"
+start "unilms-backend" cmd /k "cd /d %ROOT%backend && start.cmd"
+start "unilms-frontend" cmd /k "cd /d %ROOT%frontend && npm run dev"
 
 echo Both services launching in new windows.
 echo Backend:  http://localhost:8000  (Swagger at /docs)

@@ -13,7 +13,7 @@ export default function FooterBar({ children }: Props) {
       <div className="block items-center justify-between md:flex">
         <div className="mb-6 text-center md:mb-0 md:text-left">
           <b>
-            &copy;{year} University LMS.
+            &copy;{year} UniLMS.
           </b>
           {` `}
           {children}
