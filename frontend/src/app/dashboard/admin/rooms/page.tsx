@@ -324,12 +324,12 @@ export default function AdminRoomsPage() {
           <div className="space-y-3">
             <div>
               <label htmlFor="room-name" className="mb-1 block text-sm font-medium">Name *</label>
-              <input id="room-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. CS-201" className={inputCls} />
+              <input id="room-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Room 12" className={inputCls} />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-sm font-medium mb-1">Building</label>
-                <input value={form.building} onChange={(e) => setForm({ ...form, building: e.target.value })} placeholder="e.g. CS Block" className={inputCls} />
+                <input value={form.building} onChange={(e) => setForm({ ...form, building: e.target.value })} placeholder="e.g. Main block" className={inputCls} />
               </div>
               <div>
                 <label className="block text-sm font-medium mb-1">Capacity</label>

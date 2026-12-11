@@ -212,7 +212,7 @@ export default function StudentRegistrationPage() {
   return (
     <SectionMain>
       <SectionTitleLineWithButton
-        title="Course registration"
+        title="Join a course"
         description={config ? `Open courses for ${config.current_semester} ${config.current_year}.` : undefined}
         main
       />

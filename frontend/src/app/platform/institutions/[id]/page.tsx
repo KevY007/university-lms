@@ -15,6 +15,7 @@ import { ApiError, enterSupportMode, fetchUser, getAuthToken } from "@/lib/api";
 import { platform } from "@/lib/tenancy";
 import type { InstitutionWithStats } from "@/lib/tenancy";
 import { formatBytes, formatDate, relativeTime } from "../../../_lib/dates";
+import { plural } from "../../../_lib/schedule";
 import { ADDON_LABELS } from "../../../_lib/addons";
 
 export default function InstitutionDetailPage() {
@@ -259,7 +260,7 @@ export default function InstitutionDetailPage() {
 
       <StatStrip
         stats={[
-          { label: "People", value: s.users.total, hint: `${s.users.admins} admins · ${s.users.teachers} teachers · ${s.users.students} students` },
+          { label: "People", value: s.users.total, hint: `${plural(s.users.admins, "admin")} · ${plural(s.users.teachers, "teacher")} · ${plural(s.users.students, "student")}` },
           { label: "Courses", value: s.courses },
           { label: "AI calls today", value: s.ai_calls_today, hint: `${s.ai_calls_30d} in 30 days` },
           { label: "Storage", value: formatBytes(s.storage_bytes) },
@@ -282,12 +283,12 @@ export default function InstitutionDetailPage() {
       <form onSubmit={saveLimits}>
         <FormSection title="Limits and AI" description="What this institution is allowed to use.">
           {here("limits")}
-          <SwitchField label="User limit: no limit" checked={unlimitedUsers} onChange={setUnlimitedUsers} help="Turn off to cap the number of accounts." />
+          <SwitchField label="Cap the number of accounts" checked={!unlimitedUsers} onChange={(v) => setUnlimitedUsers(!v)} help="Off means no cap." />
           {!unlimitedUsers && <TextField label="Maximum users" type="number" min={1} value={maxUsers} onChange={setMaxUsers} help={`Currently ${s.users.total} accounts.`} />}
           <SwitchField label="AI features allowed" checked={aiEnabled} onChange={setAiEnabled} help="When off, the tutor and AI generation are unavailable for everyone here." />
           {aiEnabled && (
             <>
-              <SwitchField label="AI daily allowance: no limit" checked={unlimitedAi} onChange={setUnlimitedAi} />
+              <SwitchField label="Cap AI calls per day" checked={!unlimitedAi} onChange={(v) => setUnlimitedAi(!v)} help="Off means no daily cap." />
               {!unlimitedAi && <TextField label="AI calls per day" type="number" min={1} value={aiQuota} onChange={setAiQuota} help={`Used today: ${s.ai_calls_today}.`} />}
             </>
           )}

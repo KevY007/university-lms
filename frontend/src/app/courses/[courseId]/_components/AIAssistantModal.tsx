@@ -1017,7 +1017,7 @@ export default function AIAssistantModal({
                   value={examName}
                   onChange={(e) => setExamName(e.target.value)}
                   className="w-full px-3 py-2 border rounded-md  "
-                  placeholder="e.g. Mid Term Exam or Final Term Exam"
+                  placeholder="e.g. Mid-term exam or Final exam"
                   disabled={isGeneratingExam}
                 />
               </div>

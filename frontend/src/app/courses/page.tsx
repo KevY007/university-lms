@@ -790,7 +790,7 @@ export default function CoursesPage() {
               >
                 {error && <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-md  ">{error}</div>}
                 <FormField label="Course Name" labelFor="name">
-                  {({ className }: { className: string }) => <Field name="name" id="name" placeholder="e.g. Database Management Systems" className={className} required />}
+                  {({ className }: { className: string }) => <Field name="name" id="name" placeholder="e.g. O Level Chemistry" className={className} required />}
                 </FormField>
                 <FormField label="Instructor" labelFor="instructor_id">
                   {({ className }: { className: string }) => (

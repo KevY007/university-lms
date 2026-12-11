@@ -63,7 +63,7 @@ export default function PracticeQuiz({ courseId }: { courseId: number }) {
         </div>
         {error && <p role="alert" className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900">{error}</p>}
         {phase === "loading" ? (
-          <p role="status" className="text-sm text-gray-700">Writing {count} questions from your material… this usually takes 5–15 seconds.</p>
+          <p role="status" className="text-sm text-gray-700">Writing {count} questions from your material… this can take up to half a minute.</p>
         ) : (
           <Button label="Start practice" color="info" onClick={start} />
         )}

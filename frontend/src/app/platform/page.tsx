@@ -12,6 +12,7 @@ import { Notice } from "../_components/Fields";
 import { platform } from "@/lib/tenancy";
 import type { InstitutionWithStats, PlatformOverview } from "@/lib/tenancy";
 import { formatDate, relativeTime } from "../_lib/dates";
+import { plural } from "../_lib/schedule";
 import { ApiError } from "@/lib/api";
 
 export default function PlatformOverviewPage() {
@@ -44,7 +45,7 @@ export default function PlatformOverviewPage() {
           <StatStrip
             stats={[
               { label: "Institutions", value: overview.institutions_total, hint: `${overview.institutions_active} active · ${overview.institutions_suspended} suspended` },
-              { label: "People", value: overview.users.total, hint: `${overview.users.admins} admins · ${overview.users.teachers} teachers · ${overview.users.students} students` },
+              { label: "People", value: overview.users.total, hint: `${plural(overview.users.admins, "admin")} · ${plural(overview.users.teachers, "teacher")} · ${plural(overview.users.students, "student")}` },
               { label: "Courses", value: overview.courses },
               { label: "AI calls today", value: overview.ai_calls_today, hint: `${overview.ai_calls_30d} in 30 days` },
               { label: "New in 30 days", value: overview.new_institutions_30d, hint: "institutions" },

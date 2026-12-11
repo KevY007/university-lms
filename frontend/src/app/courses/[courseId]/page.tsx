@@ -177,6 +177,18 @@ function CourseView() {
 
   const reload = useCallback(async () => { await loadAll(false); }, [loadAll]);
 
+  // Tab title: the course name (AppShell adds the institution and re-applies it after navigation).
+  useEffect(() => {
+    const root = document.documentElement;
+    if (course?.name) {
+      root.dataset.pageTitle = course.name;
+      document.title = `${course.name} — ${user?.institution?.name ?? "UniLMS"}`;
+    }
+    return () => {
+      delete root.dataset.pageTitle;
+    };
+  }, [course?.name, user?.institution?.name]);
+
   // Course-scoped usage ping (every 5 minutes while the tab is visible).
   useEffect(() => {
     if (!courseId) return;
@@ -240,7 +252,14 @@ function CourseView() {
   if (!authorized) {
     return (
       <SectionMain>
-        <EmptyState title="You don't have access to this course" action={<Button label="Go to dashboard" color="info" onClick={() => router.push("/dashboard")} />}>
+        <EmptyState
+          title="You don't have access to this course"
+          action={
+            user.role === "Student"
+              ? <Button label="See courses you can join" color="info" onClick={() => router.push("/dashboard/student/registration")} />
+              : <Button label="Go to home" color="info" onClick={() => router.push("/dashboard")} />
+          }
+        >
           Only enrolled students, the course teacher and admins can open it. Contact your institution&rsquo;s admin if you think this is a mistake.
         </EmptyState>
       </SectionMain>

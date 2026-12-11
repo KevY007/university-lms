@@ -68,11 +68,12 @@ const baseComponents: Components = {
 
 /**
  * Markdown reply with [n] markers turned into small superscript chips that jump to the matching source.
- * Only markers that match a real source ref are linked; anything else stays plain text.
+ * Only markers that match a real source ref are linked; a marker with no matching source is dropped
+ * (models sometimes cite a number they were not given) so no stray "[2]" is shown.
  */
 export function CitedMarkdown({ text, sources }: { text: string; sources: TutorSource[] }) {
   const refs = new Set(sources.map((s) => s.ref));
-  const prepared = text.replace(/\[(\d{1,2})\]/g, (m, n) => (refs.has(Number(n)) ? `[${n}](#src-${n})` : m));
+  const prepared = text.replace(/(\s*)\[(\d{1,2})\]/g, (_m, sp, n) => (refs.has(Number(n)) ? `${sp}[${n}](#src-${n})` : ""));
   const components: Components = {
     ...baseComponents,
     a: ({ children, href }) => {

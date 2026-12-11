@@ -15,11 +15,14 @@ import {
   fetchChatroomOnline,
   uploadCourseFile,
   getMediaStreamUrl,
+  ApiError,
   ChatMessage,
   ChatPoll,
 } from "@/lib/api";
 import { markChatRead } from "@/app/_components/FloatingChatWidget";
 import { downloadUpload } from "../_lib/download";
+import EmptyState from "@/app/_components/EmptyState";
+import Button from "@/app/_components/Button";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -772,6 +775,7 @@ export default function ChatroomPage() {
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [wsStatus, setWsStatus] = useState<"connecting" | "open" | "closed">("connecting");
+  const [noAccess, setNoAccess] = useState<string | null>(null);
   const [otherTypers, setOtherTypers] = useState<Map<number, string>>(new Map());
   const [isMeTyping, setIsMeTyping] = useState(false);
   const [searchInput, setSearchInput] = useState("");
@@ -845,8 +849,12 @@ export default function ChatroomPage() {
       if (beforeId) setMessages(p => [...res.messages, ...p]);
       else { setMessages(res.messages); setSearchIdx(0); }
       setHasMore(res.has_more);
-    } catch { /* ignore */ }
-    finally { setSearchLoading(false); }
+    } catch (err) {
+      // Not a member of this course (or it doesn't exist): show a plain message instead of an empty chat.
+      if (err instanceof ApiError && (err.status === 403 || err.status === 404)) {
+        setNoAccess("This chatroom is only open to the course's students, its teacher and administrators.");
+      }
+    } finally { setSearchLoading(false); }
   }, [courseId, searchQuery]);
 
   const loadPolls = useCallback(async () => {
@@ -877,7 +885,7 @@ export default function ChatroomPage() {
   // ── WebSocket ──────────────────────────────────────────────────────────────────
   useEffect(() => {
     const token = localStorage.getItem("auth_token");
-    if (!token || !courseId) return;
+    if (!token || !courseId || noAccess) return;
     const ws = new WebSocket(`${API_BASE_URL.replace(/^http/, "ws")}/chatroom/${courseId}/ws?token=${token}`);
     wsRef.current = ws;
     setWsStatus("connecting");
@@ -906,13 +914,14 @@ export default function ChatroomPage() {
       }
     };
     return () => ws.close();
-  }, [courseId, router]);
+  }, [courseId, router, noAccess]);
 
   // Online poller
   useEffect(() => {
+    if (noAccess) return;
     const run = async () => { try { const d = await fetchChatroomOnline(courseId); setOnlineCount(d.online); } catch { /* ignore */ } };
     run(); const i = setInterval(run, 30000); return () => clearInterval(i);
-  }, [courseId]);
+  }, [courseId, noAccess]);
 
   // ── Send text ──────────────────────────────────────────────────────────────────
   const sendMessage = useCallback(() => {
@@ -1108,6 +1117,19 @@ export default function ChatroomPage() {
   }[wsStatus];
 
   // ── Render ─────────────────────────────────────────────────────────────────────
+  if (noAccess) {
+    return (
+      <div className="p-6">
+        <EmptyState
+          title="You can't open this chatroom"
+          action={<Button label="Back to the course" color="info" onClick={() => router.push(`/courses/${courseId}`)} />}
+        >
+          {noAccess}
+        </EmptyState>
+      </div>
+    );
+  }
+
   return (
     <div className="fixed inset-x-0 top-14 bottom-0 xl:left-60 flex bg-gray-50  overflow-hidden z-[60]">
       <div className="flex flex-col flex-1 min-w-0">

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { ReactNode, useCallback, useEffect, useState } from "react";
+import React, { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { mdiBackburger, mdiForwardburger, mdiMenu } from "@mdi/js";
 import Icon from "./Icon";
@@ -43,6 +43,45 @@ export default function AppShell({ children, area = "app", showChatWidget = fals
   const pathname = usePathname();
   const dispatch = useAppDispatch();
   const onProfile = pathname === "/profile";
+  const titleParts = useRef<{ menuLabel?: string; brand: string } | null>(null);
+  // A page can supply its own name (e.g. the course) through <html data-page-title>.
+  const computeTitle = () => {
+    const parts = titleParts.current;
+    const brand = parts?.brand ?? "UniLMS";
+    const label = document.documentElement.dataset.pageTitle || parts?.menuLabel;
+    return label ? `${label} — ${brand}` : brand;
+  };
+
+  // Browser tab title: the active menu entry (or a page-supplied name, e.g. a course) plus the institution.
+  // Runs after every render because Next resets the title on client-side navigation.
+  useEffect(() => {
+    if (!user) return;
+    const inPlatform = area === "platform" || !!user.is_platform_admin;
+    const items = (inPlatform ? getPlatformMenu() : getMenuAside(user.role, user.institution?.addons ?? [])).filter(
+      (i) => !!i.href,
+    );
+    const match = items
+      .filter((i) => pathname === i.href || pathname.startsWith(`${i.href}/`))
+      .sort((a, b) => (b.href?.length ?? 0) - (a.href?.length ?? 0))[0];
+    const menuLabel = pathname === "/profile" ? "Profile" : match?.label;
+    const brand = inPlatform ? "UniLMS" : (user.institution?.name ?? "UniLMS");
+    titleParts.current = { menuLabel, brand };
+    const next = computeTitle();
+    if (document.title !== next) document.title = next;
+  });
+
+  // Next re-applies its default <title> after hydration and on client navigation; put ours back.
+  useEffect(() => {
+    const fix = () => {
+      if (!titleParts.current) return;
+      const want = computeTitle();
+      if (document.title !== want) document.title = want;
+    };
+    const observer = new MutationObserver(fix);
+    // Next streams its <title> into <body> on some loads, so watch the whole document (the callback is a cheap string compare).
+    observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     let cancelled = false;

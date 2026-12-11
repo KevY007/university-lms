@@ -244,7 +244,8 @@ export async function getForensicReport(submissionId: number): Promise<ForensicR
   try {
     return await request<ForensicReport>(`/forensics/report/${submissionId}/`);
   } catch (e) {
-    if (e instanceof ApiError && e.status === 404) return null;
+    // 404 also means "not yours / doesn't exist"; only the "not analysed yet" message is an empty state.
+    if (e instanceof ApiError && e.status === 404 && /not yet performed/i.test(e.message)) return null;
     throw e;
   }
 }

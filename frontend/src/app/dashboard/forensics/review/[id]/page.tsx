@@ -68,6 +68,7 @@ function Review() {
   const [comparison, setComparison] = useState<ComparisonData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [unavailable, setUnavailable] = useState(false);
   const [courseId, setCourseId] = useState<number | null>(null);
   const [assignmentId, setAssignmentId] = useState<number | null>(null);
   const [baselineIndex, setBaselineIndex] = useState(0);
@@ -76,6 +77,7 @@ function Review() {
 
   const load = useCallback(async () => {
     setError(null);
+    setUnavailable(false);
     try {
       const token = getAuthToken();
       // Where the "back to assignment" link goes.
@@ -90,7 +92,9 @@ function Review() {
       setReport(r);
       if (r) setComparison(await getComparisonData(submissionId).catch(() => null));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Couldn't load this report.");
+      // 403/404: not a submission this person may open (someone else's course, or it doesn't exist).
+      if (e instanceof ApiError && (e.status === 403 || e.status === 404)) setUnavailable(true);
+      else setError(e instanceof ApiError ? e.message : "Couldn't load this report.");
     } finally {
       setLoading(false);
     }
@@ -125,6 +129,21 @@ function Review() {
   const back = courseId && assignmentId ? `/courses/${courseId}/assignments/${assignmentId}` : "/dashboard/forensics";
 
   if (loading) return <SectionMain><PageSkeleton /></SectionMain>;
+
+  if (unavailable) {
+    return (
+      <SectionMain>
+        <Link href="/dashboard/forensics" className="text-sm font-semibold text-blue-700 underline">← Back to handwriting review</Link>
+        <h1 className="mt-2 mb-4 text-3xl font-semibold">Handwriting review</h1>
+        <EmptyState
+          title="You can't open this review"
+          action={<Button href="/dashboard/forensics" label="Back to handwriting review" color="info" />}
+        >
+          Reviews are only available to the teacher of the course the work was handed in to, and to administrators.
+        </EmptyState>
+      </SectionMain>
+    );
+  }
 
   if (!report) {
     return (

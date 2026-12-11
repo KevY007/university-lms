@@ -14,6 +14,7 @@ import { platform } from "@/lib/tenancy";
 import type { CreateInstitutionResult, InstitutionWithStats } from "@/lib/tenancy";
 import { ApiError } from "@/lib/api";
 import { relativeTime } from "../../_lib/dates";
+import { plural } from "../../_lib/schedule";
 
 const SIZE = 15;
 
@@ -132,7 +133,7 @@ export default function InstitutionsPage() {
                   <td data-label="People">
                     {i.stats.users.total}
                     <span className="block text-xs text-gray-700">
-                      {i.stats.users.teachers} teachers · {i.stats.users.students} students
+                      {plural(i.stats.users.teachers, "teacher")} · {plural(i.stats.users.students, "student")}
                     </span>
                   </td>
                   <td data-label="Courses">{i.stats.courses}</td>
