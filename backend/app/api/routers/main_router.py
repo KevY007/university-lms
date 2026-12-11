@@ -15,6 +15,9 @@ from app.api.routers import announcement as announcement_router
 from app.api.routers import institution as institution_router
 from app.api.routers import platform as platform_router
 from app.api.routers import public as public_router
+from app.api.routers import insights as insights_router
+from app.api.routers import search as search_router
+from app.api.routers import notifications as notifications_router
 
 NOT_FOUND_RESPONSE: Dict[int | str, Dict[str, Any]] = {
     404: {"description": "Not found"}
@@ -189,5 +192,29 @@ router.include_router(
     public_router.router,
     prefix="/public",
     tags=["public"],
+    responses=NOT_FOUND_RESPONSE,
+)
+
+
+router.include_router(
+    insights_router.router,
+    prefix="/insights",
+    tags=["insights"],
+    responses=NOT_FOUND_RESPONSE,
+)
+
+
+router.include_router(
+    search_router.router,
+    prefix="/search",
+    tags=["search"],
+    responses=NOT_FOUND_RESPONSE,
+)
+
+
+router.include_router(
+    notifications_router.router,
+    prefix="/notifications",
+    tags=["notifications"],
     responses=NOT_FOUND_RESPONSE,
 )

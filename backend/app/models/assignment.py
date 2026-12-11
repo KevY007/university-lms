@@ -10,7 +10,7 @@ from .common import ConcreteDataModel, TenantMixin
 class Assignment(TenantMixin, ConcreteDataModel):
     __tablename__ = "assignments"
 
-    course_id = Column(Integer, ForeignKey("courses.id"), nullable=False)
+    course_id = Column(Integer, ForeignKey("courses.id"), nullable=False, index=True)
     created_by_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     title = Column(String(255), nullable=False)
     description = Column(Text, nullable=True)
@@ -37,8 +37,8 @@ class Assignment(TenantMixin, ConcreteDataModel):
 class AssignmentSubmission(TenantMixin, ConcreteDataModel):
     __tablename__ = "assignment_submissions"
 
-    assignment_id = Column(Integer, ForeignKey("assignments.id"), nullable=False)
-    student_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    assignment_id = Column(Integer, ForeignKey("assignments.id"), nullable=False, index=True)
+    student_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
     upload_id = Column(Integer, ForeignKey("course_uploads.id"), nullable=False)
     submission_time = Column(DateTime(timezone=True), nullable=False)
     grade = Column(Numeric(10, 2), nullable=True)

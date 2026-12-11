@@ -7,7 +7,7 @@ from .common import ConcreteDataModel, TenantMixin
 class ChatSession(TenantMixin, ConcreteDataModel):
     __tablename__ = "chat_sessions"
 
-    course_id = Column(Integer, ForeignKey("courses.id"), nullable=False)
+    course_id = Column(Integer, ForeignKey("courses.id"), nullable=False, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     title = Column(String(200), nullable=False, default="New Conversation")
     is_archived = Column(Boolean, default=False, nullable=False)
@@ -28,7 +28,7 @@ class ChatSession(TenantMixin, ConcreteDataModel):
 class ChatMessage(TenantMixin, ConcreteDataModel):
     __tablename__ = "chat_messages"
 
-    session_id = Column(Integer, ForeignKey("chat_sessions.id"), nullable=False)
+    session_id = Column(Integer, ForeignKey("chat_sessions.id"), nullable=False, index=True)
     role = Column(String(20), nullable=False)  # "user" or "assistant"
     content = Column(Text, nullable=False)
     # JSON list of citations ({ref, upload_id, file_name, page, snippet}) for assistant messages

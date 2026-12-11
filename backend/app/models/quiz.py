@@ -10,7 +10,7 @@ from .common import ConcreteDataModel, TenantMixin
 class Quiz(TenantMixin, ConcreteDataModel):
     __tablename__ = "quizzes"
 
-    course_id = Column(Integer, ForeignKey("courses.id"), nullable=False)
+    course_id = Column(Integer, ForeignKey("courses.id"), nullable=False, index=True)
     created_by_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     title = Column(String(255), nullable=False)
     description = Column(Text, nullable=True)
@@ -69,7 +69,7 @@ class QuizSubmission(TenantMixin, ConcreteDataModel):
     __tablename__ = "quiz_submissions"
 
     quiz_id = Column(Integer, ForeignKey("quizzes.id"), nullable=False)
-    student_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    student_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
     submission_time = Column(DateTime(timezone=True), nullable=False)
     total_score = Column(Numeric(10, 2), nullable=True)  # Auto-calculated or manually graded
     graded_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)

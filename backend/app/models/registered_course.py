@@ -10,7 +10,7 @@ class RegisteredCourse(TenantMixin, ConcreteDataModel):
     __tablename__ = "registered_courses"
 
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-    course_id = Column(Integer, ForeignKey("courses.id"), nullable=False)
+    course_id = Column(Integer, ForeignKey("courses.id"), nullable=False, index=True)
     
     # Relationships
     user = relationship("User", foreign_keys=[user_id])

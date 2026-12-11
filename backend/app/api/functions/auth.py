@@ -97,6 +97,15 @@ def check_account_usable(member: UserModel, db: Session) -> None:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=SUSPENDED_DETAIL)
 
 
+def record_login(db: Session, member: UserModel) -> None:
+    """Stamp ``last_login_at``. Every way of starting or continuing a signed-in session (password
+    login, token refresh, accepting an invite, institution signup) goes through here."""
+    with unscoped(db):
+        member.last_login_at = datetime.now(timezone.utc)
+        db.commit()
+        db.refresh(member)
+
+
 async def refresh_access_token(db: Session, refresh_token: str):
     try:
         payload = jwt.decode(refresh_token, REFRESH_SECRET_KEY, algorithms=[ALGORITHM])
@@ -111,6 +120,7 @@ async def refresh_access_token(db: Session, refresh_token: str):
         if "institution_id" in payload and claimed != member.institution_id:
             raise HTTPException(status_code=401, detail="Invalid refresh token")
         check_account_usable(member, db)
+        record_login(db, member)
         access_token_expires = timedelta(days=ACCESS_TOKEN_EXPIRE_DAYS)
         access_token = create_access_token(
             data=token_claims(member),

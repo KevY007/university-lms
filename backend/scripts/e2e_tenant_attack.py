@@ -208,6 +208,44 @@ def main():
     s, logs = call("GET", "/platform/audit-logs", ptoken, params={"action": "ENTER"})
     check("platform audit log records the ENTER", s == 200 and logs["total"] >= 1)
 
+    # ── analytics, search, notifications, meeting links ──────────────────────
+    for role in ("admin", "teacher"):
+        st, _ = call("GET", f"/insights/course/{B['course_id']}", A[role])
+        check(f"{role}: GET /insights/course/<B's course> is 404", st == 404, f"{st}")
+    st, b = call("GET", "/insights/institution", A["admin"])
+    check("A's institution insights work and contain nothing of B's", st == 200 and "bravo" not in json.dumps(b).lower() and b["headline"]["active_courses"] == 1, f"{st}")
+    for role in ("teacher", "student"):
+        st, _ = call("GET", "/insights/institution", A[role])
+        check(f"{role}: institution insights refused", st == 403, f"{st}")
+    st, b = call("GET", "/insights/me", A["student"])
+    check("A's student progress contains nothing of B's", st == 200 and "bravo" not in json.dumps(b).lower(), f"{st}")
+    st, _ = call("GET", "/insights/me", A["teacher"])
+    check("teacher: student progress refused", st == 403, f"{st}")
+    for role in ("admin", "teacher", "student"):
+        st, b = call("GET", "/search", A[role], params={"q": "bravo"})
+        check(f"{role}: searching B's name finds nothing", st == 200 and b["results"] == [], f"{st} {str(b)[:80]}")
+        st, b = call("GET", "/search", A[role], params={"q": f"{RUN}"})
+        check(f"{role}: searching a shared run id returns only A", st == 200 and "bravo" not in json.dumps(b).lower(), f"{st}")
+        st, b = call("GET", "/notifications", A[role], params={"limit": 100})
+        check(f"{role}: notifications contain nothing of B's", st == 200 and "bravo" not in json.dumps(b).lower(), f"{st}")
+        st, b = call("GET", "/notifications/unread-count", A[role])
+        check(f"{role}: unread count works", st == 200 and isinstance(b.get("unread"), int), f"{st}")
+    st, b = call("POST", "/notifications/seen", A["student"])
+    check("marking notifications seen works", st == 200 and b["unread"] == 0, f"{st}")
+    for role in ("admin", "teacher", "student"):
+        st, _ = call("PUT", f"/courses/{B['course_id']}/meeting-link/", A[role], json_body={"meeting_url": "https://meet.jit.si/attack"})
+        check(f"{role}: cannot set the meeting link of B's course (404)", st == 404, f"{st}")
+    st, b = call("PUT", f"/courses/{A['course_id']}/meeting-link/", A["teacher"], json_body={"meeting_url": "https://meet.jit.si/alpha-room"})
+    check("A's teacher sets A's meeting link", st == 200 and b["meeting_url"] == "https://meet.jit.si/alpha-room", f"{st}")
+    st, b = call("GET", f"/courses/{A['course_id']}/", A["student"])
+    check("A's enrolled student sees the link", st == 200 and b.get("meeting_url") == "https://meet.jit.si/alpha-room", f"{st}")
+    st, b = call("GET", f"/courses/{A['course_id']}/", B["student"])
+    check("B's student cannot read A's course at all (404)", st == 404, f"{st}")
+    st, b = call("PUT", f"/courses/{A['course_id']}/meeting-link/", A["student"], json_body={"meeting_url": "https://meet.jit.si/x"})
+    check("a student cannot set a meeting link (403)", st == 403, f"{st}")
+    st, b = call("PUT", f"/courses/{A['course_id']}/meeting-link/", A["teacher"], json_body={"meeting_url": "javascript:alert(1)"})
+    check("an unsafe meeting link is refused (422)", st == 422, f"{st}")
+
     # deletion
     s, _ = call("POST", f"/platform/institutions/{inst_b['id']}/suspend", ptoken, json_body={})
     s, b = call("DELETE", f"/platform/institutions/{inst_b['id']}", ptoken, json_body={"confirm_slug": inst_b["slug"]})

@@ -1,4 +1,4 @@
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, JSON, String, func
+from sqlalchemy import Column, DateTime, ForeignKey, Index, Integer, JSON, String, func
 
 from app.core.database import Base
 from app.models.common import OptionalTenantMixin
@@ -33,3 +33,5 @@ class AuditLog(OptionalTenantMixin, Base):
     ip_address = Column(String(45), nullable=True)
 
     created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+    __table_args__ = (Index("ix_audit_logs_inst_created", "institution_id", "created_at"),)

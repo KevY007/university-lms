@@ -2,6 +2,7 @@ import json
 import threading
 from datetime import datetime
 from fastapi import HTTPException
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, selectinload
 from sqlalchemy import func
 
@@ -43,8 +44,17 @@ def get_or_create_semester_config(db: Session) -> SemesterConfig:
     if not config:
         config = SemesterConfig(current_semester=current_semester, current_year=year)
         db.add(config)
-        db.commit()
-        db.refresh(config)
+        try:
+            db.commit()
+        except IntegrityError:
+            # Another request created this institution's row first (one row per institution is
+            # enforced by a unique constraint): use theirs.
+            db.rollback()
+            config = db.query(SemesterConfig).first()
+            if config is None:
+                raise
+        else:
+            db.refresh(config)
     return config
 
 
@@ -171,6 +181,7 @@ def create_course(db: Session, course: CourseCreate):
         year=year,
         max_seats=course.max_seats,
         prerequisite_names=course.prerequisite_names,
+        meeting_url=course.meeting_url,
     )
     # Persist per-day rows + sync legacy summary columns.
     apply_course_schedules(db, new_course, norm_slots)

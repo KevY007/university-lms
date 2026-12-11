@@ -1,7 +1,10 @@
 from datetime import datetime
 from typing import Optional, List
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator, model_serializer
+
+from app.core.viewer import can_see_meeting_url
+from app.utils.meeting_url import normalize_meeting_url
 
 
 class CourseScheduleSlot(BaseModel):
@@ -30,6 +33,13 @@ class CourseBase(BaseModel):
     schedule_time: str | None = None
     max_seats: int = 30
     prerequisite_names: str | None = None
+    # https link to the online class; only enrolled students, the teacher and admins ever see it
+    meeting_url: str | None = None
+
+    @field_validator("meeting_url", mode="before")
+    @classmethod
+    def _check_meeting_url(cls, value):
+        return normalize_meeting_url(value)
 
 
 class CourseCreate(CourseBase):
@@ -48,8 +58,14 @@ class CourseUpdate(BaseModel):
     schedule_time: str | None = None
     max_seats: int | None = None
     prerequisite_names: str | None = None
+    meeting_url: str | None = None
     # If provided, replaces the course's per-day schedule wholesale.
     schedules: Optional[List[CourseScheduleSlot]] = None
+
+    @field_validator("meeting_url", mode="before")
+    @classmethod
+    def _check_meeting_url(cls, value):
+        return normalize_meeting_url(value)
 
 
 class Course(CourseBase):
@@ -58,6 +74,13 @@ class Course(CourseBase):
     created_at: datetime
     updated_at: datetime
     schedules: List[CourseScheduleSlot] = []
+
+    @model_serializer(mode="wrap")
+    def _hide_meeting_url(self, handler):
+        data = handler(self)
+        if isinstance(data, dict) and data.get("meeting_url") and not can_see_meeting_url(self.id, self.instructor_id):
+            data["meeting_url"] = None
+        return data
 
     class Config:
         from_attributes = True

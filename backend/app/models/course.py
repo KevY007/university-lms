@@ -28,6 +28,7 @@ class Course(TenantMixin, CommonModel):
 
     # Prerequisites (comma-separated course name strings)
     prerequisite_names = Column(Text, nullable=True)  # e.g. "Programming Fundamentals,Data Structures"
+    meeting_url = Column(String(500), nullable=True)  # https link to the online class
 
     # Relationships
     instructor = relationship("User", foreign_keys=[instructor_id])

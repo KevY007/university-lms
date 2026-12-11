@@ -63,10 +63,7 @@ async def login_for_access_token(
 
     auth_functions.check_account_usable(member, db)
 
-    with unscoped(db):
-        member.last_login_at = datetime.now(timezone.utc)
-        db.commit()
-        db.refresh(member)
+    auth_functions.record_login(db, member)
 
     tokens = auth_functions.issue_tokens(member)
 
@@ -166,6 +163,7 @@ async def accept_invite(body: AcceptInvite, request: Request, db: Session = Depe
         action="CREATE", resource_type="USER", resource_id=user.id, resource_name=user.email,
         details={"via": "invite", "invite_id": invite.id},
     )
+    auth_functions.record_login(db, user)
     return auth_functions.issue_tokens(user)
 
 
@@ -199,6 +197,7 @@ async def register_institution(body: RegisterInstitution, request: Request, db: 
         action="CREATE", resource_type="INSTITUTION", resource_id=inst.id, resource_name=inst.name,
         details={"via": "signup"}, institution_id=inst.id,
     )
+    auth_functions.record_login(db, admin)
     tokens = auth_functions.issue_tokens(admin)
     return RegisterInstitutionResult(
         access_token=tokens.access_token,

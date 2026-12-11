@@ -41,7 +41,24 @@ class ClashCheckRequest(BaseModel):
     exclude_course_id: Optional[int] = None
 from app.utils.constant.globals import UserRole
 
-router = APIRouter()
+async def bind_viewer(
+    db: Session = Depends(get_db),
+    current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
+):
+    """Remember who is asking, so Course responses can hide fields (the meeting link) from
+    people who are not enrolled in / teaching the course."""
+    from app.core.viewer import Viewer, set_viewer
+    from app.models.registered_course import RegisteredCourse
+
+    enrolled = frozenset()
+    if current_user.role == UserRole.STUDENT:
+        enrolled = frozenset(
+            cid for (cid,) in db.query(RegisteredCourse.course_id).filter(RegisteredCourse.user_id == current_user.id).all()
+        )
+    set_viewer(Viewer(user_id=current_user.id, role=current_user.role.value, enrolled_course_ids=enrolled))
+
+
+router = APIRouter(dependencies=[Depends(bind_viewer)])
 
 
 # ── Semester Config ────────────────────────────────────────────────
@@ -224,6 +241,44 @@ async def update_course(
         details=course.model_dump(exclude_none=True),
     )
     return updated
+
+
+class MeetingLinkBody(BaseModel):
+    meeting_url: Optional[str] = None
+
+
+class MeetingLinkOut(BaseModel):
+    course_id: int
+    meeting_url: Optional[str] = None
+
+
+@router.put("/{course_id}/meeting-link/", response_model=MeetingLinkOut)
+async def set_meeting_link(
+    course_id: int,
+    body: MeetingLinkBody,
+    db: Session = Depends(get_db),
+    current_user: Annotated[dict, Depends(auth_functions.get_current_user)] = None,
+):
+    """Set or clear the online-class link (https only). The course's teacher or an admin."""
+    from app.core.visibility import can_manage_course
+    from app.utils.meeting_url import normalize_meeting_url
+    from app.utils.audit import log_audit
+
+    course = await course_functions.get_course_by_id(db, course_id)
+    if not can_manage_course(current_user, course):
+        raise HTTPException(status_code=403, detail="Only the course's teacher or an admin can change the meeting link")
+    try:
+        url = normalize_meeting_url(body.meeting_url)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    course.meeting_url = url
+    db.commit()
+    log_audit(
+        user_id=current_user.id, user_email=current_user.email, user_role=str(current_user.role),
+        action="UPDATE", resource_type="COURSE", resource_id=course_id, resource_name=course.name,
+        course_id=course_id, details={"meeting_link": "set" if url else "cleared"},
+    )
+    return MeetingLinkOut(course_id=course_id, meeting_url=url)
 
 
 @router.delete(

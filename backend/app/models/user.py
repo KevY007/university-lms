@@ -21,6 +21,7 @@ class User(OptionalTenantMixin, CommonModel):
     must_change_password = Column(Boolean, nullable=False, default=False, server_default="false")
     password_changed_at = Column(DateTime(timezone=True), nullable=True)
     last_login_at = Column(DateTime(timezone=True), nullable=True)
+    notifications_seen_at = Column(DateTime(timezone=True), nullable=True)
 
     def __repr__(self):
         return f"{self.email}"
