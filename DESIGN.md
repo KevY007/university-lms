@@ -60,3 +60,10 @@ A flat monogram: bottle-green rounded tile, cream **U**, ochre bookmark ribbon d
 3. One primary button per view region.
 4. Cards are not the page structure: prefer ruled sections, tables and lists; use a card only for a self-contained object.
 5. Every interactive element has hover, focus-visible, disabled and loading states.
+
+## Naming and navigation
+
+- Roles are shown as **Student**, **Teacher** and **Admin** (the API value for Teacher is `Faculty`; use `roleLabel()`). The operator above all institutions is the **Platform admin**.
+- The sidebar is grouped under small section labels (Teaching, People, Institution; Study for students); the platform console has its own menu.
+- Labels: Home, Courses, Timetable, Members, Teacher reviews, Rooms, Settings, Activity log, Join a course. The institution's own name and logo head the sidebar; "Powered by UniLMS" sits at its foot.
+- Features that belong to an add-on (handwriting verification) are hidden entirely, not disabled, for institutions without it.

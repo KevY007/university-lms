@@ -28,14 +28,15 @@ Course content is documents, audio, video and images. Timetables depend on rooms
 - AI tutor retrieves only from courses the student is enrolled in, cites the source material, and says so when the answer is not in the material.
 - Typed-document plagiarism check between submissions to the same assignment.
 - Provider-agnostic LLM layer (free-tier providers); stack is a rough choice, not a requirement.
-- Not in scope for now: subscriptions and billing, white-label branding, a marketing site.
-- Handwriting recognition was deliberately removed and must not return.
+- Not in scope for now: subscriptions and billing, a marketing site, and branding beyond each institution's name and logo.
+- Handwriting verification (baseline enrolment, writer verification, OCR, review pages) exists as a per-institution add-on, off by default and switched on only by the platform admin. Typed-document plagiarism checking is not part of the add-on.
+- Multi-institution: one deployment hosts many institutions, fully isolated from each other; a platform admin sits above them.
 
 ## Brand Commitments
 Name: UniLMS, short form ULMS. Needs its own logo. Must carry no reference to any previous product name, to the people who built it, or to the circumstances under which it was made.
 
 ## Evidence on Hand
-No customers, testimonials, benchmarks or pricing exist; do not invent any. Placeholder logo files exist in `frontend/public/` and are to be replaced.
+No customers, testimonials, benchmarks or pricing exist; do not invent any. The UniLMS logo lives in `frontend/public/` (`logo.svg`, `logo.png`, `og-image.png`) and the app icons in `frontend/src/app/`; each institution can upload its own logo.
 
 ## Product Principles
 - The teacher is in control: AI proposes, the teacher approves.
