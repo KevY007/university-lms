@@ -521,7 +521,7 @@ export default function CourseViewPage() {
             <div className="space-y-2">
               {course.instructor && (
                 <div className="flex items-center space-x-2">
-                  <span className="font-semibold text-gray-700 dark:text-slate-300">Instructor:</span>
+                  <span className="font-semibold text-gray-700 ">Instructor:</span>
                   <span>
                     {course.instructor.first_name} {course.instructor.last_name}
                     {course.instructor.email && ` (${course.instructor.email})`}
@@ -530,7 +530,7 @@ export default function CourseViewPage() {
               )}
               {(course.semester || course.year) && (
                 <div className="flex items-center space-x-2">
-                  <span className="font-semibold text-gray-700 dark:text-slate-300">Semester:</span>
+                  <span className="font-semibold text-gray-700 ">Semester:</span>
                   <span>{course.semester} {course.year}</span>
                 </div>
               )}
@@ -548,13 +548,13 @@ export default function CourseViewPage() {
                 if (!slots.length) return null;
                 return (
                   <div className="space-y-1">
-                    <div className="font-semibold text-gray-700 dark:text-slate-300">Schedule:</div>
+                    <div className="font-semibold text-gray-700 ">Schedule:</div>
                     <div className="flex flex-col text-sm ml-2 gap-0.5">
                       {slots.map((s: { day: string; schedule_time: string; room_number: string | null }, i: number) => (
                         <span key={i} className="flex gap-2 items-baseline">
                           <span className="font-medium w-12">{s.day}</span>
                           <span>{s.schedule_time}</span>
-                          {s.room_number && <span className="text-gray-500 dark:text-slate-400">· {s.room_number}</span>}
+                          {s.room_number && <span className="text-gray-500 ">· {s.room_number}</span>}
                         </span>
                       ))}
                     </div>
@@ -563,8 +563,8 @@ export default function CourseViewPage() {
               })()}
               {course.prerequisite_names && (
                 <div className="flex items-center space-x-2">
-                  <span className="font-semibold text-gray-700 dark:text-slate-300">Prerequisites:</span>
-                  <span className="px-2 font-mono py-0.5 rounded-md text-xs bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200">{course.prerequisite_names}</span>
+                  <span className="font-semibold text-gray-700 ">Prerequisites:</span>
+                  <span className="px-2 font-mono py-0.5 rounded-md text-xs bg-yellow-100 text-yellow-800  ">{course.prerequisite_names}</span>
                 </div>
               )}
             </div>
@@ -595,7 +595,7 @@ export default function CourseViewPage() {
       )}
 
       {error && (
-        <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-md dark:bg-red-900/20 dark:text-red-400">
+        <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-md  ">
           {error}
         </div>
       )}
@@ -611,40 +611,40 @@ export default function CourseViewPage() {
             </h2>
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div className="text-center p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
-              <div className="text-2xl font-bold text-blue-600 dark:text-blue-400">
+            <div className="text-center p-4 bg-blue-50  rounded-lg">
+              <div className="text-2xl font-bold text-blue-600 ">
                 {statistics.totalAssignments}
               </div>
-              <div className="text-sm text-gray-600 dark:text-slate-400">Assignments</div>
+              <div className="text-sm text-gray-600 ">Assignments</div>
             </div>
-            <div className="text-center p-4 bg-green-50 dark:bg-green-900/20 rounded-lg">
-              <div className="text-2xl font-bold text-green-600 dark:text-green-400">
+            <div className="text-center p-4 bg-green-50  rounded-lg">
+              <div className="text-2xl font-bold text-green-600 ">
                 {statistics.totalQuizzes}
               </div>
-              <div className="text-sm text-gray-600 dark:text-slate-400">Quizzes</div>
+              <div className="text-sm text-gray-600 ">Quizzes</div>
             </div>
-            <div className="text-center p-4 bg-purple-50 dark:bg-purple-900/20 rounded-lg">
-              <div className="text-2xl font-bold text-purple-600 dark:text-purple-400">
+            <div className="text-center p-4 bg-purple-50  rounded-lg">
+              <div className="text-2xl font-bold text-purple-600 ">
                 {statistics.totalStudents}
               </div>
-              <div className="text-sm text-gray-600 dark:text-slate-400">Total Students</div>
+              <div className="text-sm text-gray-600 ">Total Students</div>
             </div>
-            <div className="text-center p-4 bg-orange-50 dark:bg-orange-900/20 rounded-lg">
-              <div className="text-2xl font-bold text-orange-600 dark:text-orange-400">
+            <div className="text-center p-4 bg-orange-50  rounded-lg">
+              <div className="text-2xl font-bold text-orange-600 ">
                 {user.role === "Student" 
                   ? statistics.assignmentsSubmitted + statistics.quizzesSubmitted
                   : statistics.assignmentsSubmitted + statistics.quizzesSubmitted}
               </div>
-              <div className="text-sm text-gray-600 dark:text-slate-400">
+              <div className="text-sm text-gray-600 ">
                 Total Submissions
               </div>
             </div>
             {user.role === "Student" && (
-              <div className="text-center p-4 bg-red-50 dark:bg-red-900/20 rounded-lg">
-                <div className="text-2xl font-bold text-red-600 dark:text-red-400">
+              <div className="text-center p-4 bg-red-50  rounded-lg">
+                <div className="text-2xl font-bold text-red-600 ">
                   {statistics.assignmentsRemaining + statistics.quizzesRemaining}
                 </div>
-                <div className="text-sm text-gray-600 dark:text-slate-400">
+                <div className="text-sm text-gray-600 ">
                   Remaining Submissions
                 </div>
               </div>
@@ -666,17 +666,17 @@ export default function CourseViewPage() {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 max-h-60 overflow-y-auto p-1">
             {enrolledStudents.length === 0 ? (
-              <p className="text-sm text-gray-500 dark:text-slate-400 col-span-full py-4 text-center">No students enrolled</p>
+              <p className="text-sm text-gray-500  col-span-full py-4 text-center">No students enrolled</p>
             ) : (
               enrolledStudents.map((registration) => (
                 <div
                   key={registration.id}
-                  className="p-3 border rounded-lg dark:border-slate-700 text-sm bg-gray-50 dark:bg-slate-800/50 hover:border-blue-400 transition-colors shadow-sm"
+                  className="p-3 border rounded-lg  text-sm bg-gray-50  hover:border-blue-400 transition-colors shadow-sm"
                 >
                   <div className="font-bold truncate" title={`${registration.user?.first_name} ${registration.user?.last_name}`}>
                     {registration.user?.first_name} {registration.user?.last_name}
                   </div>
-                  <div className="text-[10px] text-gray-500 dark:text-slate-400 truncate" title={registration.user?.email}>
+                  <div className="text-[10px] text-gray-500  truncate" title={registration.user?.email}>
                     {registration.user?.email}
                   </div>
                 </div>
@@ -739,7 +739,7 @@ export default function CourseViewPage() {
       {isAuthorized && (
         <CardBox className="mb-4">
           <details>
-            <summary className="cursor-pointer font-semibold text-gray-700 dark:text-slate-200 px-1 py-1 select-none">
+            <summary className="cursor-pointer font-semibold text-gray-700  px-1 py-1 select-none">
               Weekly Teaching Roadmap
             </summary>
             <div className="mt-3">
@@ -796,14 +796,14 @@ export default function CourseViewPage() {
 
           <div className="space-y-6">
             {weeks.length === 0 ? (
-              <p className="text-gray-600 dark:text-slate-400 text-center py-8">
+              <p className="text-gray-600  text-center py-8">
                 No assignments or quizzes scheduled yet.
               </p>
             ) : (
             weeks.map((week) => (
               <div
                 key={`week-${week.startDate.getTime()}`}
-                className="border-l-4 border-blue-500 pl-4 pb-4 dark:border-blue-400"
+                className="border-l-4 border-blue-500 pl-4 pb-4 "
               >
                 <h3 className="font-semibold text-lg mb-3">
                   {formatWeekRange(week.startDate, week.endDate)}
@@ -819,7 +819,7 @@ export default function CourseViewPage() {
                     return (
                     <div
                       key={assignment.id}
-                      className="p-3 border rounded-lg dark:border-slate-700 bg-white dark:bg-slate-800 hover:shadow-md transition-shadow"
+                      className="p-3 border rounded-lg  bg-white  hover:shadow-md transition-shadow"
                     >
                       <div className="flex items-start gap-2">
                         <div className="flex-1 min-w-0">
@@ -828,27 +828,27 @@ export default function CourseViewPage() {
                             className="cursor-pointer"
                           >
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-blue-600 dark:text-blue-400 shrink-0">📄</span>
-                            <h4 className="font-semibold hover:text-blue-600 dark:hover:text-blue-400 break-words">{assignment.title}</h4>
+                            <span className="text-blue-600  shrink-0">📄</span>
+                            <h4 className="font-semibold hover:text-blue-600  break-words">{assignment.title}</h4>
                             {isLocked(assignment) && (
-                              <span className="px-2 py-0.5 text-xs bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200 rounded whitespace-nowrap">
+                              <span className="px-2 py-0.5 text-xs bg-red-100 text-red-800   rounded whitespace-nowrap">
                                 Locked
                               </span>
                             )}
                             {user.role === "Student" && isSubmitted && (
-                              <span className="px-2 py-0.5 text-xs bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 rounded flex items-center whitespace-nowrap">
+                              <span className="px-2 py-0.5 text-xs bg-green-100 text-green-800   rounded flex items-center whitespace-nowrap">
                                 <span className="mr-1">✓</span>
                                 {hasGrade ? `Graded (${formatMarks(submission.grade!)}/${formatMarks(assignment.total_marks)})` : "Submitted"}
                               </span>
                             )}
                             {user.role === "Student" && !isEnrolled && (
-                              <span className="px-2 py-0.5 text-xs bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300 rounded border border-gray-200 dark:border-gray-600 italic whitespace-nowrap">
+                              <span className="px-2 py-0.5 text-xs bg-gray-100 text-gray-800   rounded border border-gray-200  italic whitespace-nowrap">
                                 Read Only
                               </span>
                             )}
                           </div>
                           {assignment.description && (
-                            <p className="text-sm text-gray-600 dark:text-slate-400 mt-1">
+                            <p className="text-sm text-gray-600  mt-1">
                               {assignment.description}
                             </p>
                           )}
@@ -858,7 +858,7 @@ export default function CourseViewPage() {
                               <a
                                 href={`${API_BASE_URL}/course-uploads/${assignment.assignment_file.id}/download/`}
                                 download
-                                className="inline-flex items-center text-sm text-blue-600 dark:text-blue-400 hover:underline max-w-full"
+                                className="inline-flex items-center text-sm text-blue-600  hover:underline max-w-full"
                                 onClick={async (e) => {
                                   e.preventDefault();
                                   try {
@@ -898,7 +898,7 @@ export default function CourseViewPage() {
                               </a>
                             </div>
                           )}
-                          <div className="flex flex-wrap items-center gap-2 sm:gap-4 mt-2 text-xs text-gray-500 dark:text-slate-400">
+                          <div className="flex flex-wrap items-center gap-2 sm:gap-4 mt-2 text-xs text-gray-500 ">
                             <span className="flex items-center whitespace-nowrap">
                               <span className="mr-1">⏰</span>
                               Due: {formatDateTime(assignment.deadline)}
@@ -951,7 +951,7 @@ export default function CourseViewPage() {
                     return (
                     <div
                       key={quiz.id}
-                      className="p-3 border rounded-lg dark:border-slate-700 bg-white dark:bg-slate-800 hover:shadow-md transition-shadow"
+                      className="p-3 border rounded-lg  bg-white  hover:shadow-md transition-shadow"
                     >
                       <div className="flex items-start gap-2">
                         <Link
@@ -959,31 +959,31 @@ export default function CourseViewPage() {
                           className="flex-1 min-w-0 cursor-pointer"
                         >
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-green-600 dark:text-green-400 shrink-0">❓</span>
-                            <h4 className="font-semibold hover:text-green-600 dark:hover:text-green-400 break-words">{quiz.title}</h4>
+                            <span className="text-green-600  shrink-0">❓</span>
+                            <h4 className="font-semibold hover:text-green-600  break-words">{quiz.title}</h4>
                             {isLocked(quiz) && (
-                              <span className="px-2 py-0.5 text-xs bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200 rounded whitespace-nowrap">
+                              <span className="px-2 py-0.5 text-xs bg-red-100 text-red-800   rounded whitespace-nowrap">
                                 Locked
                               </span>
                             )}
                             {user.role === "Student" && isSubmitted && (
-                              <span className="px-2 py-0.5 text-xs bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 rounded flex items-center whitespace-nowrap">
+                              <span className="px-2 py-0.5 text-xs bg-green-100 text-green-800   rounded flex items-center whitespace-nowrap">
                                 <span className="mr-1">✓</span>
                                 {hasGrade ? `Graded (${formatMarks(submission.total_score!)}/${formatMarks(quiz.total_marks)})` : "Submitted"}
                               </span>
                             )}
                             {user.role === "Student" && !isEnrolled && (
-                              <span className="px-2 py-0.5 text-xs bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300 rounded border border-gray-200 dark:border-gray-600 italic whitespace-nowrap">
+                              <span className="px-2 py-0.5 text-xs bg-gray-100 text-gray-800   rounded border border-gray-200  italic whitespace-nowrap">
                                 Read Only
                               </span>
                             )}
                           </div>
                           {quiz.description && (
-                            <p className="text-sm text-gray-600 dark:text-slate-400 mt-1">
+                            <p className="text-sm text-gray-600  mt-1">
                               {quiz.description}
                             </p>
                           )}
-                          <div className="flex flex-wrap items-center gap-2 sm:gap-4 mt-2 text-xs text-gray-500 dark:text-slate-400">
+                          <div className="flex flex-wrap items-center gap-2 sm:gap-4 mt-2 text-xs text-gray-500 ">
                             <span className="flex items-center whitespace-nowrap">
                               <span className="mr-1">⏰</span>
                               Due: {formatDateTime(quiz.deadline)}
@@ -1034,16 +1034,16 @@ export default function CourseViewPage() {
                   {week.materials.map((material) => (
                     <div
                       key={material.id}
-                      className="p-3 border rounded-lg dark:border-slate-700 bg-white dark:bg-slate-800 hover:shadow-md transition-shadow"
+                      className="p-3 border rounded-lg  bg-white  hover:shadow-md transition-shadow"
                     >
                       <div className="flex items-start gap-2">
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 min-w-0">
-                            <span className="text-purple-600 dark:text-purple-400 shrink-0">📚</span>
+                            <span className="text-purple-600  shrink-0">📚</span>
                             <h4 className="font-semibold truncate min-w-0">{material.name}</h4>
                           </div>
                           {material.material_date && (
-                            <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
+                            <p className="text-xs text-gray-500  mt-1">
                               Posted: {formatDateTime(material.material_date)}
                             </p>
                           )}
@@ -1052,7 +1052,7 @@ export default function CourseViewPage() {
                           <a
                             href={`${API_BASE_URL}/course-uploads/${material.id}/download/`}
                             download
-                            className="inline-flex items-center px-2 sm:px-3 py-1 text-xs sm:text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap"
+                            className="inline-flex items-center px-2 sm:px-3 py-1 text-xs sm:text-sm font-medium text-blue-600  hover:underline whitespace-nowrap"
                             onClick={async (e) => {
                               e.preventDefault();
                               try {
@@ -1108,7 +1108,7 @@ export default function CourseViewPage() {
 
                   {/* Empty week message */}
                   {week.assignments.length === 0 && week.quizzes.length === 0 && week.materials.length === 0 && (
-                    <p className="text-sm text-gray-400 dark:text-slate-500 italic">
+                    <p className="text-sm text-gray-500  italic">
                       No assignments, quizzes, or materials scheduled for this week.
                     </p>
                   )}
@@ -1127,13 +1127,13 @@ export default function CourseViewPage() {
         </div>
       </CardBox>
     ) : (
-      <CardBox className="text-center py-20 bg-gray-50 dark:bg-slate-800/50 border-dashed border-2">
+      <CardBox className="text-center py-20 bg-gray-50  border-dashed border-2">
         <div className="max-w-md mx-auto">
-          <div className="w-16 h-16 bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 rounded-full flex items-center justify-center mx-auto mb-4">
+          <div className="w-16 h-16 bg-red-100  text-red-600  rounded-full flex items-center justify-center mx-auto mb-4">
             <Icon path={mdiLockAlert} size={1.5} />
           </div>
           <h2 className="text-2xl font-bold mb-2">Access Restricted</h2>
-          <p className="text-gray-500 dark:text-slate-400 mb-6">
+          <p className="text-gray-500  mb-6">
             You do not have permission to view the internal academic details (assignments/quizzes) for this course. 
             Contact the administration if you believe this is an error.
           </p>
@@ -1164,7 +1164,7 @@ export default function CourseViewPage() {
       {isAuthorized && (user.role === "Faculty" || user.role === "Admin") && (
         <CardBox className="mt-4">
           <details>
-            <summary className="cursor-pointer font-semibold text-gray-700 dark:text-slate-200 px-1 py-1 select-none">
+            <summary className="cursor-pointer font-semibold text-gray-700  px-1 py-1 select-none">
               📊 Weekly Class Feedback Analytics
             </summary>
             <div className="mt-4">
@@ -1253,9 +1253,9 @@ export default function CourseViewPage() {
                 <p className="text-gray-500 italic">No other classes found for this course.</p>
               ) : (
                 courseHistory.map(c => (
-                  <div key={c.id} className="p-3 border rounded-xl dark:border-slate-700 bg-gray-50 dark:bg-slate-800 hover:border-blue-500 transition-colors shadow-sm">
+                  <div key={c.id} className="p-3 border rounded-xl  bg-gray-50  hover:border-blue-500 transition-colors shadow-sm">
                     <div className="flex justify-between items-start mb-2">
-                      <div className="font-bold text-gray-800 dark:text-gray-100">
+                      <div className="font-bold text-gray-800 ">
                         {c.id} - {c.instructor ? `${c.instructor.first_name} ${c.instructor.last_name}` : "No Instructor"}
                       </div>
                       <Link href={`/courses/${c.id}`}>
@@ -1264,7 +1264,7 @@ export default function CourseViewPage() {
                     </div>
                     
                     <div className="flex items-center gap-2 text-xs">
-                      <span className="text-blue-600 dark:text-blue-400 font-medium">
+                      <span className="text-blue-600  font-medium">
                         {c.schedule_days ? (() => { 
                           try { 
                             const d = JSON.parse(c.schedule_days); 
@@ -1272,18 +1272,18 @@ export default function CourseViewPage() {
                           } catch { return c.schedule_days; } 
                         })() : "No Days"}
                       </span>
-                      <span className="text-gray-400">·</span>
-                      <span className="text-gray-600 dark:text-slate-400">
+                      <span className="text-gray-500">·</span>
+                      <span className="text-gray-600 ">
                         {c.schedule_time || "No Time"}
                       </span>
-                      <span className="text-gray-400 ml-1">·</span>
-                      <span className="bg-gray-200 dark:bg-slate-700 px-1.5 py-0.5 rounded text-[10px] font-bold">
+                      <span className="text-gray-500 ml-1">·</span>
+                      <span className="bg-gray-200  px-1.5 py-0.5 rounded text-[10px] font-bold">
                         {c.semester} {c.year}
                       </span>
                     </div>
 
                     {!c.is_active && (
-                      <span className="inline-block mt-2 px-2 py-0.5 rounded text-[10px] bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400 font-bold uppercase tracking-wider">
+                      <span className="inline-block mt-2 px-2 py-0.5 rounded text-[10px] bg-red-100 text-red-700   font-bold uppercase tracking-wider">
                         Inactive / Past
                       </span>
                     )}

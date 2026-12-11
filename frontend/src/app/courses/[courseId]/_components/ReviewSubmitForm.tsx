@@ -32,10 +32,10 @@ function StarRow({
 }) {
   const [hover, setHover] = useState(0);
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3 py-2 border-b dark:border-slate-700 last:border-0">
+    <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3 py-2 border-b  last:border-0">
       <div className="sm:w-36 shrink-0">
-        <div className="font-medium text-sm text-gray-800 dark:text-slate-200">{label}</div>
-        <div className="text-[11px] text-gray-500 dark:text-slate-400">{desc}</div>
+        <div className="font-medium text-sm text-gray-800 ">{label}</div>
+        <div className="text-[11px] text-gray-500 ">{desc}</div>
       </div>
       <div className="flex items-center gap-1">
         {[1, 2, 3, 4, 5].map((star) => (
@@ -48,13 +48,13 @@ function StarRow({
             className="text-2xl transition-transform hover:scale-110 focus:outline-none"
             aria-label={`${star} star`}
           >
-            <span className={(hover || value) >= star ? "text-yellow-400" : "text-gray-300 dark:text-slate-600"}>
+            <span className={(hover || value) >= star ? "text-yellow-400" : "text-gray-300 "}>
               ★
             </span>
           </button>
         ))}
         {value > 0 && (
-          <span className="ml-2 text-sm font-semibold text-yellow-600 dark:text-yellow-400">
+          <span className="ml-2 text-sm font-semibold text-yellow-600 ">
             {value}/5
           </span>
         )}
@@ -115,10 +115,10 @@ export default function ReviewSubmitForm({ courseId }: Props) {
 
   if (submitted) {
     return (
-      <div className="p-4 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg text-center">
+      <div className="p-4 bg-green-50  border border-green-200  rounded-lg text-center">
         <div className="text-2xl mb-1">✅</div>
-        <div className="font-semibold text-green-800 dark:text-green-300">Review submitted!</div>
-        <div className="text-sm text-green-700 dark:text-green-400 mt-1">
+        <div className="font-semibold text-green-800 ">Review submitted!</div>
+        <div className="text-sm text-green-700  mt-1">
           Your anonymous feedback helps improve teaching quality.
         </div>
       </div>
@@ -127,7 +127,7 @@ export default function ReviewSubmitForm({ courseId }: Props) {
 
   if (eligibility.already_reviewed) {
     return (
-      <div className="p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg text-center text-sm text-blue-700 dark:text-blue-300">
+      <div className="p-4 bg-blue-50  border border-blue-200  rounded-lg text-center text-sm text-blue-700 ">
         ✓ You have already reviewed this instructor for this semester.
       </div>
     );
@@ -135,13 +135,13 @@ export default function ReviewSubmitForm({ courseId }: Props) {
 
   if (!eligibility.can_review) {
     return (
-      <div className="p-4 bg-gray-50 dark:bg-slate-800 border dark:border-slate-700 rounded-lg text-sm text-gray-600 dark:text-slate-400">
-        <div className="font-medium text-gray-700 dark:text-slate-300 mb-1">📋 Review Eligibility</div>
+      <div className="p-4 bg-gray-50  border  rounded-lg text-sm text-gray-600 ">
+        <div className="font-medium text-gray-700  mb-1">📋 Review Eligibility</div>
         <div>{eligibility.reason}</div>
         <div className="mt-1 text-xs">
           Sessions attended: {eligibility.session_count} / {eligibility.min_sessions} required
         </div>
-        <div className="mt-1 bg-gray-200 dark:bg-slate-700 rounded-full h-1.5">
+        <div className="mt-1 bg-gray-200  rounded-full h-1.5">
           <div
             className="bg-blue-500 h-1.5 rounded-full transition-all"
             style={{ width: `${Math.min(100, (eligibility.session_count / eligibility.min_sessions) * 100)}%` }}
@@ -152,27 +152,27 @@ export default function ReviewSubmitForm({ courseId }: Props) {
   }
 
   return (
-    <div className="border dark:border-slate-700 rounded-lg overflow-hidden">
+    <div className="border  rounded-lg overflow-hidden">
       {!showForm ? (
         <button
           onClick={() => setShowForm(true)}
-          className="w-full py-3 px-4 flex items-center justify-center gap-2 bg-yellow-50 dark:bg-yellow-900/20 hover:bg-yellow-100 dark:hover:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300 font-semibold text-sm transition-colors"
+          className="w-full py-3 px-4 flex items-center justify-center gap-2 bg-yellow-50  hover:bg-yellow-100  text-yellow-800  font-semibold text-sm transition-colors"
         >
           ⭐ Rate Your Instructor (Anonymous)
         </button>
       ) : (
         <div className="p-4">
           <div className="flex items-center justify-between mb-3">
-            <div className="font-semibold text-gray-800 dark:text-slate-200">Rate Your Instructor</div>
+            <div className="font-semibold text-gray-800 ">Rate Your Instructor</div>
             <button
               onClick={() => setShowForm(false)}
-              className="text-gray-400 hover:text-gray-600 dark:hover:text-slate-300 text-lg leading-none"
+              className="text-gray-500 hover:text-gray-600  text-lg leading-none"
             >
               ×
             </button>
           </div>
 
-          <p className="text-xs text-gray-500 dark:text-slate-400 mb-4 bg-gray-50 dark:bg-slate-800 rounded p-2">
+          <p className="text-xs text-gray-500  mb-4 bg-gray-50  rounded p-2">
             🔒 Your identity is never revealed. The instructor sees only aggregated anonymous feedback.
           </p>
 
@@ -189,8 +189,8 @@ export default function ReviewSubmitForm({ courseId }: Props) {
           </div>
 
           <div className="mt-4">
-            <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
-              Written Feedback <span className="text-gray-400 font-normal">(optional, 10-2000 chars)</span>
+            <label className="block text-sm font-medium text-gray-700  mb-1">
+              Written Feedback <span className="text-gray-500 font-normal">(optional, 10-2000 chars)</span>
             </label>
             <textarea
               value={reviewText}
@@ -198,13 +198,13 @@ export default function ReviewSubmitForm({ courseId }: Props) {
               rows={3}
               maxLength={2000}
               placeholder="Share what made this course great or what could be improved..."
-              className="w-full border dark:border-slate-600 rounded-lg p-2.5 text-sm bg-white dark:bg-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-400 resize-none"
+              className="w-full border  rounded-lg p-2.5 text-sm bg-white   focus:outline-none   resize-none"
             />
-            <div className="text-right text-xs text-gray-400">{reviewText.length}/2000</div>
+            <div className="text-right text-xs text-gray-500">{reviewText.length}/2000</div>
           </div>
 
           {error && (
-            <div className="mt-2 text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 px-3 py-2 rounded">
+            <div className="mt-2 text-sm text-red-600  bg-red-50  px-3 py-2 rounded">
               {error}
             </div>
           )}
@@ -212,14 +212,14 @@ export default function ReviewSubmitForm({ courseId }: Props) {
           <div className="mt-4 flex gap-2 justify-end">
             <button
               onClick={() => setShowForm(false)}
-              className="px-4 py-2 text-sm text-gray-600 dark:text-slate-400 hover:text-gray-800 dark:hover:text-slate-200"
+              className="px-4 py-2 text-sm text-gray-600  hover:text-gray-800 "
             >
               Cancel
             </button>
             <button
               onClick={handleSubmit}
               disabled={!allRated || submitting}
-              className="px-5 py-2 text-sm font-semibold bg-yellow-500 hover:bg-yellow-600 disabled:bg-gray-300 dark:disabled:bg-slate-600 text-white rounded-lg transition-colors"
+              className="px-5 py-2 text-sm font-semibold bg-yellow-500 hover:bg-yellow-600 disabled:bg-gray-300  text-white rounded-lg transition-colors"
             >
               {submitting ? "Submitting..." : "Submit Review"}
             </button>

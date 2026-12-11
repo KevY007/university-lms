@@ -36,8 +36,8 @@ function StarRow({
   return (
     <div className="flex flex-col xs:flex-row xs:items-center gap-1 xs:gap-3">
       <div className="xs:w-28 shrink-0">
-        <span className="text-xs font-semibold text-gray-700 dark:text-slate-200">{label}</span>
-        <span className="block text-[10px] text-gray-400 dark:text-slate-500 leading-tight">{hint}</span>
+        <span className="text-xs font-semibold text-gray-700 ">{label}</span>
+        <span className="block text-[10px] text-gray-500  leading-tight">{hint}</span>
       </div>
       <div className="flex items-center gap-0.5">
         {[1, 2, 3, 4, 5].map((s) => (
@@ -49,13 +49,13 @@ function StarRow({
             onMouseLeave={() => setHover(0)}
             className="text-xl sm:text-2xl leading-none transition-transform hover:scale-110 focus:outline-none"
           >
-            <span className={(hover || value) >= s ? "text-yellow-400" : "text-gray-300 dark:text-slate-600"}>
+            <span className={(hover || value) >= s ? "text-yellow-400" : "text-gray-300 "}>
               ★
             </span>
           </button>
         ))}
         {value > 0 && (
-          <span className="ml-1.5 text-xs font-bold text-yellow-600 dark:text-yellow-400 tabular-nums">
+          <span className="ml-1.5 text-xs font-bold text-yellow-600  tabular-nums">
             {value}/5
           </span>
         )}
@@ -134,7 +134,7 @@ export default function WeeklyFeedbackButton({ courseId, weekStart }: Props) {
 
   if (stage === "done") {
     return (
-      <div className="mt-2 flex items-center gap-1.5 text-xs text-green-700 dark:text-green-400">
+      <div className="mt-2 flex items-center gap-1.5 text-xs text-green-700 ">
         <span>✓</span>
         <span>Feedback submitted for this week — thank you!</span>
       </div>
@@ -147,9 +147,9 @@ export default function WeeklyFeedbackButton({ courseId, weekStart }: Props) {
       <div className="mt-2">
         <button
           onClick={() => setStage("open")}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-900/20 hover:bg-blue-100 dark:hover:bg-blue-900/30 border border-blue-200 dark:border-blue-800 rounded-lg transition-colors"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-blue-700  bg-blue-50  hover:bg-blue-100  border border-blue-200  rounded-lg transition-colors"
         >
-          📝 Give Feedback <span className="text-blue-400 dark:text-blue-500 font-normal">(optional)</span>
+          📝 Give Feedback <span className="text-blue-400  font-normal">(optional)</span>
         </button>
       </div>
     );
@@ -157,26 +157,26 @@ export default function WeeklyFeedbackButton({ courseId, weekStart }: Props) {
 
   // open → full responsive form
   return (
-    <div className="mt-3 rounded-xl border border-blue-200 dark:border-blue-800 bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-900/10 dark:to-indigo-900/10 p-3 sm:p-4 space-y-4">
+    <div className="mt-3 rounded-xl border border-blue-200  bg-blue-50   p-3 sm:p-4 space-y-4">
 
       {/* Header row */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
-          <span className="text-sm font-bold text-gray-800 dark:text-slate-200">
+          <span className="text-sm font-bold text-gray-800 ">
             📝 Weekly Class Feedback
           </span>
-          <span className="ml-2 text-xs text-gray-400 dark:text-slate-500">optional · anonymous</span>
+          <span className="ml-2 text-xs text-gray-500 ">optional · anonymous</span>
         </div>
         <button
           onClick={() => setStage("dismissed")}
-          className="text-xs text-gray-400 hover:text-gray-600 dark:hover:text-slate-300 px-2 py-0.5 rounded hover:bg-gray-100 dark:hover:bg-slate-700 transition-colors shrink-0"
+          className="text-xs text-gray-500 hover:text-gray-600  px-2 py-0.5 rounded hover:bg-gray-100  transition-colors shrink-0"
         >
           Skip ✕
         </button>
       </div>
 
       {/* Privacy note */}
-      <p className="text-[11px] text-blue-600 dark:text-blue-400 bg-blue-100 dark:bg-blue-900/30 rounded-lg px-2.5 py-1.5">
+      <p className="text-[11px] text-blue-600  bg-blue-100  rounded-lg px-2.5 py-1.5">
         🔒 Your identity is never revealed. Instructor sees only aggregated trends.
       </p>
 
@@ -210,8 +210,8 @@ export default function WeeklyFeedbackButton({ courseId, weekStart }: Props) {
 
       {/* Difficulty selector */}
       <div>
-        <div className="text-xs font-semibold text-gray-600 dark:text-slate-400 mb-1.5">
-          Difficulty level <span className="font-normal text-gray-400">(optional)</span>
+        <div className="text-xs font-semibold text-gray-600  mb-1.5">
+          Difficulty level <span className="font-normal text-gray-500">(optional)</span>
         </div>
         <div className="flex flex-wrap gap-2">
           {DIFFS.map(({ value, label, emoji }) => (
@@ -222,7 +222,7 @@ export default function WeeklyFeedbackButton({ courseId, weekStart }: Props) {
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                 difficulty === value
                   ? "bg-blue-600 text-white border-blue-600"
-                  : "border-gray-300 dark:border-slate-600 text-gray-600 dark:text-slate-400 hover:border-blue-400 dark:hover:border-blue-600 bg-white dark:bg-slate-800"
+                  : "border-gray-300  text-gray-600  hover:border-blue-400  bg-white "
               }`}
             >
               <span>{emoji}</span>
@@ -234,8 +234,8 @@ export default function WeeklyFeedbackButton({ courseId, weekStart }: Props) {
 
       {/* Optional text */}
       <div>
-        <label className="block text-xs font-semibold text-gray-600 dark:text-slate-400 mb-1">
-          Additional thoughts <span className="font-normal text-gray-400">(optional)</span>
+        <label className="block text-xs font-semibold text-gray-600  mb-1">
+          Additional thoughts <span className="font-normal text-gray-500">(optional)</span>
         </label>
         <textarea
           value={text}
@@ -243,13 +243,13 @@ export default function WeeklyFeedbackButton({ courseId, weekStart }: Props) {
           rows={2}
           maxLength={1000}
           placeholder="What worked well? What could be improved?"
-          className="w-full border dark:border-slate-600 rounded-lg px-3 py-2 text-xs sm:text-sm bg-white dark:bg-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-400 resize-none"
+          className="w-full border  rounded-lg px-3 py-2 text-xs sm:text-sm bg-white   focus:outline-none   resize-none"
         />
-        <div className="text-right text-[10px] text-gray-400 mt-0.5">{text.length}/1000</div>
+        <div className="text-right text-[10px] text-gray-500 mt-0.5">{text.length}/1000</div>
       </div>
 
       {error && (
-        <div className="text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 rounded px-2.5 py-1.5">
+        <div className="text-xs text-red-600  bg-red-50  rounded px-2.5 py-1.5">
           {error}
         </div>
       )}
@@ -258,14 +258,14 @@ export default function WeeklyFeedbackButton({ courseId, weekStart }: Props) {
       <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
         <button
           onClick={() => setStage("dismissed")}
-          className="text-xs text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-200 px-3 py-1.5"
+          className="text-xs text-gray-500  hover:text-gray-700  px-3 py-1.5"
         >
           Skip for now
         </button>
         <button
           onClick={handleSubmit}
           disabled={!allRated || submitting}
-          className="px-5 py-2 text-xs sm:text-sm font-semibold bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 dark:disabled:bg-slate-600 text-white rounded-lg transition-colors min-w-[120px] text-center"
+          className="px-5 py-2 text-xs sm:text-sm font-semibold bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300  text-white rounded-lg transition-colors min-w-[120px] text-center"
         >
           {submitting ? "Submitting…" : "Submit Feedback"}
         </button>

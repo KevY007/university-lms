@@ -177,13 +177,13 @@ export default function UsersPage() {
   const getRoleColor = (role: string) => {
     switch (role) {
       case "Admin":
-        return "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200";
+        return "bg-purple-100 text-purple-800  ";
       case "Faculty":
-        return "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200";
+        return "bg-blue-100 text-blue-800  ";
       case "Student":
-        return "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200";
+        return "bg-green-100 text-green-800  ";
       default:
-        return "bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-200";
+        return "bg-gray-100 text-gray-800  ";
     }
   };
 
@@ -227,7 +227,7 @@ export default function UsersPage() {
       </SectionTitleLineWithButton>
 
       {error && (
-        <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-md dark:bg-red-900/20 dark:text-red-400">
+        <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-md  ">
           {error}
         </div>
       )}
@@ -237,7 +237,7 @@ export default function UsersPage() {
           <div className="flex items-center space-x-4">
             <label
               htmlFor="roleFilter"
-              className="text-sm font-medium text-gray-700 dark:text-slate-300"
+              className="text-sm font-medium text-gray-700 "
             >
               Filter by Role:
             </label>
@@ -245,7 +245,7 @@ export default function UsersPage() {
               id="roleFilter"
               value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value)}
-              className="pr-8 py-1.5 text-sm border border-gray-300 rounded-md dark:border-slate-600 dark:bg-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="pr-8 py-1.5 text-sm border border-gray-300 rounded-md    focus:outline-none  "
             >
               <option value="all">All Roles</option>
               <option value="Admin">Admin</option>
@@ -275,7 +275,7 @@ export default function UsersPage() {
               <tr>
                 <td
                   colSpan={8}
-                  className="text-center py-8 text-gray-500 dark:text-slate-400"
+                  className="text-center py-8 text-gray-500 "
                 >
                   No users found
                 </td>
@@ -286,7 +286,7 @@ export default function UsersPage() {
                   <td className="border-b-0 before:hidden lg:w-6">
                     {/* <UserAvatar username={getDisplayName(user)} className="" /> */}
                     {/* <UserAvatarCurrentUser size={30} className="" /> */}
-                    <UserAvatar name={user ? `${user.first_name} ${user.last_name}` : "User"} variant="beam" size={30} className={"mx-auto h-24 w-24 lg:h-6 lg:w-6"} />
+                    <UserAvatar name={user ? `${user.first_name} ${user.last_name}` : "User"} size={30} className={"mx-auto h-24 w-24 lg:h-6 lg:w-6"} />
                   </td>
                   <td data-label="Account ID" className="font-mono text-sm">
                     {user.id}
@@ -306,15 +306,15 @@ export default function UsersPage() {
                     <span
                       className={`px-2 py-1 rounded-full text-xs font-semibold ${
                         user.is_active
-                          ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
-                          : "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
+                          ? "bg-green-100 text-green-800  "
+                          : "bg-red-100 text-red-800  "
                       }`}
                     >
                       {user.is_active ? "Active" : "Inactive"}
                     </span>
                   </td>
                   <td data-label="Created" className="whitespace-nowrap lg:w-1">
-                    <small className="text-gray-500 dark:text-slate-400">
+                    <small className="text-gray-500 ">
                       {new Date(user.created_at).toLocaleDateString()}
                     </small>
                   </td>
@@ -358,7 +358,7 @@ export default function UsersPage() {
           </tbody>
         </table>
         {numPages > 1 && (
-          <div className="border-t border-gray-100 p-3 lg:px-6 dark:border-slate-800">
+          <div className="border-t border-gray-100 p-3 lg:px-6 ">
             <div className="flex flex-col items-center justify-between py-3 md:flex-row md:py-0">
               <Buttons>
                 {pagesList.map((page) => (
@@ -413,7 +413,7 @@ export default function UsersPage() {
               }}
             >
               {error && (
-                <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-md dark:bg-red-900/20 dark:text-red-400">
+                <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-md  ">
                   {error}
                 </div>
               )}
@@ -517,12 +517,12 @@ export default function UsersPage() {
               }}
             >
               {error && (
-                <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-md dark:bg-red-900/20 dark:text-red-400">
+                <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-md  ">
                   {error}
                 </div>
               )}
-              <div className="mb-4 p-3 bg-gray-50 dark:bg-slate-700 rounded-lg">
-                <p className="text-sm text-gray-600 dark:text-slate-400">
+              <div className="mb-4 p-3 bg-gray-50  rounded-lg">
+                <p className="text-sm text-gray-600 ">
                   Email
                 </p>
                 <p className="font-semibold">{selectedUser.email}</p>
@@ -592,29 +592,29 @@ export default function UsersPage() {
           }}
         >
           <div className="space-y-4">
-            <div className="flex items-center space-x-4 pb-4 border-b dark:border-slate-700">
+            <div className="flex items-center space-x-4 pb-4 border-b ">
               <UserAvatar
-                username={getDisplayName(selectedUser)}
+                name={getDisplayName(selectedUser)}
                 className="h-16 w-16"
               />
               <div>
                 <h3 className="text-xl font-bold">
                   {getDisplayName(selectedUser)}
                 </h3>
-                <p className="text-gray-600 dark:text-slate-400">
+                <p className="text-gray-600 ">
                   {selectedUser.email}
                 </p>
               </div>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <p className="text-sm text-gray-600 dark:text-slate-400 mb-1">
+                <p className="text-sm text-gray-600  mb-1">
                   User ID
                 </p>
                 <p className="font-semibold">{selectedUser.id}</p>
               </div>
               <div>
-                <p className="text-sm text-gray-600 dark:text-slate-400 mb-1">
+                <p className="text-sm text-gray-600  mb-1">
                   Role
                 </p>
                 <span
@@ -624,7 +624,7 @@ export default function UsersPage() {
                 </span>
               </div>
               <div>
-                <p className="text-sm text-gray-600 dark:text-slate-400 mb-1">
+                <p className="text-sm text-gray-600  mb-1">
                   First Name
                 </p>
                 <p className="font-semibold">
@@ -632,7 +632,7 @@ export default function UsersPage() {
                 </p>
               </div>
               <div>
-                <p className="text-sm text-gray-600 dark:text-slate-400 mb-1">
+                <p className="text-sm text-gray-600  mb-1">
                   Last Name
                 </p>
                 <p className="font-semibold">
@@ -640,21 +640,21 @@ export default function UsersPage() {
                 </p>
               </div>
               <div>
-                <p className="text-sm text-gray-600 dark:text-slate-400 mb-1">
+                <p className="text-sm text-gray-600  mb-1">
                   Account Status
                 </p>
                 <span
                   className={`px-3 py-1 rounded-full text-xs font-semibold ${
                     selectedUser.is_active
-                      ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
-                      : "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
+                      ? "bg-green-100 text-green-800  "
+                      : "bg-red-100 text-red-800  "
                   }`}
                 >
                   {selectedUser.is_active ? "Active" : "Inactive"}
                 </span>
               </div>
               <div>
-                <p className="text-sm text-gray-600 dark:text-slate-400 mb-1">
+                <p className="text-sm text-gray-600  mb-1">
                   Member Since
                 </p>
                 <p className="font-semibold">
@@ -662,7 +662,7 @@ export default function UsersPage() {
                 </p>
               </div>
               <div>
-                <p className="text-sm text-gray-600 dark:text-slate-400 mb-1">
+                <p className="text-sm text-gray-600  mb-1">
                   Last Updated
                 </p>
                 <p className="font-semibold">
@@ -689,7 +689,7 @@ export default function UsersPage() {
           }}
         >
           {error && (
-            <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-md dark:bg-red-900/20 dark:text-red-400">
+            <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-md  ">
               {error}
             </div>
           )}

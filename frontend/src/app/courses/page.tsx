@@ -188,7 +188,7 @@ function RoomSelect({
         )}
       </select>
       {noneAvailable && (
-        <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-0.5">
+        <p className="text-[11px] text-amber-600  mt-0.5">
           No room available for {day} {scheduleTime} — pick another time or add rooms.
         </p>
       )}
@@ -230,13 +230,13 @@ function PerDayScheduleEditor({
     const first = ordered[0];
     onChange(ordered.map((s) => ({ ...s, room_id: first.room_id ?? null, room_number: first.room_number, schedule_time: first.schedule_time })));
   };
-  const inputCls = "px-2 py-1.5 border rounded-md text-sm dark:border-slate-600 dark:bg-slate-800";
+  const inputCls = "px-2 py-1.5 border rounded-md text-sm  ";
   return (
     <div className="mb-4">
       <div className="flex items-center justify-between mb-2">
         <label className="block text-sm font-medium">Weekly Schedule (room + time per day)</label>
         {orderSlots(slots).length > 1 && (
-          <button type="button" onClick={copyFirstToAll} className="text-xs text-blue-600 dark:text-blue-400 hover:underline">
+          <button type="button" onClick={copyFirstToAll} className="text-xs text-blue-600  hover:underline">
             Copy first day to all
           </button>
         )}
@@ -271,14 +271,14 @@ function PerDayScheduleEditor({
                   />
                 </>
               ) : (
-                <span className="text-xs text-gray-400 dark:text-slate-500 flex-1">Not scheduled</span>
+                <span className="text-xs text-gray-500  flex-1">Not scheduled</span>
               )}
             </div>
           );
         })}
       </div>
       {orderSlots(slots).length === 0 && (
-        <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">Select at least one day (a single day is fine).</p>
+        <p className="text-xs text-amber-600  mt-1">Select at least one day (a single day is fine).</p>
       )}
     </div>
   );
@@ -301,24 +301,24 @@ function CourseInfoBadges({ course }: { course: Course }) {
   return (
     <div className="flex flex-wrap gap-2 mt-2">
       {course.semester && course.year && (
-        <span className="px-2 py-0.5 rounded-full text-xs bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200">
+        <span className="px-2 py-0.5 rounded-full text-xs bg-indigo-100 text-indigo-800  ">
           {semesterLabel(course)}
         </span>
       )}
       <span className={`px-2 py-0.5 rounded-full text-xs ${
         isFull(course) 
-          ? "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200" 
-          : "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
+          ? "bg-red-100 text-red-800  " 
+          : "bg-blue-100 text-blue-800  "
       }`}>
         Seats: {seatsLabel(course)} {isFull(course) && "· FULL"}
       </span>
       {scheduleLabel(course) && (
-        <span className="px-2 py-0.5 rounded-full text-xs bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300">
+        <span className="px-2 py-0.5 rounded-full text-xs bg-gray-100 text-gray-700  ">
           {scheduleLabel(course)}
         </span>
       )}
       {course.prerequisite_names && (
-        <span className="px-2 py-0.5 rounded-full text-xs bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200">
+        <span className="px-2 py-0.5 rounded-full text-xs bg-yellow-100 text-yellow-800  ">
           Prereqs: {course.prerequisite_names}
         </span>
       )}
@@ -550,14 +550,14 @@ export default function CoursesPage() {
   };
 
   const ErrorBanner = () => error ? (
-    <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-md dark:bg-red-900/20 dark:text-red-400">
+    <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-md  ">
       {error}
       <button className="ml-2 underline text-sm" onClick={() => setError(null)}>dismiss</button>
     </div>
   ) : null;
 
   const SuccessBanner = () => successMsg ? (
-    <div className="mb-4 p-3 bg-green-100 text-green-700 rounded-md dark:bg-green-900/20 dark:text-green-400">
+    <div className="mb-4 p-3 bg-green-100 text-green-700 rounded-md  ">
       {successMsg}
     </div>
   ) : null;
@@ -583,7 +583,7 @@ export default function CoursesPage() {
 
         <div className="flex justify-end mb-4">
           <select
-            className="text-sm border rounded px-2 py-1 dark:bg-slate-800 dark:border-slate-600 max-w-full"
+            className="text-sm border rounded px-2 py-1   max-w-full"
             value={semesterFilter}
             onChange={(e) => setSemesterFilter(e.target.value)}
           >
@@ -602,13 +602,13 @@ export default function CoursesPage() {
 
         <CardBox>
           <div className="space-y-4">
-            <div className="flex border-b dark:border-slate-700 mb-4">
+            <div className="flex border-b  mb-4">
               <button
                 onClick={() => setActiveTab("active")}
                 className={`px-4 py-2 font-semibold ${
                   activeTab === "active"
-                    ? "border-b-2 border-blue-500 text-blue-600 dark:text-blue-400"
-                    : "text-gray-600 dark:text-slate-400 hover:text-gray-800 dark:hover:text-slate-200"
+                    ? "border-b-2 border-blue-500 text-blue-600 "
+                    : "text-gray-600  hover:text-gray-800 "
                 }`}
               >
                 Active Courses ({adminFilteredCourses(true).length})
@@ -617,8 +617,8 @@ export default function CoursesPage() {
                 onClick={() => setActiveTab("inactive")}
                 className={`px-4 py-2 font-semibold ${
                   activeTab === "inactive"
-                    ? "border-b-2 border-blue-500 text-blue-600 dark:text-blue-400"
-                    : "text-gray-600 dark:text-slate-400 hover:text-gray-800 dark:hover:text-slate-200"
+                    ? "border-b-2 border-blue-500 text-blue-600 "
+                    : "text-gray-600  hover:text-gray-800 "
                 }`}
               >
                 Inactive / Past ({courses.filter(c => !c.is_active).length})
@@ -628,24 +628,24 @@ export default function CoursesPage() {
             {activeTab === "active" ? (
               <>
                 {adminFilteredCourses(true).length === 0 ? (
-                  <p className="text-gray-600 dark:text-slate-400">No active courses{semesterFilter === "current" ? ` for ${semConfig?.current_semester} ${semConfig?.current_year}` : ""}.</p>
+                  <p className="text-gray-600 ">No active courses{semesterFilter === "current" ? ` for ${semConfig?.current_semester} ${semConfig?.current_year}` : ""}.</p>
                 ) : (
                   <div className="space-y-3">
                     {adminFilteredCourses(true).map((course) => (
                       <div
                         key={course.id}
-                        className="p-3 sm:p-4 border rounded-lg dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700"
+                        className="p-3 sm:p-4 border rounded-lg  hover:bg-gray-50 "
                       >
                         {/* Info row */}
                         <div
                           className="flex-1 cursor-pointer min-w-0"
                           onClick={() => window.location.href = `/courses/${course.id}`}
                         >
-                          <h3 className="font-semibold text-base sm:text-lg hover:text-blue-600 dark:hover:text-blue-400 truncate">
+                          <h3 className="font-semibold text-base sm:text-lg hover:text-blue-600  truncate">
                             {course.name}
                           </h3>
                           {course.instructor && (
-                            <p className="text-xs sm:text-sm text-gray-500 dark:text-slate-400 mt-0.5 truncate">
+                            <p className="text-xs sm:text-sm text-gray-500  mt-0.5 truncate">
                               {course.instructor.first_name} {course.instructor.last_name}
                               <span className="hidden sm:inline"> ({course.instructor.email})</span>
                             </p>
@@ -654,7 +654,7 @@ export default function CoursesPage() {
                         </div>
                         {/* Action buttons — wrap on mobile */}
                         <div
-                          className="flex flex-wrap gap-1.5 mt-2 pt-2 border-t dark:border-slate-700"
+                          className="flex flex-wrap gap-1.5 mt-2 pt-2 border-t "
                           onClick={(e) => e.stopPropagation()}
                         >
                           <Button icon={mdiAccountPlus} color="success" small label="Enroll"
@@ -687,17 +687,17 @@ export default function CoursesPage() {
                         </div>
                         {/* Enrolled students expansion */}
                         {showStudents[course.id] && courseStudents[course.id] && (
-                          <div className="mt-3 pt-3 border-t dark:border-slate-700">
+                          <div className="mt-3 pt-3 border-t ">
                             <p className="text-sm font-semibold mb-2">Enrolled Students ({courseStudents[course.id].length}):</p>
                             {courseStudents[course.id].length === 0 ? (
-                              <p className="text-sm text-gray-500 dark:text-slate-400">No enrolled students.</p>
+                              <p className="text-sm text-gray-500 ">No enrolled students.</p>
                             ) : (
                               <div className="space-y-2">
                                 {courseStudents[course.id].map((reg) => (
                                   <div key={reg.id} className="flex items-center justify-between gap-2 text-sm min-w-0">
-                                    <span className="truncate min-w-0 text-gray-700 dark:text-slate-300">
+                                    <span className="truncate min-w-0 text-gray-700 ">
                                       {reg.user?.first_name} {reg.user?.last_name}
-                                      <span className="hidden sm:inline text-gray-400"> ({reg.user?.email})</span>
+                                      <span className="hidden sm:inline text-gray-500"> ({reg.user?.email})</span>
                                     </span>
                                     <Button icon={mdiAccountMinus} color="danger" small label="Unenroll"
                                       onClick={() => handleUnenrollUser(course.id, reg.user_id)}
@@ -716,26 +716,26 @@ export default function CoursesPage() {
             ) : activeTab === "inactive" ? (
               <>
                 {courses.filter(c => !c.is_active).length === 0 ? (
-                  <p className="text-gray-600 dark:text-slate-400">No inactive courses.</p>
+                  <p className="text-gray-600 ">No inactive courses.</p>
                 ) : (
                   <div className="space-y-3">
                     {courses.filter(c => !c.is_active).map((course) => (
-                      <div key={course.id} className="p-3 sm:p-4 border rounded-lg dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700">
+                      <div key={course.id} className="p-3 sm:p-4 border rounded-lg  hover:bg-gray-50 ">
                         <div className="min-w-0">
                           <div className="flex items-start justify-between gap-2">
                             <h3 className="font-semibold text-base sm:text-lg truncate">{course.name}</h3>
-                            <span className="shrink-0 px-2 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">
+                            <span className="shrink-0 px-2 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-800  ">
                               Inactive
                             </span>
                           </div>
                           {course.instructor && (
-                            <p className="text-xs sm:text-sm text-gray-500 dark:text-slate-400 mt-0.5 truncate">
+                            <p className="text-xs sm:text-sm text-gray-500  mt-0.5 truncate">
                               {course.instructor.first_name} {course.instructor.last_name}
                             </p>
                           )}
                           <CourseInfoBadges course={course} />
                         </div>
-                        <div className="flex flex-wrap gap-1.5 mt-2 pt-2 border-t dark:border-slate-700">
+                        <div className="flex flex-wrap gap-1.5 mt-2 pt-2 border-t ">
                           <Button icon={mdiPencil} color="info" small
                             onClick={() => { setSelectedCourse(course); setIsEditModalActive(true); }}
                           />
@@ -788,7 +788,7 @@ export default function CoursesPage() {
                 onConfirm={submitForm}
                 onCancel={() => { setIsAddModalActive(false); setError(null); }}
               >
-                {error && <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-md dark:bg-red-900/20 dark:text-red-400">{error}</div>}
+                {error && <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-md  ">{error}</div>}
                 <FormField label="Course Name" labelFor="name">
                   {({ className }: { className: string }) => <Field name="name" id="name" placeholder="e.g. Database Management Systems" className={className} required />}
                 </FormField>
@@ -830,9 +830,9 @@ export default function CoursesPage() {
                 />
                 <div className="mb-4">
                   <label className="block text-sm font-medium mb-2">Prerequisites</label>
-                  <div className="max-h-48 overflow-y-auto border rounded-md p-2 space-y-1 dark:border-slate-600 bg-white dark:bg-slate-800">
+                  <div className="max-h-48 overflow-y-auto border rounded-md p-2 space-y-1  bg-white ">
                     {allCourseNames.filter(n => n !== values.name).length === 0 ? (
-                      <p className="text-sm text-gray-400 dark:text-slate-500 p-1">No other courses in database</p>
+                      <p className="text-sm text-gray-500  p-1">No other courses in database</p>
                     ) : (
                       allCourseNames.filter(n => n !== values.name).map(name => {
                         const selected = values.prerequisite_names
@@ -840,7 +840,7 @@ export default function CoursesPage() {
                           : [];
                         const checked = selected.includes(name);
                         return (
-                          <label key={name} className="flex items-center gap-2 cursor-pointer hover:bg-gray-50 dark:hover:bg-slate-700 px-1 py-0.5 rounded">
+                          <label key={name} className="flex items-center gap-2 cursor-pointer hover:bg-gray-50  px-1 py-0.5 rounded">
                             <input
                               type="checkbox"
                               checked={checked}
@@ -889,7 +889,7 @@ export default function CoursesPage() {
                 onConfirm={submitForm}
                 onCancel={() => { setIsEditModalActive(false); setSelectedCourse(null); setError(null); }}
               >
-                {error && <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-md dark:bg-red-900/20 dark:text-red-400">{error}</div>}
+                {error && <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-md  ">{error}</div>}
                 <FormField label="Course Name" labelFor="name">
                   {({ className }: { className: string }) => <Field name="name" id="name" className={className} required />}
                 </FormField>
@@ -936,9 +936,9 @@ export default function CoursesPage() {
                 />
                 <div className="mb-4">
                   <label className="block text-sm font-medium mb-2">Prerequisites</label>
-                  <div className="max-h-48 overflow-y-auto border rounded-md p-2 space-y-1 dark:border-slate-600 bg-white dark:bg-slate-800">
+                  <div className="max-h-48 overflow-y-auto border rounded-md p-2 space-y-1  bg-white ">
                     {allCourseNames.filter(n => n !== values.name).length === 0 ? (
-                      <p className="text-sm text-gray-400 dark:text-slate-500 p-1">No other courses in database</p>
+                      <p className="text-sm text-gray-500  p-1">No other courses in database</p>
                     ) : (
                       allCourseNames.filter(n => n !== values.name).map(name => {
                         const selected = values.prerequisite_names
@@ -946,7 +946,7 @@ export default function CoursesPage() {
                           : [];
                         const checked = selected.includes(name);
                         return (
-                          <label key={name} className="flex items-center gap-2 cursor-pointer hover:bg-gray-50 dark:hover:bg-slate-700 px-1 py-0.5 rounded">
+                          <label key={name} className="flex items-center gap-2 cursor-pointer hover:bg-gray-50  px-1 py-0.5 rounded">
                             <input
                               type="checkbox"
                               checked={checked}
@@ -1077,7 +1077,7 @@ export default function CoursesPage() {
         <CardBox>
           <div className="space-y-4">
             {/* Tabs */}
-            <div className="flex border-b dark:border-slate-700 mb-4 overflow-x-auto">
+            <div className="flex border-b  mb-4 overflow-x-auto">
               {[
                 { id: "my-courses", label: `Active Courses (${activeMyCourses.length})` },
                 { id: "inactive", label: `Inactive Courses (${inactiveMyCourses.length})` },
@@ -1089,8 +1089,8 @@ export default function CoursesPage() {
                   onClick={() => setActiveTab(tab.id)}
                   className={`px-4 py-2 text-sm font-semibold whitespace-nowrap ${
                     activeTab === tab.id
-                      ? "border-b-2 border-blue-500 text-blue-600 dark:text-blue-400"
-                      : "text-gray-600 dark:text-slate-400 hover:text-gray-800 dark:hover:text-slate-200"
+                      ? "border-b-2 border-blue-500 text-blue-600 "
+                      : "text-gray-600  hover:text-gray-800 "
                   }`}
                 >
                   {tab.label}
@@ -1102,23 +1102,23 @@ export default function CoursesPage() {
             {activeTab === "my-courses" && (
               <>
                 {activeMyCourses.length === 0 ? (
-                  <p className="text-gray-600 dark:text-slate-400 py-4">No active course enrollments.</p>
+                  <p className="text-gray-600  py-4">No active course enrollments.</p>
                 ) : (
                   <div className="space-y-3">
                     {activeMyCourses.map((rc) => (
-                      <div key={rc.id} className="p-4 border rounded-lg dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700 cursor-pointer"
+                      <div key={rc.id} className="p-4 border rounded-lg  hover:bg-gray-50  cursor-pointer"
                         onClick={() => rc.course_id && (window.location.href = `/courses/${rc.course_id}`)}>
                         <div className="flex justify-between items-start">
                           <div className="flex-1">
-                            <h3 className="font-semibold text-lg hover:text-blue-600 dark:hover:text-blue-400">{rc.course?.name || "Unknown"}</h3>
+                            <h3 className="font-semibold text-lg hover:text-blue-600 ">{rc.course?.name || "Unknown"}</h3>
                             {rc.course?.instructor && (
-                              <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
+                              <p className="text-sm text-gray-500  mt-1">
                                 Instructor: {rc.course.instructor.first_name} {rc.course.instructor.last_name}
                               </p>
                             )}
                             {rc.course && <CourseInfoBadges course={rc.course} />}
                           </div>
-                          <span className="ml-4 px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">Active</span>
+                          <span className="ml-4 px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800  ">Active</span>
                         </div>
                       </div>
                     ))}
@@ -1131,30 +1131,30 @@ export default function CoursesPage() {
             {activeTab === "inactive" && (
               <>
                 {inactiveMyCourses.length === 0 ? (
-                  <p className="text-gray-600 dark:text-slate-400 py-4">No inactive/past course enrollments.</p>
+                  <p className="text-gray-600  py-4">No inactive/past course enrollments.</p>
                 ) : (
                   <div className="space-y-3">
                     {inactiveMyCourses.map((rc) => (
-                      <div key={rc.id} className="p-4 border rounded-lg dark:border-slate-700 opacity-80">
+                      <div key={rc.id} className="p-4 border rounded-lg  opacity-80">
                         <div className="flex justify-between items-start">
                           <div className="flex-1">
                             <h3 className="font-semibold text-lg">{rc.course?.name || "Unknown"}</h3>
                             {rc.course?.instructor && (
-                              <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
+                              <p className="text-sm text-gray-500  mt-1">
                                 Instructor: {rc.course.instructor.first_name} {rc.course.instructor.last_name}
                               </p>
                             )}
                             {rc.course && (
                               <div className="flex flex-wrap gap-2 mt-2">
                                 {rc.course.semester && rc.course.year && (
-                                  <span className="px-2 py-0.5 rounded-full text-xs bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300">
+                                  <span className="px-2 py-0.5 rounded-full text-xs bg-gray-100 text-gray-700  ">
                                     {rc.course.semester} {rc.course.year}
                                   </span>
                                 )}
                               </div>
                             )}
                           </div>
-                          <span className="ml-4 px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-700 dark:bg-slate-700 dark:text-slate-300">Completed</span>
+                          <span className="ml-4 px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-700  ">Completed</span>
                         </div>
                       </div>
                     ))}
@@ -1167,27 +1167,27 @@ export default function CoursesPage() {
             {activeTab === "history" && (
               <>
                 {historySemesterKeys.length === 0 ? (
-                  <p className="text-gray-600 dark:text-slate-400 py-4">No past semester history yet.</p>
+                  <p className="text-gray-600  py-4">No past semester history yet.</p>
                 ) : (
                   <div className="space-y-6">
                     {historySemesterKeys.map(sem => (
                       <div key={sem}>
-                        <h3 className="text-base font-bold text-gray-700 dark:text-slate-300 mb-2 flex items-center gap-2">
-                          <span className="px-2 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 text-sm">{sem}</span>
+                        <h3 className="text-base font-bold text-gray-700  mb-2 flex items-center gap-2">
+                          <span className="px-2 py-0.5 rounded bg-indigo-100  text-indigo-700  text-sm">{sem}</span>
                         </h3>
-                        <div className="space-y-2 pl-3 border-l-2 border-indigo-200 dark:border-indigo-800">
+                        <div className="space-y-2 pl-3 border-l-2 border-indigo-200 ">
                           {historyBySemester[sem].map(rc => (
-                            <div key={rc.id} className="p-3 border rounded-lg dark:border-slate-700 bg-white dark:bg-slate-800">
+                            <div key={rc.id} className="p-3 border rounded-lg  bg-white ">
                               <div className="flex justify-between items-center">
                                 <div>
                                   <p className="font-semibold">{rc.course?.name || "Unknown"}</p>
                                   {rc.course?.instructor && (
-                                    <p className="text-xs text-gray-500 dark:text-slate-400">
+                                    <p className="text-xs text-gray-500 ">
                                       {rc.course.instructor.first_name} {rc.course.instructor.last_name}
                                     </p>
                                   )}
                                 </div>
-                                <span className="px-2 py-0.5 rounded-full text-xs bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-slate-300">Completed</span>
+                                <span className="px-2 py-0.5 rounded-full text-xs bg-gray-100 text-gray-600  ">Completed</span>
                               </div>
                             </div>
                           ))}
@@ -1203,16 +1203,16 @@ export default function CoursesPage() {
             {activeTab === "available" && (
               <>
                 {availableCourses.length === 0 ? (
-                  <p className="text-gray-600 dark:text-slate-400 py-4">No courses available for registration this semester.</p>
+                  <p className="text-gray-600  py-4">No courses available for registration this semester.</p>
                 ) : (
                   <div className="space-y-3">
                     {availableCourses.map((course) => (
-                      <div key={course.id} className="p-4 border rounded-lg dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700">
+                      <div key={course.id} className="p-4 border rounded-lg  hover:bg-gray-50 ">
                         <div className="flex justify-between items-start">
                           <div className="flex-1">
                             <h3 className="font-semibold text-lg">{course.name}</h3>
                             {course.instructor && (
-                              <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
+                              <p className="text-sm text-gray-500  mt-1">
                                 Instructor: {course.instructor.first_name} {course.instructor.last_name}
                               </p>
                             )}
@@ -1221,7 +1221,7 @@ export default function CoursesPage() {
                           <button
                             className={`ml-4 px-3 py-1.5 rounded text-sm font-semibold transition-colors ${
                               isFull(course)
-                                ? "bg-gray-200 text-gray-500 cursor-not-allowed dark:bg-slate-700 dark:text-slate-400"
+                                ? "bg-gray-200 text-gray-500 cursor-not-allowed  "
                                 : "bg-blue-600 text-white hover:bg-blue-700"
                             }`}
                             disabled={isFull(course)}
@@ -1269,13 +1269,13 @@ export default function CoursesPage() {
 
         <CardBox>
           <div className="space-y-4">
-            <div className="flex border-b dark:border-slate-700 mb-4">
+            <div className="flex border-b  mb-4">
               <button
                 onClick={() => setActiveTab("teaching")}
                 className={`px-4 py-2 font-semibold ${
                   activeTab === "teaching"
-                    ? "border-b-2 border-blue-500 text-blue-600 dark:text-blue-400"
-                    : "text-gray-600 dark:text-slate-400 hover:text-gray-800 dark:hover:text-slate-200"
+                    ? "border-b-2 border-blue-500 text-blue-600 "
+                    : "text-gray-600  hover:text-gray-800 "
                 }`}
               >
                 Current Courses ({courses.filter(c => c.is_active).length})
@@ -1284,8 +1284,8 @@ export default function CoursesPage() {
                 onClick={() => setActiveTab("taught")}
                 className={`px-4 py-2 font-semibold ${
                   activeTab === "taught"
-                    ? "border-b-2 border-blue-500 text-blue-600 dark:text-blue-400"
-                    : "text-gray-600 dark:text-slate-400 hover:text-gray-800 dark:hover:text-slate-200"
+                    ? "border-b-2 border-blue-500 text-blue-600 "
+                    : "text-gray-600  hover:text-gray-800 "
                 }`}
               >
                 Past Courses ({courses.filter(c => !c.is_active).length})
@@ -1296,20 +1296,20 @@ export default function CoursesPage() {
               <>
                 <h2 className="text-xl font-semibold mb-4">Currently Teaching</h2>
                 {courses.filter(c => c.is_active).length === 0 ? (
-                  <p className="text-gray-600 dark:text-slate-400">No active courses assigned.</p>
+                  <p className="text-gray-600 ">No active courses assigned.</p>
                 ) : (
                   <div className="space-y-3">
                     {courses.filter(c => c.is_active).map((course) => {
                       const registrationCount = myCourses.filter(reg => reg.course_id === course.id).length;
                       return (
-                        <div key={course.id} className="p-4 border rounded-lg dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700">
+                        <div key={course.id} className="p-4 border rounded-lg  hover:bg-gray-50 ">
                           <div className="flex justify-between items-start">
                             <div className="flex-1 cursor-pointer" onClick={() => window.location.href = `/courses/${course.id}`}>
-                              <h3 className="font-semibold text-lg hover:text-blue-600 dark:hover:text-blue-400">{course.name}</h3>
-                              <p className="text-sm text-gray-500 dark:text-slate-400">Registrations: {registrationCount}</p>
+                              <h3 className="font-semibold text-lg hover:text-blue-600 ">{course.name}</h3>
+                              <p className="text-sm text-gray-500 ">Registrations: {registrationCount}</p>
                               <CourseInfoBadges course={course} />
                             </div>
-                            <span className="px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 ml-4">
+                            <span className="px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800   ml-4">
                               Active
                             </span>
                           </div>
@@ -1323,20 +1323,20 @@ export default function CoursesPage() {
               <>
                 <h2 className="text-xl font-semibold mb-4">Past Courses (Read Only)</h2>
                 {courses.filter(c => !c.is_active).length === 0 ? (
-                  <p className="text-gray-600 dark:text-slate-400">No past courses.</p>
+                  <p className="text-gray-600 ">No past courses.</p>
                 ) : (
                   <div className="space-y-3">
                     {courses.filter(c => !c.is_active).map((course) => {
                       const registrationCount = myCourses.filter(reg => reg.course_id === course.id).length;
                       return (
-                        <div key={course.id} className="p-4 border rounded-lg dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700">
+                        <div key={course.id} className="p-4 border rounded-lg  hover:bg-gray-50 ">
                           <div className="flex justify-between items-start">
                             <div className="flex-1 cursor-pointer" onClick={() => window.location.href = `/courses/${course.id}`}>
-                              <h3 className="font-semibold text-lg hover:text-blue-600 dark:hover:text-blue-400">{course.name}</h3>
-                              <p className="text-sm text-gray-500 dark:text-slate-400">Registrations: {registrationCount}</p>
+                              <h3 className="font-semibold text-lg hover:text-blue-600 ">{course.name}</h3>
+                              <p className="text-sm text-gray-500 ">Registrations: {registrationCount}</p>
                               <CourseInfoBadges course={course} />
                             </div>
-                            <span className="px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-300 ml-4">
+                            <span className="px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-800   ml-4">
                               Inactive
                             </span>
                           </div>

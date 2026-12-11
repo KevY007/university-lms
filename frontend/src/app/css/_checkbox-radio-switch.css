@@ -18,11 +18,12 @@
   }
 
   & input + .jb-check {
-    @apply border-gray-700 border transition-colors duration-200 dark:bg-slate-800;
+    @apply border-gray-700 border transition-colors duration-200;
   }
 
-  & input:focus + .jb-check {
-    @apply ring-3 ring-blue-700;
+  & input:focus-visible + .jb-check {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
   }
 
   &.checkbox input + .jb-check,

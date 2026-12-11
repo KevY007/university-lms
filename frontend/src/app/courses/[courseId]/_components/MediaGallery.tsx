@@ -56,7 +56,7 @@ export default function MediaGallery({ materials, userRole, currentUserId, onUpl
     <div>
       {/* Tab bar — scrollable on mobile so all categories stay visible */}
       <div className="mb-4">
-        <div className="flex items-center justify-between border-b dark:border-slate-700">
+        <div className="flex items-center justify-between border-b ">
           <div className="flex overflow-x-auto scrollbar-none min-w-0">
             {TABS.map(({ key, label, icon }) => (
               <button
@@ -64,14 +64,14 @@ export default function MediaGallery({ materials, userRole, currentUserId, onUpl
                 onClick={() => setTab(key)}
                 className={`flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 whitespace-nowrap transition-colors shrink-0 ${
                   tab === key
-                    ? "border-blue-500 text-blue-600 dark:text-blue-400"
-                    : "border-transparent text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-200"
+                    ? "border-blue-500 text-blue-600 "
+                    : "border-transparent text-gray-500  hover:text-gray-700 "
                 }`}
               >
                 <span>{icon}</span>
                 <span>{label}</span>
                 {counts[key] > 0 && (
-                  <span className="ml-0.5 bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-slate-300 text-xs px-1.5 py-0.5 rounded-full">
+                  <span className="ml-0.5 bg-gray-100  text-gray-600  text-xs px-1.5 py-0.5 rounded-full">
                     {counts[key]}
                   </span>
                 )}
@@ -82,7 +82,7 @@ export default function MediaGallery({ materials, userRole, currentUserId, onUpl
           {canManage && (
             <button
               onClick={onUpload}
-              className="flex items-center gap-1 px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-medium text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-colors shrink-0 ml-2"
+              className="flex items-center gap-1 px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-medium text-blue-600  hover:bg-blue-50  rounded-lg transition-colors shrink-0 ml-2"
             >
               <span>+</span>
               <span className="hidden sm:inline">Upload Media</span>
@@ -94,7 +94,7 @@ export default function MediaGallery({ materials, userRole, currentUserId, onUpl
 
       {/* Content */}
       {current.length === 0 ? (
-        <div className="py-12 text-center text-gray-400 dark:text-slate-500 text-sm">
+        <div className="py-12 text-center text-gray-500  text-sm">
           No {TABS.find((t) => t.key === tab)?.label.toLowerCase()} uploaded yet.
           {canManage && <span className="block mt-1">Click "Upload Media" to add some.</span>}
         </div>
@@ -102,9 +102,9 @@ export default function MediaGallery({ materials, userRole, currentUserId, onUpl
         <div className={tab === "image" ? "" : "space-y-4"}>
           {tab === "video" &&
             videos.map((v) => (
-              <div key={v.id} className="space-y-1 rounded-xl border dark:border-slate-700 p-3 bg-white dark:bg-slate-800/50">
+              <div key={v.id} className="space-y-1 rounded-xl border  p-3 bg-white ">
                 <div className="flex items-center gap-2 px-1 min-w-0">
-                  <span className="text-sm font-medium dark:text-slate-200 truncate min-w-0 flex-1">{v.name}</span>
+                  <span className="text-sm font-medium  truncate min-w-0 flex-1">{v.name}</span>
                   {canManage && (
                     <span className="shrink-0">
                       <Button icon={mdiDelete} color="danger" small onClick={() => handleDelete(v.id, v.name)} />
@@ -118,7 +118,7 @@ export default function MediaGallery({ materials, userRole, currentUserId, onUpl
 
           {tab === "audio" &&
             audios.map((a) => (
-              <div key={a.id} className="rounded-xl border dark:border-slate-700 p-3 bg-white dark:bg-slate-800/50">
+              <div key={a.id} className="rounded-xl border  p-3 bg-white ">
                 <div className="relative">
                   <AudioPlayer uploadId={a.id} name={a.name} />
                   {canManage && (
@@ -137,7 +137,7 @@ export default function MediaGallery({ materials, userRole, currentUserId, onUpl
               {canManage && (
                 <div className="mt-3 flex flex-wrap gap-2">
                   {images.map((img) => (
-                    <div key={img.id} className="flex items-center gap-1 text-xs bg-gray-100 dark:bg-slate-700 rounded px-2 py-1">
+                    <div key={img.id} className="flex items-center gap-1 text-xs bg-gray-100  rounded px-2 py-1">
                       <span className="truncate max-w-[120px]">{img.name}</span>
                       <button
                         onClick={() => handleDelete(img.id, img.name)}
@@ -155,10 +155,10 @@ export default function MediaGallery({ materials, userRole, currentUserId, onUpl
 
           {tab === "document" &&
             docs.map((doc) => (
-              <div key={doc.id} className="rounded-xl border dark:border-slate-700 p-3 bg-white dark:bg-slate-800 min-w-0">
+              <div key={doc.id} className="rounded-xl border  p-3 bg-white  min-w-0">
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="text-lg shrink-0">📄</span>
-                  <span className="text-sm font-medium truncate dark:text-slate-200 min-w-0 flex-1">{doc.name}</span>
+                  <span className="text-sm font-medium truncate  min-w-0 flex-1">{doc.name}</span>
                   <div className="flex items-center gap-1.5 shrink-0">
                     <a
                       href="#"
@@ -175,7 +175,7 @@ export default function MediaGallery({ materials, userRole, currentUserId, onUpl
                         Object.assign(document.createElement("a"), { href: url, download: doc.name }).click();
                         URL.revokeObjectURL(url);
                       }}
-                      className="text-xs sm:text-sm text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap"
+                      className="text-xs sm:text-sm text-blue-600  hover:underline whitespace-nowrap"
                     >
                       Download
                     </a>

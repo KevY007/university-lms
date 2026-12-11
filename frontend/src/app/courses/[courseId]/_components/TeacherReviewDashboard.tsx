@@ -45,11 +45,11 @@ function RatingBar({ label, value }: { label: string; value: number }) {
     value >= 4 ? "bg-green-500" : value >= 3 ? "bg-yellow-400" : "bg-red-400";
   return (
     <div className="flex items-center gap-2 text-sm">
-      <div className="w-28 shrink-0 text-gray-600 dark:text-slate-400">{label}</div>
-      <div className="flex-1 bg-gray-200 dark:bg-slate-700 rounded-full h-2">
+      <div className="w-28 shrink-0 text-gray-600 ">{label}</div>
+      <div className="flex-1 bg-gray-200  rounded-full h-2">
         <div className={`${color} h-2 rounded-full transition-all`} style={{ width: `${pct}%` }} />
       </div>
-      <div className="w-8 text-right font-semibold text-gray-700 dark:text-slate-300 text-xs">
+      <div className="w-8 text-right font-semibold text-gray-700  text-xs">
         {value.toFixed(1)}
       </div>
     </div>
@@ -57,14 +57,14 @@ function RatingBar({ label, value }: { label: string; value: number }) {
 }
 
 function SentimentBadge({ score }: { score: number | null }) {
-  if (score === null) return <span className="text-xs text-gray-400">—</span>;
+  if (score === null) return <span className="text-xs text-gray-500">—</span>;
   const label = score > 0.2 ? "Positive" : score < -0.2 ? "Negative" : "Neutral";
   const cls =
     score > 0.2
-      ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
+      ? "bg-green-100 text-green-700  "
       : score < -0.2
-      ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
-      : "bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-slate-400";
+      ? "bg-red-100 text-red-700  "
+      : "bg-gray-100 text-gray-600  ";
   return (
     <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${cls}`}>{label}</span>
   );
@@ -104,14 +104,14 @@ function DisputeModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-white dark:bg-slate-900 rounded-xl shadow-xl w-full max-w-md p-6">
-        <h3 className="font-bold text-lg mb-1 dark:text-slate-100">File a Dispute</h3>
-        <p className="text-sm text-gray-500 dark:text-slate-400 mb-4">
+      <div className="bg-white  rounded-xl shadow-xl w-full max-w-md p-6">
+        <h3 className="font-bold text-lg mb-1 ">File a Dispute</h3>
+        <p className="text-sm text-gray-500  mb-4">
           Admin will review your dispute and make a final decision.
         </p>
-        <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+        <label className="block text-sm font-medium text-gray-700  mb-1">
           Reason <span className="text-red-500">*</span>
-          <span className="text-gray-400 font-normal"> (min 20 chars)</span>
+          <span className="text-gray-500 font-normal"> (min 20 chars)</span>
         </label>
         <textarea
           value={reason}
@@ -119,10 +119,10 @@ function DisputeModal({
           rows={3}
           maxLength={2000}
           placeholder="Explain why this review should be reconsidered..."
-          className="w-full border dark:border-slate-600 rounded-lg p-2.5 text-sm bg-white dark:bg-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-400 resize-none mb-3"
+          className="w-full border  rounded-lg p-2.5 text-sm bg-white   focus:outline-none   resize-none mb-3"
         />
-        <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
-          Your Defense <span className="text-gray-400 font-normal">(optional)</span>
+        <label className="block text-sm font-medium text-gray-700  mb-1">
+          Your Defense <span className="text-gray-500 font-normal">(optional)</span>
         </label>
         <textarea
           value={defense}
@@ -130,15 +130,15 @@ function DisputeModal({
           rows={3}
           maxLength={3000}
           placeholder="Provide context or evidence..."
-          className="w-full border dark:border-slate-600 rounded-lg p-2.5 text-sm bg-white dark:bg-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-400 resize-none mb-3"
+          className="w-full border  rounded-lg p-2.5 text-sm bg-white   focus:outline-none   resize-none mb-3"
         />
         {error && (
-          <div className="text-sm text-red-600 dark:text-red-400 mb-3 bg-red-50 dark:bg-red-900/20 px-3 py-2 rounded">
+          <div className="text-sm text-red-600  mb-3 bg-red-50  px-3 py-2 rounded">
             {error}
           </div>
         )}
         <div className="flex gap-2 justify-end">
-          <button onClick={onClose} className="px-4 py-2 text-sm text-gray-600 dark:text-slate-400">
+          <button onClick={onClose} className="px-4 py-2 text-sm text-gray-600 ">
             Cancel
           </button>
           <button
@@ -175,13 +175,13 @@ export default function TeacherReviewDashboard({ courseId }: Props) {
 
   useEffect(() => { load(); }, [courseId]);
 
-  if (loading) return <div className="text-sm text-gray-400 py-2">Loading reviews...</div>;
+  if (loading) return <div className="text-sm text-gray-500 py-2">Loading reviews...</div>;
   if (error) return <div className="text-sm text-red-500 py-2">{error}</div>;
   if (!summary) return null;
 
   if (summary.review_count === 0) {
     return (
-      <div className="p-4 bg-gray-50 dark:bg-slate-800 rounded-lg text-sm text-gray-500 dark:text-slate-400 text-center">
+      <div className="p-4 bg-gray-50  rounded-lg text-sm text-gray-500  text-center">
         No reviews yet for this course this semester.
       </div>
     );
@@ -201,7 +201,7 @@ export default function TeacherReviewDashboard({ courseId }: Props) {
               <span key={s} className={s <= Math.round(summary.avg_overall) ? "text-yellow-400" : "text-gray-300"}>★</span>
             ))}
           </div>
-          <div className="text-xs text-gray-500 dark:text-slate-400">{summary.review_count} review{summary.review_count !== 1 ? "s" : ""}</div>
+          <div className="text-xs text-gray-500 ">{summary.review_count} review{summary.review_count !== 1 ? "s" : ""}</div>
         </div>
 
         <div className="flex-1 min-w-0 space-y-1.5">
@@ -219,22 +219,22 @@ export default function TeacherReviewDashboard({ courseId }: Props) {
       {(summary.strengths.length > 0 || summary.weaknesses.length > 0) && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {summary.strengths.length > 0 && (
-            <div className="bg-green-50 dark:bg-green-900/20 rounded-lg p-3">
-              <div className="text-xs font-bold text-green-700 dark:text-green-400 uppercase tracking-wide mb-1">
+            <div className="bg-green-50  rounded-lg p-3">
+              <div className="text-xs font-bold text-green-700  uppercase tracking-wide mb-1">
                 💪 Strengths
               </div>
               {summary.strengths.map((s) => (
-                <div key={s} className="text-sm text-green-800 dark:text-green-300">• {s}</div>
+                <div key={s} className="text-sm text-green-800 ">• {s}</div>
               ))}
             </div>
           )}
           {summary.weaknesses.length > 0 && (
-            <div className="bg-red-50 dark:bg-red-900/20 rounded-lg p-3">
-              <div className="text-xs font-bold text-red-600 dark:text-red-400 uppercase tracking-wide mb-1">
+            <div className="bg-red-50  rounded-lg p-3">
+              <div className="text-xs font-bold text-red-600  uppercase tracking-wide mb-1">
                 📈 Areas to Improve
               </div>
               {summary.weaknesses.map((w) => (
-                <div key={w} className="text-sm text-red-700 dark:text-red-300">• {w}</div>
+                <div key={w} className="text-sm text-red-700 ">• {w}</div>
               ))}
             </div>
           )}
@@ -246,7 +246,7 @@ export default function TeacherReviewDashboard({ courseId }: Props) {
         <div>
           <button
             onClick={() => setExpanded((v) => !v)}
-            className="text-sm text-blue-600 dark:text-blue-400 hover:underline font-medium"
+            className="text-sm text-blue-600  hover:underline font-medium"
           >
             {expanded ? "▲ Hide" : "▼ Show"} individual feedback ({summary.reviews.length})
           </button>
@@ -256,36 +256,36 @@ export default function TeacherReviewDashboard({ courseId }: Props) {
               {summary.reviews.map((r) => (
                 <div
                   key={r.id}
-                  className="border dark:border-slate-700 rounded-lg p-3 bg-white dark:bg-slate-800"
+                  className="border  rounded-lg p-3 bg-white "
                 >
                   <div className="flex flex-wrap items-center gap-2 mb-2">
-                    <span className="text-xs font-semibold text-gray-500 dark:text-slate-400">Anonymous Student</span>
+                    <span className="text-xs font-semibold text-gray-500 ">Anonymous Student</span>
                     <SentimentBadge score={r.sentiment_score} />
                     <span className={`text-[10px] px-2 py-0.5 rounded font-medium ${
                       r.moderation_status === "approved"
-                        ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
+                        ? "bg-green-100 text-green-700  "
                         : r.moderation_status === "rejected"
                         ? "bg-red-100 text-red-700"
-                        : "bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-slate-400"
+                        : "bg-gray-100 text-gray-600  "
                     }`}>
                       {r.moderation_status}
                     </span>
-                    <span className="ml-auto text-xs text-gray-400">
+                    <span className="ml-auto text-xs text-gray-500">
                       {new Date(r.created_at).toLocaleDateString()}
                     </span>
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 mb-2">
                     {RATING_KEYS.map((k) => (
-                      <div key={k} className="text-[11px] text-gray-600 dark:text-slate-400">
+                      <div key={k} className="text-[11px] text-gray-600 ">
                         <span className="font-medium">{DIM_LABELS[k]}:</span>{" "}
-                        <span className="text-yellow-600 dark:text-yellow-400">{(r[k] as number).toFixed(1)}</span>
+                        <span className="text-yellow-600 ">{(r[k] as number).toFixed(1)}</span>
                       </div>
                     ))}
                   </div>
 
                   {r.review_text && (
-                    <p className="text-sm text-gray-700 dark:text-slate-300 italic border-l-2 border-gray-300 dark:border-slate-600 pl-2 mb-2">
+                    <p className="text-sm text-gray-700  italic border-l-2 border-gray-300  pl-2 mb-2">
                       "{r.review_text}"
                     </p>
                   )}
@@ -293,7 +293,7 @@ export default function TeacherReviewDashboard({ courseId }: Props) {
                   {r.moderation_status !== "rejected" && (
                     <button
                       onClick={() => setDisputingReview(r)}
-                      className="text-xs text-orange-600 dark:text-orange-400 hover:underline"
+                      className="text-xs text-orange-600  hover:underline"
                     >
                       🚩 Dispute this review
                     </button>

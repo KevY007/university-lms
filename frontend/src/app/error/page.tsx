@@ -11,9 +11,9 @@ export const metadata: Metadata = {
 
 export default function ErrorPage() {
   return (
-    <SectionFullScreen bg="pinkRed">
+    <SectionFullScreen>
       <CardBox
-        className="w-11/12 shadow-2xl md:w-7/12 lg:w-6/12 xl:w-4/12"
+        className="w-full max-w-md"
         footer={<Button href="/dashboard" label="Done" color="danger" />}
       >
         <div className="space-y-3">

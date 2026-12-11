@@ -152,26 +152,26 @@ export default function CreateAssignmentModal({
                   accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg"
                 />
                 {selectedFile && (
-                  <p className="text-sm text-gray-600 dark:text-slate-400">
+                  <p className="text-sm text-gray-600 ">
                     Selected: {selectedFile.name}
                   </p>
                 )}
                 {isEdit && assignment?.assignment_file && !selectedFile && !removeFile && (
                   <div className="flex items-center gap-2">
-                    <p className="text-sm text-gray-600 dark:text-slate-400">
+                    <p className="text-sm text-gray-600 ">
                       Current file: {assignment.assignment_file.name}
                     </p>
                     <button
                       type="button"
                       onClick={handleRemoveFile}
-                      className="text-xs text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300"
+                      className="text-xs text-red-600 hover:text-red-800  "
                     >
                       Remove
                     </button>
                   </div>
                 )}
                 {removeFile && (
-                  <p className="text-sm text-orange-600 dark:text-orange-400">
+                  <p className="text-sm text-orange-600 ">
                     File will be removed on save
                   </p>
                 )}

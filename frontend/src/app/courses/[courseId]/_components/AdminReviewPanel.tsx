@@ -13,10 +13,10 @@ import {
 
 function ModerationBadge({ status }: { status: string }) {
   const cls: Record<string, string> = {
-    pending:  "bg-gray-100 text-gray-700 dark:bg-slate-700 dark:text-slate-300",
-    approved: "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400",
-    rejected: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
-    flagged:  "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400",
+    pending:  "bg-gray-100 text-gray-700  ",
+    approved: "bg-green-100 text-green-700  ",
+    rejected: "bg-red-100 text-red-700  ",
+    flagged:  "bg-orange-100 text-orange-700  ",
   };
   return (
     <span className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase ${cls[status] ?? cls.pending}`}>
@@ -61,13 +61,13 @@ function ReviewRow({ review, onModerate }: { review: ReviewAdminView; onModerate
   };
 
   return (
-    <div className="border dark:border-slate-700 rounded-lg p-3 bg-white dark:bg-slate-800 text-sm">
+    <div className="border  rounded-lg p-3 bg-white  text-sm">
       <div className="flex flex-wrap items-start gap-2 mb-1">
         <div className="flex-1 min-w-0">
-          <div className="font-semibold text-gray-800 dark:text-slate-200 truncate">
+          <div className="font-semibold text-gray-800  truncate">
             {review.teacher_name}
           </div>
-          <div className="text-xs text-gray-500 dark:text-slate-400">{review.course_name} · {review.semester} {review.year}</div>
+          <div className="text-xs text-gray-500 ">{review.course_name} · {review.semester} {review.year}</div>
         </div>
         <div className="flex flex-wrap gap-1 items-center shrink-0">
           <ModerationBadge status={review.moderation_status} />
@@ -81,14 +81,14 @@ function ReviewRow({ review, onModerate }: { review: ReviewAdminView; onModerate
           )}
           <button
             onClick={() => setExpanded((v) => !v)}
-            className="text-xs text-blue-600 dark:text-blue-400 hover:underline ml-1"
+            className="text-xs text-blue-600  hover:underline ml-1"
           >
             {expanded ? "▲ Less" : "▼ More"}
           </button>
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-2 text-xs text-gray-600 dark:text-slate-400 mb-1">
+      <div className="flex flex-wrap gap-2 text-xs text-gray-600  mb-1">
         <span>Overall: <strong>{review.rating_overall.toFixed(1)}</strong></span>
         <span>Clarity: {review.rating_clarity.toFixed(1)}</span>
         <span>Knowledge: {review.rating_knowledge.toFixed(1)}</span>
@@ -99,18 +99,18 @@ function ReviewRow({ review, onModerate }: { review: ReviewAdminView; onModerate
       </div>
 
       {expanded && (
-        <div className="mt-2 space-y-1.5 text-xs text-gray-600 dark:text-slate-400">
+        <div className="mt-2 space-y-1.5 text-xs text-gray-600 ">
           {review.review_text && (
-            <p className="italic border-l-2 border-gray-300 dark:border-slate-600 pl-2">"{review.review_text}"</p>
+            <p className="italic border-l-2 border-gray-300  pl-2">"{review.review_text}"</p>
           )}
           <div>Reviewer: {review.reviewer_email ?? "anonymous"} · Disputes: {review.dispute_count}</div>
           <div>Sessions at review: {review.sessions_at_review} · Verified student: {review.is_verified_student ? "Yes" : "No"}</div>
-          {review.admin_notes && <div className="text-blue-600 dark:text-blue-400">Notes: {review.admin_notes}</div>}
+          {review.admin_notes && <div className="text-blue-600 ">Notes: {review.admin_notes}</div>}
           <div className="flex flex-wrap gap-2 mt-2 items-end">
             <select
               value={action}
               onChange={(e) => setAction(e.target.value)}
-              className="border dark:border-slate-600 rounded px-2 py-1 text-xs bg-white dark:bg-slate-700 dark:text-slate-200"
+              className="border  rounded px-2 py-1 text-xs bg-white  "
             >
               <option value="">Select action…</option>
               <option value="approve">Approve</option>
@@ -122,7 +122,7 @@ function ReviewRow({ review, onModerate }: { review: ReviewAdminView; onModerate
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Admin notes (optional)"
-              className="border dark:border-slate-600 rounded px-2 py-1 text-xs flex-1 min-w-24 bg-white dark:bg-slate-700 dark:text-slate-200"
+              className="border  rounded px-2 py-1 text-xs flex-1 min-w-24 bg-white  "
             />
             <button
               onClick={save}
@@ -161,34 +161,34 @@ function DisputeRow({ dispute, onResolve }: { dispute: DisputeAdminView; onResol
   };
 
   return (
-    <div className="border dark:border-slate-700 rounded-lg p-3 bg-white dark:bg-slate-800 text-sm">
+    <div className="border  rounded-lg p-3 bg-white  text-sm">
       <div className="flex flex-wrap items-start gap-2 mb-1">
         <div className="flex-1 min-w-0">
-          <div className="font-semibold text-gray-800 dark:text-slate-200">{dispute.teacher_name}</div>
-          <div className="text-xs text-gray-500 dark:text-slate-400">{dispute.course_name}</div>
+          <div className="font-semibold text-gray-800 ">{dispute.teacher_name}</div>
+          <div className="text-xs text-gray-500 ">{dispute.course_name}</div>
         </div>
         <DisputeStatusBadge status={dispute.status} />
       </div>
 
-      <p className="text-xs text-gray-700 dark:text-slate-300 mb-1">
+      <p className="text-xs text-gray-700  mb-1">
         <strong>Reason:</strong> {dispute.reason}
       </p>
       {dispute.defense_text && (
-        <p className="text-xs italic text-gray-600 dark:text-slate-400 border-l-2 border-gray-300 dark:border-slate-600 pl-2 mb-1">
+        <p className="text-xs italic text-gray-600  border-l-2 border-gray-300  pl-2 mb-1">
           {dispute.defense_text}
         </p>
       )}
       {dispute.admin_notes && (
-        <p className="text-xs text-blue-600 dark:text-blue-400 mb-1">Notes: {dispute.admin_notes}</p>
+        <p className="text-xs text-blue-600  mb-1">Notes: {dispute.admin_notes}</p>
       )}
-      <div className="text-xs text-gray-400">{new Date(dispute.created_at).toLocaleDateString()}</div>
+      <div className="text-xs text-gray-500">{new Date(dispute.created_at).toLocaleDateString()}</div>
 
       {!resolved && (
         <div className="flex flex-wrap gap-2 mt-2 items-end">
           <select
             value={action}
             onChange={(e) => setAction(e.target.value)}
-            className="border dark:border-slate-600 rounded px-2 py-1 text-xs bg-white dark:bg-slate-700 dark:text-slate-200"
+            className="border  rounded px-2 py-1 text-xs bg-white  "
           >
             <option value="">Resolve as…</option>
             <option value="kept">Keep review</option>
@@ -198,7 +198,7 @@ function DisputeRow({ dispute, onResolve }: { dispute: DisputeAdminView; onResol
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Admin notes (optional)"
-            className="border dark:border-slate-600 rounded px-2 py-1 text-xs flex-1 min-w-24 bg-white dark:bg-slate-700 dark:text-slate-200"
+            className="border  rounded px-2 py-1 text-xs flex-1 min-w-24 bg-white  "
           />
           <button
             onClick={save}
@@ -249,21 +249,21 @@ export default function AdminReviewPanel({ courseId }: Props) {
     ? reviews.filter((r) => r.moderation_status === filterStatus)
     : reviews;
 
-  if (loading) return <div className="text-sm text-gray-400 py-2">Loading...</div>;
+  if (loading) return <div className="text-sm text-gray-500 py-2">Loading...</div>;
 
   return (
     <div className="space-y-3">
       {/* Tabs */}
-      <div className="flex gap-2 border-b dark:border-slate-700 pb-2">
+      <div className="flex gap-2 border-b  pb-2">
         <button
           onClick={() => setTab("reviews")}
-          className={`text-sm font-medium px-3 py-1 rounded-t ${tab === "reviews" ? "bg-blue-600 text-white" : "text-gray-600 dark:text-slate-400 hover:text-gray-800"}`}
+          className={`text-sm font-medium px-3 py-1 rounded-t ${tab === "reviews" ? "bg-blue-600 text-white" : "text-gray-600  hover:text-gray-800"}`}
         >
           Reviews ({reviews.length})
         </button>
         <button
           onClick={() => setTab("disputes")}
-          className={`text-sm font-medium px-3 py-1 rounded-t ${tab === "disputes" ? "bg-orange-600 text-white" : "text-gray-600 dark:text-slate-400 hover:text-gray-800"}`}
+          className={`text-sm font-medium px-3 py-1 rounded-t ${tab === "disputes" ? "bg-orange-600 text-white" : "text-gray-600  hover:text-gray-800"}`}
         >
           Disputes ({disputes.length})
         </button>
@@ -275,7 +275,7 @@ export default function AdminReviewPanel({ courseId }: Props) {
             <select
               value={filterStatus}
               onChange={(e) => setFilterStatus(e.target.value)}
-              className="border dark:border-slate-600 rounded px-2 py-1 text-xs bg-white dark:bg-slate-700 dark:text-slate-200"
+              className="border  rounded px-2 py-1 text-xs bg-white  "
             >
               <option value="">All statuses</option>
               <option value="pending">Pending</option>
@@ -283,12 +283,12 @@ export default function AdminReviewPanel({ courseId }: Props) {
               <option value="rejected">Rejected</option>
               <option value="flagged">Flagged</option>
             </select>
-            <span className="text-xs text-gray-500 dark:text-slate-400">
+            <span className="text-xs text-gray-500 ">
               {filteredReviews.length} review{filteredReviews.length !== 1 ? "s" : ""}
             </span>
           </div>
           {filteredReviews.length === 0 ? (
-            <div className="text-sm text-gray-400 text-center py-4">No reviews for this course.</div>
+            <div className="text-sm text-gray-500 text-center py-4">No reviews for this course.</div>
           ) : (
             <div className="space-y-2 max-h-[32rem] overflow-y-auto pr-1">
               {filteredReviews.map((r) => (
@@ -302,7 +302,7 @@ export default function AdminReviewPanel({ courseId }: Props) {
       {tab === "disputes" && (
         <>
           {disputes.length === 0 ? (
-            <div className="text-sm text-gray-400 text-center py-4">No disputes for this course.</div>
+            <div className="text-sm text-gray-500 text-center py-4">No disputes for this course.</div>
           ) : (
             <div className="space-y-2 max-h-[32rem] overflow-y-auto pr-1">
               {disputes.map((d) => (

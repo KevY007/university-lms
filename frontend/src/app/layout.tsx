@@ -1,33 +1,31 @@
 import type { Metadata } from "next";
-import { Playfair_Display, Inter } from "next/font/google";
+import { Literata, Public_Sans } from "next/font/google";
 import "./css/main.css";
 import StoreProvider from "./_stores/StoreProvider";
-import DarkModeInitializer from "./_components/DarkModeInitializer";
-import Script from "next/script";
 
-const playfair = Playfair_Display({
+const literata = Literata({
   subsets: ["latin"],
-  variable: "--font-playfair",
+  variable: "--font-literata",
   display: "swap",
 });
 
-const inter = Inter({
+const publicSans = Public_Sans({
   subsets: ["latin"],
-  variable: "--font-inter",
+  variable: "--font-public-sans",
   display: "swap",
 });
 
 const title = `UniLMS`;
 
-const description = "UniLMS - The future of education";
+const description = "UniLMS: courses, timetables, assessments and a course-grounded AI tutor for schools, academies and tutors.";
 
 const url = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
-const image = `${url}/logo-wordmark.png`;
+const image = `${url}/og-image.png`;
 
-const imageWidth = "1920";
+const imageWidth = "1200";
 
-const imageHeight = "960";
+const imageHeight = "630";
 
 export const metadata: Metadata = {
   title,
@@ -59,29 +57,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`style-basic ${playfair.variable} ${inter.variable}`} suppressHydrationWarning>
-      <head>
-        <Script
-          id="dark-mode-init"
-          strategy="beforeInteractive"
-          dangerouslySetInnerHTML={{
-            __html: `
-              (function() {
-                try {
-                  const darkMode = localStorage.getItem('darkMode');
-                  if (darkMode === 'true' || (!darkMode && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-                    document.documentElement.classList.add('dark', 'dark-scrollbars-compat');
-                    document.body.classList.add('dark-scrollbars');
-                  }
-                } catch (e) {}
-              })();
-            `,
-          }}
-        />
-      </head>
-      <body className="bg-gray-50 antialiased dark:bg-slate-800 dark:text-slate-100 font-sans" suppressHydrationWarning>
+    <html lang="en" className={`style-basic ${literata.variable} ${publicSans.variable}`} suppressHydrationWarning>
+      <body className="bg-paper font-sans text-ink antialiased" suppressHydrationWarning>
         <StoreProvider>
-          <DarkModeInitializer />
           {children}
         </StoreProvider>
       </body>

@@ -52,7 +52,7 @@ const CardBoxModal = ({
 
         <div className="flex-1 space-y-3 overflow-y-auto max-h-[calc(100dvh-200px)] px-3 sm:px-6 pb-4">{children}</div>
         
-        <div className="border-t dark:border-slate-700 p-4">
+        <div className="border-t  p-4">
           <Buttons>
             <Button label={buttonLabel} color={buttonColor} onClick={onConfirm} disabled={isDisabled} isGrouped />
             {!!onCancel && (

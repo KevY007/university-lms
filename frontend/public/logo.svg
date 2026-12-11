@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="UniLMS">
+  <rect width="512" height="512" rx="40" fill="#2f5d4a"/>
+  <path fill="#f4ecdc" d="M120 120V330A136 136 0 0 0 392 330V120H328V330A72 72 0 0 1 184 330V120Z"/>
+  <path fill="#d9a93a" d="M236 92H276V250L256 222L236 250Z"/>
+</svg>

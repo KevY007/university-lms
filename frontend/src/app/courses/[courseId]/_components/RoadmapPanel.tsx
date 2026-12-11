@@ -71,12 +71,12 @@ export default function RoadmapPanel({ courseId, isFaculty }: Props) {
   };
 
   if (loading) {
-    return <p className="text-sm text-gray-400 dark:text-slate-500 py-4 text-center">Loading roadmap…</p>;
+    return <p className="text-sm text-gray-500  py-4 text-center">Loading roadmap…</p>;
   }
 
   if (weeks.length === 0) {
     return (
-      <div className="py-6 text-center text-sm text-gray-400 dark:text-slate-500">
+      <div className="py-6 text-center text-sm text-gray-500 ">
         No weekly roadmap yet.{" "}
         {isFaculty && <span>Use AI Course Setup to generate one.</span>}
       </div>
@@ -89,19 +89,19 @@ export default function RoadmapPanel({ courseId, isFaculty }: Props) {
     <div>
       {/* Progress bar */}
       <div className="flex items-center gap-3 mb-4">
-        <div className="flex-1 h-2 rounded-full bg-gray-100 dark:bg-slate-700 overflow-hidden">
+        <div className="flex-1 h-2 rounded-full bg-gray-100  overflow-hidden">
           <div
             className="h-full rounded-full bg-indigo-500 transition-all duration-500"
             style={{ width: `${weeks.length ? (completed / weeks.length) * 100 : 0}%` }}
           />
         </div>
-        <span className="text-xs text-gray-500 dark:text-slate-400 shrink-0">
+        <span className="text-xs text-gray-500  shrink-0">
           {completed}/{weeks.length} weeks
         </span>
       </div>
 
       {error && (
-        <p className="mb-3 text-sm text-red-500 dark:text-red-400">{error}</p>
+        <p className="mb-3 text-sm text-red-500 ">{error}</p>
       )}
 
       <div className="space-y-2">
@@ -110,21 +110,21 @@ export default function RoadmapPanel({ courseId, isFaculty }: Props) {
             key={week.id}
             className={`rounded-xl border transition-colors ${
               week.is_completed
-                ? "border-green-200 dark:border-green-800/40 bg-green-50/50 dark:bg-green-900/10"
-                : "border-gray-100 dark:border-slate-700 bg-white dark:bg-slate-800"
+                ? "border-green-200  bg-green-50/50 "
+                : "border-gray-100  bg-white "
             }`}
           >
             {editingId === week.id ? (
               /* ── Edit mode ── */
               <div className="p-3 space-y-2">
                 <div className="flex gap-2 items-center">
-                  <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400 w-14 shrink-0">
+                  <span className="text-xs font-bold text-indigo-600  w-14 shrink-0">
                     Wk {week.week_number}
                   </span>
                   <input
                     value={editDraft.topic}
                     onChange={(e) => setEditDraft(d => ({ ...d, topic: e.target.value }))}
-                    className="flex-1 text-sm font-medium bg-gray-50 dark:bg-slate-700 rounded-lg px-2 py-1 border border-gray-200 dark:border-slate-600 outline-none focus:ring-1 focus:ring-indigo-400"
+                    className="flex-1 text-sm font-medium bg-gray-50  rounded-lg px-2 py-1 border border-gray-200  outline-none  "
                     placeholder="Topic"
                   />
                 </div>
@@ -132,19 +132,19 @@ export default function RoadmapPanel({ courseId, isFaculty }: Props) {
                   value={editDraft.objectives}
                   onChange={(e) => setEditDraft(d => ({ ...d, objectives: e.target.value }))}
                   rows={3}
-                  className="w-full text-xs bg-gray-50 dark:bg-slate-700 rounded-lg px-2 py-1 border border-gray-200 dark:border-slate-600 outline-none focus:ring-1 focus:ring-indigo-400 resize-none"
+                  className="w-full text-xs bg-gray-50  rounded-lg px-2 py-1 border border-gray-200  outline-none   resize-none"
                   placeholder="Objectives (one per line)"
                 />
                 <input
                   value={editDraft.notes}
                   onChange={(e) => setEditDraft(d => ({ ...d, notes: e.target.value }))}
-                  className="w-full text-xs bg-gray-50 dark:bg-slate-700 rounded-lg px-2 py-1 border border-gray-200 dark:border-slate-600 outline-none focus:ring-1 focus:ring-indigo-400"
+                  className="w-full text-xs bg-gray-50  rounded-lg px-2 py-1 border border-gray-200  outline-none  "
                   placeholder="Notes (exam, quiz, lab…)"
                 />
                 <div className="flex gap-2 justify-end">
                   <button
                     onClick={cancelEdit}
-                    className="text-xs px-3 py-1 rounded-lg border border-gray-200 dark:border-slate-600 text-gray-500 hover:bg-gray-50 dark:hover:bg-slate-700"
+                    className="text-xs px-3 py-1 rounded-lg border border-gray-200  text-gray-500 hover:bg-gray-50 "
                   >
                     Cancel
                   </button>
@@ -169,7 +169,7 @@ export default function RoadmapPanel({ courseId, isFaculty }: Props) {
                       className={`mt-0.5 flex-shrink-0 w-4 h-4 rounded-full border-2 transition-colors ${
                         week.is_completed
                           ? "bg-green-500 border-green-500"
-                          : "border-gray-300 dark:border-slate-500 hover:border-green-400"
+                          : "border-gray-300  hover:border-green-400"
                       }`}
                     >
                       {week.is_completed && (
@@ -182,24 +182,24 @@ export default function RoadmapPanel({ courseId, isFaculty }: Props) {
 
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400 shrink-0 w-12">
+                      <span className="text-xs font-bold text-indigo-600  shrink-0 w-12">
                         Wk {week.week_number}
                       </span>
                       <p className={`text-sm font-medium truncate ${
-                        week.is_completed ? "line-through text-gray-400 dark:text-slate-500" : "text-gray-800 dark:text-slate-100"
+                        week.is_completed ? "line-through text-gray-500 " : "text-gray-800 "
                       }`}>
                         {week.topic}
                       </p>
                     </div>
 
                     {week.objectives && (
-                      <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5 pl-14 whitespace-pre-line leading-relaxed line-clamp-2">
+                      <p className="text-xs text-gray-500  mt-0.5 pl-14 whitespace-pre-line leading-relaxed line-clamp-2">
                         {week.objectives}
                       </p>
                     )}
 
                     {week.notes && (
-                      <p className="text-xs text-amber-600 dark:text-amber-400 mt-0.5 pl-14">
+                      <p className="text-xs text-amber-600  mt-0.5 pl-14">
                         {week.notes}
                       </p>
                     )}
@@ -210,7 +210,7 @@ export default function RoadmapPanel({ courseId, isFaculty }: Props) {
                     <div className="flex gap-1 flex-shrink-0">
                       <button
                         onClick={() => startEdit(week)}
-                        className="p-1 rounded text-gray-400 hover:text-indigo-500 dark:hover:text-indigo-400"
+                        className="p-1 rounded text-gray-500 hover:text-indigo-500 "
                         title="Edit week"
                       >
                         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -220,7 +220,7 @@ export default function RoadmapPanel({ courseId, isFaculty }: Props) {
                       </button>
                       <button
                         onClick={() => handleDelete(week.id)}
-                        className="p-1 rounded text-gray-400 hover:text-red-500"
+                        className="p-1 rounded text-gray-500 hover:text-red-500"
                         title="Delete week"
                       >
                         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

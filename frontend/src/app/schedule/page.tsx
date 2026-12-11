@@ -214,7 +214,7 @@ export default function SchedulePage() {
       <CardBox className="overflow-x-auto">
         <div className="min-w-[800px] relative">
           {/* Header row with Days */}
-          <div className="grid grid-cols-[80px_1fr_1fr_1fr_1fr_1fr_1fr] border-b dark:border-slate-700">
+          <div className="grid grid-cols-[80px_1fr_1fr_1fr_1fr_1fr_1fr] border-b ">
             <div className="p-4"></div>
             {DAYS.map(day => (
               <div key={day} className="p-4 text-center font-bold text-sm uppercase tracking-wider text-gray-500">
@@ -226,12 +226,12 @@ export default function SchedulePage() {
           {/* Time Grid */}
           <div className="relative">
             {hours.map(hour => (
-              <div key={hour} className="grid grid-cols-[80px_1fr_1fr_1fr_1fr_1fr_1fr] h-[80px] border-b dark:border-slate-700 last:border-0 items-start">
-                <div className="text-right pr-4 pt-1 text-xs text-gray-400 font-medium h-full border-r dark:border-slate-700">
+              <div key={hour} className="grid grid-cols-[80px_1fr_1fr_1fr_1fr_1fr_1fr] h-[80px] border-b  last:border-0 items-start">
+                <div className="text-right pr-4 pt-1 text-xs text-gray-500 font-medium h-full border-r ">
                   {hour === 12 ? '12 PM' : hour > 12 ? `${hour - 12} PM` : `${hour} AM`}
                 </div>
                 {DAYS.map(day => (
-                  <div key={`${day}-${hour}`} className="h-full border-r dark:border-slate-700 last:border-0 relative bg-gray-50/30 dark:bg-slate-800/20">
+                  <div key={`${day}-${hour}`} className="h-full border-r  last:border-0 relative bg-gray-50/30 ">
                     {/* Vertical lines and background shading */}
                   </div>
                 ))}
@@ -250,23 +250,23 @@ export default function SchedulePage() {
                           key={`${event.course.id}-${eventIdx}`}
                           className={`absolute rounded-lg border p-2 shadow-sm pointer-events-auto cursor-pointer hover:shadow-md transition-all overflow-hidden ${
                             isEven 
-                              ? "border-blue-200 dark:border-blue-800 bg-blue-100/90 dark:bg-blue-900/80" 
-                              : "border-indigo-200 dark:border-indigo-800 bg-indigo-100/90 dark:bg-indigo-900/80"
+                              ? "border-blue-200  bg-blue-100/90 " 
+                              : "border-indigo-200  bg-indigo-100/90 "
                           }`}
                           style={getEventStyle(event)}
                           onClick={() => window.location.href = `/courses/${event.course.id}`}
                         >
                           <div className={`text-[10px] font-bold uppercase mb-0.5 truncate ${
-                            isEven ? "text-blue-600 dark:text-blue-300" : "text-indigo-600 dark:text-indigo-300"
+                            isEven ? "text-blue-600 " : "text-indigo-600 "
                           }`}>
                             {event.startTimeStr} - {event.endTimeStr}
                           </div>
-                          <div className="text-xs font-black text-gray-800 dark:text-gray-100 leading-tight">
+                          <div className="text-xs font-black text-gray-800  leading-tight">
                             {event.course.name}
                           </div>
-                          <div className="text-[10px] text-gray-500 dark:text-gray-400 mt-1 flex flex-col gap-0.5">
+                          <div className="text-[10px] text-gray-500  mt-1 flex flex-col gap-0.5">
                             <div className="flex items-center gap-1">
-                              <span className="bg-white/50 dark:bg-black/20 px-1 rounded truncate max-w-[60px]">{event.room || 'N/A'}</span>
+                              <span className="bg-white/50  px-1 rounded truncate max-w-[60px]">{event.room || 'N/A'}</span>
                             </div>
                             <div className="font-mono text-[9px] opacity-70">ID: {event.course.id}</div>
                           </div>
@@ -294,7 +294,7 @@ export default function SchedulePage() {
                     <CardBox key={idx} className="!p-3 border-l-4 border-l-blue-500" onClick={() => window.location.href = `/courses/${e.course.id}`}>
                       <div className="flex justify-between items-center">
                         <span className="font-black text-sm">{e.course.name}</span>
-                        <span className="text-xs font-mono bg-gray-100 dark:bg-slate-700 px-2 py-1 rounded">{e.startTimeStr}</span>
+                        <span className="text-xs font-mono bg-gray-100  px-2 py-1 rounded">{e.startTimeStr}</span>
                       </div>
                       <div className="text-xs text-gray-500 mt-1">Room: {e.room || 'N/A'} · Prof. {e.course.instructor?.last_name}</div>
                     </CardBox>

@@ -36,7 +36,7 @@ const CardBoxWidget = (props: Props) => {
       )}
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-lg leading-tight text-gray-500 dark:text-slate-400">{props.label}</h3>
+          <h3 className="text-lg leading-tight text-gray-500 ">{props.label}</h3>
           <h1 className="text-3xl leading-tight font-semibold">
             <NumberDynamic
               value={props.number}

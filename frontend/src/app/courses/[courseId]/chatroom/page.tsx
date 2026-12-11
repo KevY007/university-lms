@@ -70,7 +70,7 @@ function HighlightText({ text, query }: { text: string; query: string }) {
     <>
       {parts.map((part, i) =>
         part.toLowerCase() === query.toLowerCase() ? (
-          <mark key={i} className="bg-yellow-300 dark:bg-yellow-600/70 text-yellow-900 dark:text-yellow-100 rounded-sm px-0.5 not-italic">
+          <mark key={i} className="bg-yellow-300  text-yellow-900  rounded-sm px-0.5 not-italic">
             {part}
           </mark>
         ) : (
@@ -112,8 +112,8 @@ function normalizeRole(role: string | null): string | null {
 
 function avatarBg(email: string | null, role: string | null) {
   const r = normalizeRole(role);
-  if (r === "Faculty") return "bg-blue-500 dark:bg-blue-600";
-  if (r === "Admin") return "bg-red-500 dark:bg-red-600";
+  if (r === "Faculty") return "bg-blue-500 ";
+  if (r === "Admin") return "bg-red-500 ";
   const colors = ["bg-violet-500","bg-emerald-500","bg-amber-500","bg-pink-500","bg-cyan-500","bg-orange-500"];
   const hash = (email ?? "").split("").reduce((a, c) => a + c.charCodeAt(0), 0);
   return colors[hash % colors.length];
@@ -123,9 +123,9 @@ function rolePill(role: string | null) {
   const r = normalizeRole(role);
   if (!r) return null;
   const s: Record<string, string> = {
-    Admin:   "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300",
-    Faculty: "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300",
-    Student: "bg-gray-100 text-gray-500 dark:bg-slate-700 dark:text-slate-400",
+    Admin:   "bg-red-100 text-red-700  ",
+    Faculty: "bg-blue-100 text-blue-700  ",
+    Student: "bg-gray-100 text-gray-500  ",
   };
   return (
     <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold ${s[r] ?? s.Student}`}>
@@ -146,7 +146,7 @@ function TypingDots() {
   return (
     <span className="inline-flex items-center gap-0.5 ml-1">
       {[0,1,2].map(i => (
-        <span key={i} className="w-1.5 h-1.5 rounded-full bg-gray-400 dark:bg-slate-500 animate-bounce"
+        <span key={i} className="w-1.5 h-1.5 rounded-full bg-gray-400  animate-pulse"
           style={{ animationDelay: `${i * 0.15}s`, animationDuration: "0.9s" }} />
       ))}
     </span>
@@ -189,11 +189,11 @@ function VideoNotePlayer({ url, isOwn }: { url: string; isOwn: boolean }) {
 
   const ringColor = isOwn
     ? "rgba(165,180,252,0.9)"   // indigo-300
-    : "rgba(99,102,241,0.85)";  // indigo-500
+    : "rgba(47,93,74,0.85)";  // indigo-500
 
   const glowColor = isOwn
-    ? "rgba(99,102,241,0.45)"
-    : "rgba(79,70,229,0.5)";
+    ? "rgba(47,93,74,0.45)"
+    : "rgba(47,93,74,0.5)";
 
   const SIZE = 172;
   const R = (SIZE / 2) - 5;
@@ -245,7 +245,7 @@ function VideoNotePlayer({ url, isOwn }: { url: string; isOwn: boolean }) {
             top: 6, left: 6,
             borderRadius: "50%",
             objectFit: "cover",
-            background: "#0f172a",
+            background: "#0e1f1a",
             boxShadow: `0 0 0 2px rgba(15,23,42,0.8), 0 12px 32px ${glowColor}`,
           }}
         />
@@ -272,7 +272,7 @@ function VideoNotePlayer({ url, isOwn }: { url: string; isOwn: boolean }) {
                 boxShadow: "0 4px 16px rgba(0,0,0,0.35)",
               }}
             >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill={isOwn ? "#4f46e5" : "#3730a3"}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill={isOwn ? "#2f5d4a" : "#628f74"}>
                 <path d="M8 5v14l11-7z"/>
               </svg>
             </div>
@@ -315,7 +315,7 @@ function VideoNotePlayer({ url, isOwn }: { url: string; isOwn: boolean }) {
 
       {/* Label */}
       <div className="flex items-center gap-1.5 mt-1.5">
-        <span className="text-[10px] font-medium text-gray-400 dark:text-slate-500 tracking-wide">
+        <span className="text-[10px] font-medium text-gray-500  tracking-wide">
           Video note
         </span>
       </div>
@@ -357,7 +357,7 @@ function FileAttachment({ msg, isOwn }: { msg: ChatMessage; isOwn: boolean }) {
             ))}
           </div>
           <audio controls src={url} className="w-full h-7"
-            style={{ accentColor: isOwn ? "#a5b4fc" : "#6366f1", colorScheme: "dark" }} />
+            style={{ accentColor: isOwn ? "#92b39d" : "#3f7358" }} />
         </div>
       </div>
     );
@@ -377,7 +377,7 @@ function FileAttachment({ msg, isOwn }: { msg: ChatMessage; isOwn: boolean }) {
           alt={name}
           className="max-w-full sm:max-w-xs max-h-60 rounded-xl object-cover shadow-md cursor-pointer hover:opacity-95 transition-opacity"
         />
-        <p className={`text-[11px] mt-1 ${isOwn ? "text-indigo-200" : "text-gray-400 dark:text-slate-500"}`}>{name}</p>
+        <p className={`text-[11px] mt-1 ${isOwn ? "text-indigo-200" : "text-gray-500 "}`}>{name}</p>
       </a>
     );
   }
@@ -386,18 +386,18 @@ function FileAttachment({ msg, isOwn }: { msg: ChatMessage; isOwn: boolean }) {
   const ext = name.split(".").pop()?.toUpperCase() ?? "FILE";
 
   const extMeta: Record<string, { bg: string; fg: string; gradient: string }> = {
-    PDF:  { bg: "#fee2e2", fg: "#b91c1c", gradient: "linear-gradient(135deg,#ef4444,#dc2626)" },
-    DOCX: { bg: "#dbeafe", fg: "#1d4ed8", gradient: "linear-gradient(135deg,#3b82f6,#2563eb)" },
-    DOC:  { bg: "#dbeafe", fg: "#1d4ed8", gradient: "linear-gradient(135deg,#3b82f6,#2563eb)" },
-    XLSX: { bg: "#dcfce7", fg: "#15803d", gradient: "linear-gradient(135deg,#22c55e,#16a34a)" },
-    XLS:  { bg: "#dcfce7", fg: "#15803d", gradient: "linear-gradient(135deg,#22c55e,#16a34a)" },
-    PPTX: { bg: "#ffedd5", fg: "#c2410c", gradient: "linear-gradient(135deg,#f97316,#ea580c)" },
-    PPT:  { bg: "#ffedd5", fg: "#c2410c", gradient: "linear-gradient(135deg,#f97316,#ea580c)" },
-    ZIP:  { bg: "#fef9c3", fg: "#a16207", gradient: "linear-gradient(135deg,#eab308,#ca8a04)" },
-    TXT:  { bg: "#f3f4f6", fg: "#374151", gradient: "linear-gradient(135deg,#6b7280,#4b5563)" },
-    MP4:  { bg: "#ede9fe", fg: "#6d28d9", gradient: "linear-gradient(135deg,#8b5cf6,#7c3aed)" },
+    PDF:  { bg: "#fbefea", fg: "#9a432e", gradient: "#9a432e" },
+    DOCX: { bg: "#dbe7de", fg: "#264c3d", gradient: "#3f7358" },
+    DOC:  { bg: "#dbe7de", fg: "#264c3d", gradient: "#3f7358" },
+    XLSX: { bg: "#f3f5e6", fg: "#5c6c1f", gradient: "#5c6c1f" },
+    XLS:  { bg: "#f3f5e6", fg: "#5c6c1f", gradient: "#5c6c1f" },
+    PPTX: { bg: "#fbf0e3", fg: "#9a432e", gradient: "#c97d3a" },
+    PPT:  { bg: "#fbf0e3", fg: "#9a432e", gradient: "#c97d3a" },
+    ZIP:  { bg: "#fbf4dc", fg: "#935122", gradient: "#cf9f27" },
+    TXT:  { bg: "#f4ecdc", fg: "#2f5d4a", gradient: "#7a684f" },
+    MP4:  { bg: "#dbe7de", fg: "#628f74", gradient: "#92b39d" },
   };
-  const meta = extMeta[ext] ?? { bg: "#e0e7ff", fg: "#3730a3", gradient: "linear-gradient(135deg,#6366f1,#4f46e5)" };
+  const meta = extMeta[ext] ?? { bg: "#eef3ee", fg: "#628f74", gradient: "#3f7358" };
 
   const handleDownload = async (e: React.MouseEvent) => {
     e.preventDefault();
@@ -428,7 +428,7 @@ function FileAttachment({ msg, isOwn }: { msg: ChatMessage; isOwn: boolean }) {
       className={`group flex items-center gap-2.5 w-full text-left rounded-2xl overflow-hidden transition-all duration-200 active:scale-[0.98] px-3 py-2.5 ${
         isOwn
           ? "bg-white/15 border border-white/20 hover:bg-white/20"
-          : "bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 hover:border-indigo-300 dark:hover:border-indigo-600 shadow-sm hover:shadow"
+          : "bg-white  border border-slate-200  hover:border-indigo-300  shadow-sm hover:shadow"
       }`}
     >
       {/* File type icon — gradient pill */}
@@ -448,14 +448,14 @@ function FileAttachment({ msg, isOwn }: { msg: ChatMessage; isOwn: boolean }) {
       {/* File info */}
       <div className="flex-1 min-w-0 overflow-hidden">
         <p className={`text-[13px] font-semibold truncate leading-snug ${
-          isOwn ? "text-white" : "text-slate-800 dark:text-slate-100"
+          isOwn ? "text-white" : "text-slate-800 "
         }`}>
           {baseName}
         </p>
         <p className={`text-[11px] mt-0.5 flex items-center gap-1 ${
-          isOwn ? "text-white/60" : "text-slate-400 dark:text-slate-500"
+          isOwn ? "text-white/60" : "text-slate-500 "
         }`}>
-          <span className={`font-semibold ${isOwn ? "text-white/80" : "text-indigo-500 dark:text-indigo-400"}`}>
+          <span className={`font-semibold ${isOwn ? "text-white/80" : "text-indigo-500 "}`}>
             .{ext.toLowerCase()}
           </span>
           <span>· tap to download</span>
@@ -466,7 +466,7 @@ function FileAttachment({ msg, isOwn }: { msg: ChatMessage; isOwn: boolean }) {
       <div className={`shrink-0 w-7 h-7 rounded-lg flex items-center justify-center transition-transform duration-150 group-hover:scale-110 group-hover:translate-y-0.5 ${
         isOwn
           ? "bg-white/20 text-white"
-          : "bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400"
+          : "bg-slate-100  text-slate-500 "
       }`}>
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
           <path d="M12 5v14M5 12l7 7 7-7"/>
@@ -488,20 +488,20 @@ function PollCard({ poll, currentUser, onVote, onClose }: {
   const hasVoted = poll.user_voted_option !== null;
 
   return (
-    <div className="rounded-2xl border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-800 shadow-sm overflow-hidden">
-      <div className="bg-gradient-to-r from-indigo-50 to-violet-50 dark:from-indigo-950/60 dark:to-violet-950/60 px-4 py-3 border-b border-indigo-100 dark:border-indigo-800">
+    <div className="rounded-2xl border border-indigo-200  bg-white  shadow-sm overflow-hidden">
+      <div className="bg-indigo-50   px-4 py-3 border-b border-indigo-100 ">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-2">
             <span className="text-lg mt-0.5">📊</span>
-            <p className="font-semibold text-gray-800 dark:text-slate-100 text-sm leading-snug">{poll.question}</p>
+            <p className="font-semibold text-gray-800  text-sm leading-snug">{poll.question}</p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             {poll.is_closed
-              ? <span className="text-xs bg-gray-200 dark:bg-slate-700 text-gray-500 dark:text-slate-400 px-2.5 py-1 rounded-full font-medium">Closed</span>
-              : <span className="text-xs bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-400 px-2.5 py-1 rounded-full font-medium">Open</span>
+              ? <span className="text-xs bg-gray-200  text-gray-500  px-2.5 py-1 rounded-full font-medium">Closed</span>
+              : <span className="text-xs bg-green-100  text-green-700  px-2.5 py-1 rounded-full font-medium">Open</span>
             }
             {canClose && (
-              <button onClick={() => onClose(poll.id)} className="text-xs text-red-500 hover:text-red-700 dark:hover:text-red-400 font-medium hover:underline">
+              <button onClick={() => onClose(poll.id)} className="text-xs text-red-500 hover:text-red-700  font-medium hover:underline">
                 Close
               </button>
             )}
@@ -518,21 +518,21 @@ function PollCard({ poll, currentUser, onVote, onClose }: {
           return (
             <button key={opt.id} disabled={!canVote} onClick={() => canVote && onVote(poll.id, opt.id)}
               className={`w-full text-left rounded-xl px-4 py-3 relative overflow-hidden border-2 transition-all duration-200 ${
-                isMyVote ? "border-indigo-400 dark:border-indigo-500 bg-indigo-50 dark:bg-indigo-950/40 shadow-sm"
-                  : canVote ? "border-gray-200 dark:border-slate-600 hover:border-indigo-300 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/20 cursor-pointer"
-                  : "border-gray-100 dark:border-slate-700 bg-gray-50 dark:bg-slate-700/30 cursor-default"
+                isMyVote ? "border-indigo-400  bg-indigo-50  shadow-sm"
+                  : canVote ? "border-gray-200  hover:border-indigo-300 hover:bg-indigo-50/50  cursor-pointer"
+                  : "border-gray-100  bg-gray-50  cursor-default"
               }`}>
-              <div className={`absolute inset-y-0 left-0 transition-all duration-500 rounded-l-xl ${isMyVote ? "bg-indigo-200/60 dark:bg-indigo-700/40" : "bg-gray-200/50 dark:bg-slate-600/30"}`}
+              <div className={`absolute inset-y-0 left-0 transition-all duration-500 rounded-l-xl ${isMyVote ? "bg-indigo-200/60 " : "bg-gray-200/50 "}`}
                 style={{ width: `${pct}%` }} />
               <div className="relative flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  {isMyVote && <span className="text-indigo-500 dark:text-indigo-400 text-sm">✓</span>}
-                  <span className={`text-sm font-medium ${isMyVote ? "text-indigo-800 dark:text-indigo-200" : "text-gray-700 dark:text-slate-200"}`}>
+                  {isMyVote && <span className="text-indigo-500  text-sm">✓</span>}
+                  <span className={`text-sm font-medium ${isMyVote ? "text-indigo-800 " : "text-gray-700 "}`}>
                     {opt.text}
                   </span>
                 </div>
                 {(hasVoted || poll.is_closed) && (
-                  <span className={`text-xs font-bold ${isMyVote ? "text-indigo-600 dark:text-indigo-400" : "text-gray-500 dark:text-slate-400"}`}>{pct}%</span>
+                  <span className={`text-xs font-bold ${isMyVote ? "text-indigo-600 " : "text-gray-500 "}`}>{pct}%</span>
                 )}
               </div>
             </button>
@@ -540,9 +540,9 @@ function PollCard({ poll, currentUser, onVote, onClose }: {
         })}
       </div>
 
-      <div className="px-4 pb-3 text-xs text-gray-400 dark:text-slate-500">
+      <div className="px-4 pb-3 text-xs text-gray-500 ">
         {total} {total === 1 ? "vote" : "votes"}
-        {!hasVoted && !poll.is_closed && <span className="ml-2 text-indigo-400 dark:text-indigo-500">• Tap to vote</span>}
+        {!hasVoted && !poll.is_closed && <span className="ml-2 text-indigo-400 ">• Tap to vote</span>}
       </div>
     </div>
   );
@@ -576,7 +576,7 @@ function MessageBubble({ msg, prevMsg, currentUser, onDelete, onDeleteForMe, onP
   if (msg.is_deleted) {
     return (
       <div className={`flex ${isOwn ? "justify-end" : "justify-start"} px-4 my-1`}>
-        <span className="text-xs text-gray-400 dark:text-slate-500 italic bg-gray-100 dark:bg-slate-700/50 px-3 py-1.5 rounded-full border border-gray-200 dark:border-slate-600">
+        <span className="text-xs text-gray-500  italic bg-gray-100  px-3 py-1.5 rounded-full border border-gray-200 ">
           Message deleted
         </span>
       </div>
@@ -587,11 +587,11 @@ function MessageBubble({ msg, prevMsg, currentUser, onDelete, onDeleteForMe, onP
   if (isSystem) {
     return (
       <div className="flex items-center gap-2 px-4 py-1">
-        <div className="flex-1 h-px bg-gray-200 dark:bg-slate-700" />
-        <span className="text-xs text-gray-400 dark:text-slate-500 bg-gray-100 dark:bg-slate-800 px-3 py-1 rounded-full whitespace-nowrap border border-gray-200 dark:border-slate-700">
+        <div className="flex-1 h-px bg-gray-200 " />
+        <span className="text-xs text-gray-500  bg-gray-100  px-3 py-1 rounded-full whitespace-nowrap border border-gray-200 ">
           {msg.content}
         </span>
-        <div className="flex-1 h-px bg-gray-200 dark:bg-slate-700" />
+        <div className="flex-1 h-px bg-gray-200 " />
       </div>
     );
   }
@@ -600,16 +600,16 @@ function MessageBubble({ msg, prevMsg, currentUser, onDelete, onDeleteForMe, onP
   if (isAnn) {
     return (
       <div className="mx-4 my-2">
-        <div className="rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950/40 dark:to-orange-950/40 border-2 border-amber-200 dark:border-amber-800 p-4 shadow-sm">
+        <div className="rounded-2xl bg-amber-50   border-2 border-amber-200  p-4 shadow-sm">
           <div className="flex items-center gap-2 mb-2">
             <span className="text-lg">📢</span>
-            <span className="text-xs font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider">Announcement</span>
-            <span className="ml-auto text-xs text-amber-500 dark:text-amber-600">{formatTime(msg.created_at)}</span>
+            <span className="text-xs font-bold text-amber-700  uppercase tracking-wider">Announcement</span>
+            <span className="ml-auto text-xs text-amber-500 ">{formatTime(msg.created_at)}</span>
           </div>
-          <p className="text-sm text-amber-900 dark:text-amber-200 font-medium leading-relaxed whitespace-pre-wrap">{msg.content}</p>
+          <p className="text-sm text-amber-900  font-medium leading-relaxed whitespace-pre-wrap">{msg.content}</p>
           <div className="flex items-center gap-1.5 mt-2.5">
             <Avatar email={msg.sender_email} role={msg.sender_role} size="sm" />
-            <span className="text-xs text-amber-600 dark:text-amber-500 font-medium">{msg.sender_email?.split("@")[0]}</span>
+            <span className="text-xs text-amber-600  font-medium">{msg.sender_email?.split("@")[0]}</span>
             {rolePill(msg.sender_role)}
           </div>
         </div>
@@ -630,7 +630,7 @@ function MessageBubble({ msg, prevMsg, currentUser, onDelete, onDeleteForMe, onP
         {/* Sender header */}
         {!isSameGroup && (
           <div className={`flex items-center gap-1.5 mb-1 ${isOwn ? "flex-row-reverse" : "flex-row"}`}>
-            <span className="text-xs font-semibold text-gray-700 dark:text-slate-200">
+            <span className="text-xs font-semibold text-gray-700 ">
               {isOwn ? "You" : msg.sender_email?.split("@")[0] ?? "Unknown"}
             </span>
             {rolePill(msg.sender_role)}
@@ -642,18 +642,18 @@ function MessageBubble({ msg, prevMsg, currentUser, onDelete, onDeleteForMe, onP
           {/* Action toolbar — always visible on mobile, hover-only on desktop */}
           <div className={`flex items-center gap-0.5 mb-1 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity ${isOwn ? "order-first" : "order-last"}`}>
             <button onClick={() => onReply(msg.id, msg.sender_email ?? "?")}
-              className="w-7 h-7 flex items-center justify-center rounded-full bg-white dark:bg-slate-700 shadow border border-gray-200 dark:border-slate-600 text-gray-400 dark:text-slate-400 hover:text-indigo-500 hover:border-indigo-300 transition-colors text-xs"
+              className="w-7 h-7 flex items-center justify-center rounded-full bg-white  shadow border border-gray-200  text-gray-500  hover:text-indigo-500 hover:border-indigo-300 transition-colors text-xs"
               title="Reply">↩</button>
             {canMod && (
               <button onClick={() => onPin(msg.id)}
-                className="w-7 h-7 flex items-center justify-center rounded-full bg-white dark:bg-slate-700 shadow border border-gray-200 dark:border-slate-600 text-gray-400 dark:text-slate-400 hover:text-amber-500 hover:border-amber-300 transition-colors text-xs"
+                className="w-7 h-7 flex items-center justify-center rounded-full bg-white  shadow border border-gray-200  text-gray-500  hover:text-amber-500 hover:border-amber-300 transition-colors text-xs"
                 title={msg.is_pinned ? "Unpin" : "Pin"}>📌</button>
             )}
             {/* Delete button */}
             <div className="relative">
               <button
                 onClick={() => setDeleteMenuOpen(true)}
-                className="w-7 h-7 flex items-center justify-center rounded-full bg-white dark:bg-slate-700 shadow border border-gray-200 dark:border-slate-600 text-gray-400 dark:text-slate-400 hover:text-red-500 hover:border-red-300 transition-colors"
+                className="w-7 h-7 flex items-center justify-center rounded-full bg-white  shadow border border-gray-200  text-gray-500  hover:text-red-500 hover:border-red-300 transition-colors"
                 title="Delete"
               >
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
@@ -667,7 +667,7 @@ function MessageBubble({ msg, prevMsg, currentUser, onDelete, onDeleteForMe, onP
                   onClick={() => setDeleteMenuOpen(false)}>
                   <div
                     className="w-full max-w-[320px] rounded-2xl overflow-hidden shadow-2xl"
-                    style={{ background: "#1f2c34" }}
+                    style={{ background: "#1f3d32" }}
                     onClick={e => e.stopPropagation()}
                   >
                     {/* Title */}
@@ -681,7 +681,7 @@ function MessageBubble({ msg, prevMsg, currentUser, onDelete, onDeleteForMe, onP
                     <button
                       onClick={() => { onDelete(msg.id); setDeleteMenuOpen(false); }}
                       className="w-full text-left px-6 py-4 text-sm font-medium transition-colors"
-                      style={{ color: "#00a884" }}
+                      style={{ color: "#3f7358" }}
                       onMouseOver={e => (e.currentTarget.style.background = "rgba(255,255,255,0.05)")}
                       onMouseOut={e => (e.currentTarget.style.background = "transparent")}
                     >
@@ -693,7 +693,7 @@ function MessageBubble({ msg, prevMsg, currentUser, onDelete, onDeleteForMe, onP
                     <button
                       onClick={() => { onDeleteForMe(msg.id); setDeleteMenuOpen(false); }}
                       className="w-full text-left px-6 py-4 text-sm font-medium transition-colors"
-                      style={{ color: "#00a884" }}
+                      style={{ color: "#3f7358" }}
                       onMouseOver={e => (e.currentTarget.style.background = "rgba(255,255,255,0.05)")}
                       onMouseOut={e => (e.currentTarget.style.background = "transparent")}
                     >
@@ -705,7 +705,7 @@ function MessageBubble({ msg, prevMsg, currentUser, onDelete, onDeleteForMe, onP
                     <button
                       onClick={() => setDeleteMenuOpen(false)}
                       className="w-full text-left px-6 py-4 text-sm font-medium transition-colors"
-                      style={{ color: "#8696a0" }}
+                      style={{ color: "#a8956f" }}
                       onMouseOver={e => (e.currentTarget.style.background = "rgba(255,255,255,0.05)")}
                       onMouseOut={e => (e.currentTarget.style.background = "transparent")}
                     >
@@ -722,27 +722,27 @@ function MessageBubble({ msg, prevMsg, currentUser, onDelete, onDeleteForMe, onP
             ? "rounded-2xl"
             : `px-4 py-2.5 rounded-2xl shadow-sm ${
                 isOwn
-                  ? "bg-indigo-600 dark:bg-indigo-700 text-white rounded-tr-sm"
-                  : "bg-white dark:bg-slate-700 border border-gray-200 dark:border-slate-600 text-gray-800 dark:text-slate-100 rounded-tl-sm"
+                  ? "bg-indigo-600  text-white rounded-tr-sm"
+                  : "bg-white  border border-gray-200  text-gray-800  rounded-tl-sm"
               } ${isSameGroup && isOwn ? "rounded-tr-2xl" : ""} ${isSameGroup && !isOwn ? "rounded-tl-2xl" : ""}`
           }`}>
             {/* Quoted reply preview */}
             {msg.parent_preview && (
               <div className={`mb-2 px-2.5 py-1.5 rounded-lg border-l-2 text-xs ${
                 isOwn
-                  ? "border-indigo-300 dark:border-indigo-400 bg-indigo-500/30 dark:bg-indigo-600/30"
-                  : "border-indigo-400 dark:border-indigo-500 bg-gray-100 dark:bg-slate-600/50"
+                  ? "border-indigo-300  bg-indigo-500/30 "
+                  : "border-indigo-400  bg-gray-100 "
               }`}>
                 {msg.parent_preview.is_deleted ? (
-                  <p className={`italic ${isOwn ? "text-indigo-200" : "text-gray-400 dark:text-slate-500"}`}>
+                  <p className={`italic ${isOwn ? "text-indigo-200" : "text-gray-500 "}`}>
                     Original message deleted
                   </p>
                 ) : (
                   <>
-                    <p className={`font-semibold mb-0.5 truncate ${isOwn ? "text-indigo-200" : "text-indigo-600 dark:text-indigo-400"}`}>
+                    <p className={`font-semibold mb-0.5 truncate ${isOwn ? "text-indigo-200" : "text-indigo-600 "}`}>
                       {msg.parent_preview.sender_email?.split("@")[0] ?? "Unknown"}
                     </p>
-                    <p className={`truncate leading-relaxed ${isOwn ? "text-indigo-100 opacity-90" : "text-gray-600 dark:text-slate-400"}`}>
+                    <p className={`truncate leading-relaxed ${isOwn ? "text-indigo-100 opacity-90" : "text-gray-600 "}`}>
                       {msg.parent_preview.message_type === "file"
                         ? `📎 ${msg.parent_preview.upload_name ?? "File attachment"}`
                         : msg.parent_preview.content ?? ""}
@@ -763,7 +763,7 @@ function MessageBubble({ msg, prevMsg, currentUser, onDelete, onDeleteForMe, onP
         </div>
 
         {/* Timestamp */}
-        <span className={`text-[10px] text-gray-400 dark:text-slate-500 mt-0.5 transition-opacity ${hover ? "opacity-100" : "sm:opacity-0"}`}>
+        <span className={`text-[10px] text-gray-500  mt-0.5 transition-opacity ${hover ? "opacity-100" : "sm:opacity-0"}`}>
           {formatTime(msg.created_at)}
         </span>
       </div>
@@ -1122,32 +1122,32 @@ export default function ChatroomPage() {
 
   // ── Render ─────────────────────────────────────────────────────────────────────
   return (
-    <div className="fixed inset-x-0 top-14 bottom-0 xl:left-60 flex bg-gray-50 dark:bg-slate-900 overflow-hidden z-[60]">
+    <div className="fixed inset-x-0 top-14 bottom-0 xl:left-60 flex bg-gray-50  overflow-hidden z-[60]">
       <div className="flex flex-col flex-1 min-w-0">
 
         {/* ── Header ─────────────────────────────────────────────────────────── */}
-        <div className="bg-white dark:bg-slate-900 border-b border-gray-100 dark:border-slate-700 shadow-sm">
+        <div className="bg-white  border-b border-gray-100  shadow-sm">
           {/* Title row */}
           <div className="flex items-center px-3 py-2.5 gap-2">
             {/* Back */}
             <button onClick={() => router.push(`/courses/${courseId}`)}
-              className="w-8 h-8 flex items-center justify-center rounded-full bg-gray-100 dark:bg-slate-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 text-gray-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors shrink-0">
+              className="w-8 h-8 flex items-center justify-center rounded-full bg-gray-100  hover:bg-indigo-100  text-gray-500  hover:text-indigo-600  transition-colors shrink-0">
               ←
             </button>
 
             {/* Title + status */}
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-1.5 min-w-0">
-                <h1 className="font-bold text-gray-900 dark:text-slate-100 text-sm sm:text-base truncate">Course Chatroom</h1>
+                <h1 className="font-bold text-gray-900  text-sm sm:text-base truncate">Course Chatroom</h1>
                 <div className={`w-2 h-2 rounded-full shrink-0 ${statusDot}`} />
               </div>
-              <span className="text-xs text-gray-400 dark:text-slate-500 flex items-center gap-1 flex-wrap">
+              <span className="text-xs text-gray-500  flex items-center gap-1 flex-wrap">
                 <span className="flex items-center gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-green-500 inline-block" />
                   {onlineCount} online
                 </span>
                 {pinnedMsgs.length > 0 && (
-                  <button onClick={() => setActiveTab("pinned")} className="text-amber-500 hover:text-amber-600 dark:hover:text-amber-400">
+                  <button onClick={() => setActiveTab("pinned")} className="text-amber-500 hover:text-amber-600 ">
                     📌 {pinnedMsgs.length} pinned
                   </button>
                 )}
@@ -1161,8 +1161,8 @@ export default function ChatroomPage() {
                 searchQuery
                   ? "bg-indigo-600 text-white"
                   : searchOpen
-                  ? "bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400"
-                  : "bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 hover:text-indigo-500"
+                  ? "bg-indigo-100  text-indigo-600 "
+                  : "bg-gray-100  text-gray-500  hover:bg-indigo-100  hover:text-indigo-500"
               }`}
               title="Search messages"
             >
@@ -1179,10 +1179,10 @@ export default function ChatroomPage() {
               {/* Input */}
               <div className={`flex-1 flex items-center gap-2 rounded-xl border px-3 py-1.5 transition-all ${
                 searchQuery
-                  ? "border-indigo-400 dark:border-indigo-600 bg-indigo-50 dark:bg-indigo-950/30"
-                  : "border-gray-200 dark:border-slate-600 bg-gray-50 dark:bg-slate-800"
+                  ? "border-indigo-400  bg-indigo-50 "
+                  : "border-gray-200  bg-gray-50 "
               }`}>
-                <svg className="w-3.5 h-3.5 text-gray-400 dark:text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg className="w-3.5 h-3.5 text-gray-500  shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                 </svg>
                 <input
@@ -1192,10 +1192,10 @@ export default function ChatroomPage() {
                   autoFocus
                   onChange={e => setSearchInput(e.target.value)}
                   onKeyDown={e => { if (e.key === "Enter") triggerSearch(searchInput); if (e.key === "Escape") clearSearch(); }}
-                  className="flex-1 text-sm bg-transparent text-gray-800 dark:text-slate-100 placeholder:text-gray-400 dark:placeholder:text-slate-500 focus:outline-none"
+                  className="flex-1 text-sm bg-transparent text-gray-800  placeholder:text-gray-500  focus:outline-none"
                 />
                 {searchInput && (
-                  <button onClick={clearSearch} className="text-gray-400 dark:text-slate-500 hover:text-gray-600 dark:hover:text-slate-300 shrink-0 text-xs">✕</button>
+                  <button onClick={clearSearch} className="text-gray-500  hover:text-gray-600  shrink-0 text-xs">✕</button>
                 )}
               </div>
 
@@ -1217,10 +1217,10 @@ export default function ChatroomPage() {
                       setSearchIdx(prev);
                       scrollToResult(prev, searchResultIds);
                     }}
-                    className="w-7 h-7 flex items-center justify-center rounded-lg bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-200 dark:hover:bg-indigo-800/60 transition-colors text-xs font-bold"
+                    className="w-7 h-7 flex items-center justify-center rounded-lg bg-indigo-100  text-indigo-600  hover:bg-indigo-200  transition-colors text-xs font-bold"
                     title="Previous result"
                   >↑</button>
-                  <span className="text-[10px] text-gray-500 dark:text-slate-400 font-medium min-w-[32px] text-center">
+                  <span className="text-[10px] text-gray-500  font-medium min-w-[32px] text-center">
                     {searchIdx + 1}/{searchResultIds.length}
                   </span>
                   <button
@@ -1229,7 +1229,7 @@ export default function ChatroomPage() {
                       setSearchIdx(next);
                       scrollToResult(next, searchResultIds);
                     }}
-                    className="w-7 h-7 flex items-center justify-center rounded-lg bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-200 dark:hover:bg-indigo-800/60 transition-colors text-xs font-bold"
+                    className="w-7 h-7 flex items-center justify-center rounded-lg bg-indigo-100  text-indigo-600  hover:bg-indigo-200  transition-colors text-xs font-bold"
                     title="Next result"
                   >↓</button>
                 </div>
@@ -1238,7 +1238,7 @@ export default function ChatroomPage() {
           )}
 
           {/* Tabs */}
-          <div className="flex border-t border-gray-100 dark:border-slate-700/50">
+          <div className="flex border-t border-gray-100 ">
             {([
               { key: "chat" as Tab, icon: "💬", label: "Chat" },
               { key: "polls" as Tab, icon: "📊", label: polls.length > 0 ? `Polls (${polls.length})` : "Polls" },
@@ -1247,8 +1247,8 @@ export default function ChatroomPage() {
               <button key={key} onClick={() => setActiveTab(key)}
                 className={`flex-1 flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 transition-all ${
                   activeTab === key
-                    ? "border-indigo-500 text-indigo-600 dark:text-indigo-400"
-                    : "border-transparent text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-300 hover:border-gray-300 dark:hover:border-slate-600"
+                    ? "border-indigo-500 text-indigo-600 "
+                    : "border-transparent text-gray-500  hover:text-gray-700  hover:border-gray-300 "
                 }`}>
                 <span>{icon}</span>
                 <span className="truncate">{label}</span>
@@ -1261,11 +1261,11 @@ export default function ChatroomPage() {
         {activeTab === "chat" && (
           <>
             {/* Message list */}
-            <div ref={messagesContainerRef} className="flex-1 overflow-y-auto py-4 bg-gray-50 dark:bg-slate-900">
+            <div ref={messagesContainerRef} className="flex-1 overflow-y-auto py-4 bg-gray-50 ">
               {hasMore && (
                 <div className="flex justify-center mb-3">
                   <button onClick={handleLoadMore} disabled={loadingMore}
-                    className="text-xs text-indigo-500 dark:text-indigo-400 bg-white dark:bg-slate-800 border border-indigo-200 dark:border-indigo-800 rounded-full px-4 py-1.5 shadow-sm hover:shadow transition-all disabled:opacity-50">
+                    className="text-xs text-indigo-500  bg-white  border border-indigo-200  rounded-full px-4 py-1.5 shadow-sm hover:shadow transition-all disabled:opacity-50">
                     {loadingMore ? "Loading…" : "↑ Load older messages"}
                   </button>
                 </div>
@@ -1273,14 +1273,14 @@ export default function ChatroomPage() {
 
               {messages.length === 0 && (
                 <div className="flex flex-col items-center justify-center h-64 gap-3">
-                  <div className="w-16 h-16 rounded-full bg-indigo-100 dark:bg-indigo-900/40 flex items-center justify-center">
-                    <svg className="w-8 h-8 text-indigo-400 dark:text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <div className="w-16 h-16 rounded-full bg-indigo-100  flex items-center justify-center">
+                    <svg className="w-8 h-8 text-indigo-400 " fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
                     </svg>
                   </div>
                   <div className="text-center">
-                    <p className="font-semibold text-gray-700 dark:text-slate-300">No messages yet</p>
-                    <p className="text-sm text-gray-400 dark:text-slate-500 mt-1">Be the first to start the conversation!</p>
+                    <p className="font-semibold text-gray-700 ">No messages yet</p>
+                    <p className="text-sm text-gray-500  mt-1">Be the first to start the conversation!</p>
                   </div>
                 </div>
               )}
@@ -1289,15 +1289,15 @@ export default function ChatroomPage() {
               {searchQuery && !searchLoading && (
                 <div className="flex justify-center mb-3">
                   {searchResultIds.length === 0 ? (
-                    <div className="flex items-center gap-2 px-4 py-2 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl text-xs text-amber-700 dark:text-amber-400">
+                    <div className="flex items-center gap-2 px-4 py-2 bg-amber-50  border border-amber-200  rounded-xl text-xs text-amber-700 ">
                       <svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                       No messages found for <strong>&ldquo;{searchQuery}&rdquo;</strong>
                     </div>
                   ) : (
-                    <div className="flex items-center gap-2 px-4 py-1.5 bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 rounded-xl text-xs text-indigo-700 dark:text-indigo-300">
+                    <div className="flex items-center gap-2 px-4 py-1.5 bg-indigo-50  border border-indigo-200  rounded-xl text-xs text-indigo-700 ">
                       <svg className="w-3 h-3 shrink-0 text-indigo-500" fill="currentColor" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
                       <span><strong>{searchResultIds.length}</strong> result{searchResultIds.length !== 1 ? "s" : ""} for &ldquo;{searchQuery}&rdquo;</span>
-                      <button onClick={clearSearch} className="ml-1 text-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-300 font-bold">✕ Clear</button>
+                      <button onClick={clearSearch} className="ml-1 text-indigo-400 hover:text-indigo-600  font-bold">✕ Clear</button>
                     </div>
                   )}
                 </div>
@@ -1311,14 +1311,14 @@ export default function ChatroomPage() {
                   : false;
                 const isCurrentResult = searchResultIds[searchIdx] === msg.id;
                 return (
-                  <div key={msg.id} className={isCurrentResult ? "ring-2 ring-indigo-400/40 dark:ring-indigo-500/40 rounded-2xl mx-2 transition-all" : ""}>
+                  <div key={msg.id} className={isCurrentResult ? "ring-2 ring-indigo-400/40  rounded-2xl mx-2 transition-all" : ""}>
                     {showDate && (
                       <div className="flex items-center gap-3 px-4 py-3">
-                        <div className="flex-1 h-px bg-gray-200 dark:bg-slate-700" />
-                        <span className="text-xs text-gray-400 dark:text-slate-500 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-full px-3 py-1 shadow-sm">
+                        <div className="flex-1 h-px bg-gray-200 " />
+                        <span className="text-xs text-gray-500  bg-white  border border-gray-200  rounded-full px-3 py-1 shadow-sm">
                           {formatDate(msg.created_at)}
                         </span>
-                        <div className="flex-1 h-px bg-gray-200 dark:bg-slate-700" />
+                        <div className="flex-1 h-px bg-gray-200 " />
                       </div>
                     )}
                     <MessageBubble msg={msg} prevMsg={prev} currentUser={currentUser}
@@ -1341,13 +1341,13 @@ export default function ChatroomPage() {
                     <div className="flex items-center gap-2">
                       <div className="flex -space-x-1.5">
                         {otherTypingList.slice(0, 3).map(name => (
-                          <div key={name} className="w-6 h-6 rounded-full bg-gray-300 dark:bg-slate-600 border-2 border-white dark:border-slate-900 flex items-center justify-center text-[9px] font-bold text-gray-600 dark:text-slate-300">
+                          <div key={name} className="w-6 h-6 rounded-full bg-gray-300  border-2 border-white  flex items-center justify-center text-[9px] font-bold text-gray-600 ">
                             {name[0]?.toUpperCase()}
                           </div>
                         ))}
                       </div>
-                      <div className="bg-white dark:bg-slate-700 border border-gray-200 dark:border-slate-600 rounded-2xl rounded-tl-sm px-3 py-2 shadow-sm">
-                        <div className="flex items-center gap-1 text-xs text-gray-500 dark:text-slate-400">
+                      <div className="bg-white  border border-gray-200  rounded-2xl rounded-tl-sm px-3 py-2 shadow-sm">
+                        <div className="flex items-center gap-1 text-xs text-gray-500 ">
                           <span>{otherTypingList.length === 1 ? otherTypingList[0] : `${otherTypingList.length} people`}</span>
                           <TypingDots />
                         </div>
@@ -1356,7 +1356,7 @@ export default function ChatroomPage() {
                   )}
                   {isMeTyping && (
                     <div className="flex justify-end">
-                      <span className="text-[10px] text-gray-400 dark:text-slate-500 flex items-center gap-1">
+                      <span className="text-[10px] text-gray-500  flex items-center gap-1">
                         You are typing <TypingDots />
                       </span>
                     </div>
@@ -1368,13 +1368,13 @@ export default function ChatroomPage() {
 
             {/* Reply banner */}
             {replyTo && (
-              <div className="flex items-center gap-3 px-4 py-2 bg-indigo-50 dark:bg-indigo-950/40 border-t border-indigo-200 dark:border-indigo-800">
-                <div className="w-0.5 h-8 bg-indigo-400 dark:bg-indigo-600 rounded-full shrink-0" />
-                <p className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 flex-1">
+              <div className="flex items-center gap-3 px-4 py-2 bg-indigo-50  border-t border-indigo-200 ">
+                <div className="w-0.5 h-8 bg-indigo-400  rounded-full shrink-0" />
+                <p className="text-xs font-semibold text-indigo-600  flex-1">
                   Replying to {replyTo.email.split("@")[0]}
                 </p>
                 <button onClick={() => setReplyTo(null)}
-                  className="w-6 h-6 flex items-center justify-center rounded-full bg-indigo-200 dark:bg-indigo-800 hover:bg-indigo-300 dark:hover:bg-indigo-700 text-indigo-600 dark:text-indigo-400 text-xs transition-colors">
+                  className="w-6 h-6 flex items-center justify-center rounded-full bg-indigo-200  hover:bg-indigo-300  text-indigo-600  text-xs transition-colors">
                   ✕
                 </button>
               </div>
@@ -1382,22 +1382,22 @@ export default function ChatroomPage() {
 
             {/* File preview */}
             {pendingFile && (
-              <div className="px-4 py-3 bg-white dark:bg-slate-800 border-t border-gray-100 dark:border-slate-700">
-                <div className="flex items-start gap-3 p-3 rounded-xl bg-gray-50 dark:bg-slate-700/50 border border-gray-200 dark:border-slate-600">
+              <div className="px-4 py-3 bg-white  border-t border-gray-100 ">
+                <div className="flex items-start gap-3 p-3 rounded-xl bg-gray-50  border border-gray-200 ">
                   {pendingFile.previewUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={pendingFile.previewUrl} alt="preview" className="w-16 h-16 rounded-lg object-cover shrink-0" />
                   ) : (
-                    <div className="w-16 h-16 rounded-lg bg-indigo-100 dark:bg-indigo-900/40 flex items-center justify-center shrink-0">
-                      <svg className="w-7 h-7 text-indigo-500 dark:text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <div className="w-16 h-16 rounded-lg bg-indigo-100  flex items-center justify-center shrink-0">
+                      <svg className="w-7 h-7 text-indigo-500 " fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                       </svg>
                     </div>
                   )}
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-gray-800 dark:text-slate-100 truncate">{pendingFile.file.name}</p>
-                    <p className="text-xs text-gray-400 dark:text-slate-500 mt-0.5">{FileSize(pendingFile.file.size)}</p>
-                    {pendingFile.error && <p className="text-xs text-red-500 dark:text-red-400 mt-1">{pendingFile.error}</p>}
+                    <p className="text-sm font-semibold text-gray-800  truncate">{pendingFile.file.name}</p>
+                    <p className="text-xs text-gray-500  mt-0.5">{FileSize(pendingFile.file.size)}</p>
+                    {pendingFile.error && <p className="text-xs text-red-500  mt-1">{pendingFile.error}</p>}
                     <div className="flex gap-2 mt-2">
                       <button onClick={sendFile} disabled={pendingFile.uploading}
                         className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5">
@@ -1408,7 +1408,7 @@ export default function ChatroomPage() {
                         )}
                       </button>
                       <button onClick={cancelFile} disabled={pendingFile.uploading}
-                        className="px-3 py-1.5 border border-gray-200 dark:border-slate-600 text-gray-600 dark:text-slate-300 text-xs rounded-lg hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors disabled:opacity-50">
+                        className="px-3 py-1.5 border border-gray-200  text-gray-600  text-xs rounded-lg hover:bg-gray-50  transition-colors disabled:opacity-50">
                         Cancel
                       </button>
                     </div>
@@ -1418,20 +1418,20 @@ export default function ChatroomPage() {
             )}
 
             {/* Input area */}
-            <div className="bg-white dark:bg-slate-900 border-t border-gray-100 dark:border-slate-700 px-4 pt-2.5 pb-3">
+            <div className="bg-white  border-t border-gray-100  px-4 pt-2.5 pb-3">
               {/* Announcement toggle — moderators only */}
               {canModerate && (
                 <div className="flex items-center gap-2 mb-2">
                   <button onClick={() => setIsAnnouncement(v => !v)}
                     className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all ${
                       isAnnouncement
-                        ? "bg-amber-50 dark:bg-amber-900/30 border-amber-400 dark:border-amber-700 text-amber-700 dark:text-amber-400"
-                        : "border-gray-200 dark:border-slate-700 text-gray-400 dark:text-slate-500 hover:border-amber-300 dark:hover:border-amber-700 hover:text-amber-600 dark:hover:text-amber-500"
+                        ? "bg-amber-50  border-amber-400  text-amber-700 "
+                        : "border-gray-200  text-gray-500  hover:border-amber-300  hover:text-amber-600 "
                     }`}>
                     📢 {isAnnouncement ? "Announcement ON" : "Announce"}
                   </button>
                   {isAnnouncement && (
-                    <span className="text-[11px] text-amber-500 dark:text-amber-600">Broadcasts to all</span>
+                    <span className="text-[11px] text-amber-500 ">Broadcasts to all</span>
                   )}
                 </div>
               )}
@@ -1440,11 +1440,11 @@ export default function ChatroomPage() {
               {(voiceRecording || videoRecording) && (
                 <div className={`flex items-center gap-3 mb-2 px-3 py-2 rounded-xl border ${
                   voiceRecording
-                    ? "bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-800"
-                    : "bg-violet-50 dark:bg-violet-950/30 border-violet-200 dark:border-violet-800"
+                    ? "bg-red-50  border-red-200 "
+                    : "bg-violet-50  border-violet-200 "
                 }`}>
                   <span className="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse shrink-0" />
-                  <span className={`text-xs font-bold ${voiceRecording ? "text-red-600 dark:text-red-400" : "text-violet-600 dark:text-violet-400"}`}>
+                  <span className={`text-xs font-bold ${voiceRecording ? "text-red-600 " : "text-violet-600 "}`}>
                     {voiceRecording ? "🎙 Voice" : "📹 Video"} · {fmtSecs(voiceRecording ? voiceSecs : videoSecs)}
                   </span>
                   {/* Animated bars */}
@@ -1465,27 +1465,27 @@ export default function ChatroomPage() {
 
               {/* Uploading media indicator */}
               {mediaUploading && (
-                <div className="flex items-center gap-2 mb-2 px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800">
+                <div className="flex items-center gap-2 mb-2 px-3 py-1.5 rounded-xl bg-indigo-50  border border-indigo-200 ">
                   <svg className="w-3.5 h-3.5 text-indigo-500 animate-spin" fill="none" viewBox="0 0 24 24">
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
                   </svg>
-                  <span className="text-xs font-medium text-indigo-600 dark:text-indigo-400">Sending media…</span>
+                  <span className="text-xs font-medium text-indigo-600 ">Sending media…</span>
                 </div>
               )}
 
               {/* Unified input pill */}
               <div className={`flex items-end gap-0 rounded-2xl border-2 transition-all overflow-hidden ${
                 isAnnouncement
-                  ? "border-amber-400 dark:border-amber-700 bg-amber-50/60 dark:bg-amber-950/20 focus-within:border-amber-500 dark:focus-within:border-amber-600"
-                  : "border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 focus-within:border-indigo-400 dark:focus-within:border-indigo-600 focus-within:bg-white dark:focus-within:bg-slate-800"
+                  ? "border-amber-400  bg-amber-50/60  focus-within:border-amber-500 "
+                  : "border-gray-200  bg-gray-50  focus-within:border-indigo-400  focus-within:bg-white "
               }`}>
                 {/* Attachment button */}
                 <button
                   onClick={() => fileInputRef.current?.click()}
                   disabled={wsStatus !== "open" || voiceRecording || videoRecording}
                   title="Attach file or image"
-                  className="flex items-center justify-center w-10 h-10 shrink-0 text-gray-400 dark:text-slate-500 hover:text-indigo-500 dark:hover:text-indigo-400 disabled:opacity-30 transition-colors ml-1"
+                  className="flex items-center justify-center w-10 h-10 shrink-0 text-gray-500  hover:text-indigo-500  disabled:opacity-30 transition-colors ml-1"
                 >
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
@@ -1506,7 +1506,7 @@ export default function ChatroomPage() {
                     isAnnouncement ? "Type your announcement…" : "Type a message…"
                   }
                   disabled={wsStatus !== "open" || voiceRecording || videoRecording} rows={1}
-                  className="flex-1 px-2 py-2.5 bg-transparent text-sm text-gray-800 dark:text-slate-100 placeholder:text-gray-400 dark:placeholder:text-slate-500 focus:outline-none resize-none disabled:opacity-50 min-w-0"
+                  className="flex-1 px-2 py-2.5 bg-transparent text-sm text-gray-800  placeholder:text-gray-500  focus:outline-none resize-none disabled:opacity-50 min-w-0"
                   style={{ maxHeight: "120px", overflowY: "auto" }}
                 />
 
@@ -1518,7 +1518,7 @@ export default function ChatroomPage() {
                   className={`flex items-center justify-center w-9 h-9 rounded-xl m-0.5 shrink-0 transition-all disabled:opacity-30 ${
                     voiceRecording
                       ? "bg-red-500 text-white animate-pulse shadow-md shadow-red-300"
-                      : "text-gray-400 dark:text-slate-500 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"
+                      : "text-gray-500  hover:text-red-500 hover:bg-red-50 "
                   }`}
                 >
                   <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
@@ -1534,7 +1534,7 @@ export default function ChatroomPage() {
                   className={`flex items-center justify-center w-9 h-9 rounded-xl m-0.5 shrink-0 transition-all disabled:opacity-30 ${
                     videoRecording
                       ? "bg-violet-500 text-white animate-pulse shadow-md shadow-violet-300"
-                      : "text-gray-400 dark:text-slate-500 hover:text-violet-500 hover:bg-violet-50 dark:hover:bg-violet-950/30"
+                      : "text-gray-500  hover:text-violet-500 hover:bg-violet-50 "
                   }`}
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
@@ -1551,7 +1551,7 @@ export default function ChatroomPage() {
                       ? isAnnouncement
                         ? "bg-amber-500 hover:bg-amber-600 text-white shadow-sm hover:scale-105"
                         : "bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm hover:scale-105"
-                      : "bg-gray-200 dark:bg-slate-700 text-gray-400 dark:text-slate-500 cursor-not-allowed"
+                      : "bg-gray-200  text-gray-500  cursor-not-allowed"
                   }`}>
                   <svg className="w-4 h-4 translate-x-px" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
@@ -1559,7 +1559,7 @@ export default function ChatroomPage() {
                 </button>
               </div>
 
-              <p className="text-[10px] text-gray-400 dark:text-slate-600 mt-1.5 text-center">
+              <p className="text-[10px] text-gray-500  mt-1.5 text-center">
                 Enter to send · Shift+Enter new line · 📎 attach · 🎙 voice · 📹 video
               </p>
             </div>
@@ -1568,54 +1568,54 @@ export default function ChatroomPage() {
 
         {/* ═══════════════ POLLS TAB ═══════════════════════════════════════════ */}
         {activeTab === "polls" && (
-          <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4 bg-gray-50 dark:bg-slate-900">
+          <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4 bg-gray-50 ">
             {canModerate && (
               !showPollForm ? (
                 <button onClick={() => setShowPollForm(true)}
-                  className="flex items-center gap-2 w-full px-4 py-3 bg-white dark:bg-slate-800 border-2 border-dashed border-indigo-300 dark:border-indigo-700 rounded-2xl text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/30 hover:border-indigo-400 dark:hover:border-indigo-600 transition-all font-medium text-sm">
-                  <span className="w-8 h-8 rounded-full bg-indigo-100 dark:bg-indigo-900/50 flex items-center justify-center text-lg">+</span>
+                  className="flex items-center gap-2 w-full px-4 py-3 bg-white  border-2 border-dashed border-indigo-300  rounded-2xl text-indigo-600  hover:bg-indigo-50  hover:border-indigo-400  transition-all font-medium text-sm">
+                  <span className="w-8 h-8 rounded-full bg-indigo-100  flex items-center justify-center text-lg">+</span>
                   Create a new poll
                 </button>
               ) : (
-                <div className="bg-white dark:bg-slate-800 rounded-2xl border border-indigo-200 dark:border-indigo-800 shadow-sm overflow-hidden">
-                  <div className="bg-gradient-to-r from-indigo-50 to-violet-50 dark:from-indigo-950/60 dark:to-violet-950/60 px-4 py-3 border-b border-indigo-100 dark:border-indigo-800">
-                    <h3 className="font-bold text-indigo-800 dark:text-indigo-300 text-sm flex items-center gap-2">📊 New Poll</h3>
+                <div className="bg-white  rounded-2xl border border-indigo-200  shadow-sm overflow-hidden">
+                  <div className="bg-indigo-50   px-4 py-3 border-b border-indigo-100 ">
+                    <h3 className="font-bold text-indigo-800  text-sm flex items-center gap-2">📊 New Poll</h3>
                   </div>
                   <div className="p-4 space-y-3">
                     <div>
-                      <label className="text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wide mb-1 block">Question</label>
+                      <label className="text-xs font-semibold text-gray-500  uppercase tracking-wide mb-1 block">Question</label>
                       <input type="text" placeholder="What do you want to ask?" value={newPollQ} onChange={e => setNewPollQ(e.target.value)}
-                        className="w-full border-2 border-gray-200 dark:border-slate-600 focus:border-indigo-400 dark:focus:border-indigo-600 rounded-xl px-3 py-2.5 text-sm focus:outline-none bg-gray-50 dark:bg-slate-700 text-gray-800 dark:text-slate-100 placeholder:text-gray-400 dark:placeholder:text-slate-500 transition-all" />
+                        className="w-full border-2 border-gray-200  focus:border-indigo-400  rounded-xl px-3 py-2.5 text-sm focus:outline-none bg-gray-50  text-gray-800  placeholder:text-gray-500  transition-all" />
                     </div>
                     <div>
-                      <label className="text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wide mb-2 block">Options</label>
+                      <label className="text-xs font-semibold text-gray-500  uppercase tracking-wide mb-2 block">Options</label>
                       <div className="space-y-2">
                         {newPollOpts.map((opt, i) => (
                           <div key={i} className="flex gap-2 items-center">
-                            <span className="w-6 h-6 rounded-full bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400 text-xs flex items-center justify-center font-bold shrink-0">
+                            <span className="w-6 h-6 rounded-full bg-indigo-100  text-indigo-600  text-xs flex items-center justify-center font-bold shrink-0">
                               {String.fromCharCode(65 + i)}
                             </span>
                             <input type="text" placeholder={`Option ${i + 1}`} value={opt}
                               onChange={e => { const n = [...newPollOpts]; n[i] = e.target.value; setNewPollOpts(n); }}
-                              className="flex-1 border-2 border-gray-200 dark:border-slate-600 focus:border-indigo-400 dark:focus:border-indigo-600 rounded-xl px-3 py-2 text-sm focus:outline-none bg-gray-50 dark:bg-slate-700 text-gray-800 dark:text-slate-100 placeholder:text-gray-400 dark:placeholder:text-slate-500 transition-all" />
+                              className="flex-1 border-2 border-gray-200  focus:border-indigo-400  rounded-xl px-3 py-2 text-sm focus:outline-none bg-gray-50  text-gray-800  placeholder:text-gray-500  transition-all" />
                             {newPollOpts.length > 2 && (
                               <button onClick={() => setNewPollOpts(newPollOpts.filter((_, j) => j !== i))}
-                                className="w-7 h-7 flex items-center justify-center rounded-full bg-red-100 dark:bg-red-900/40 hover:bg-red-200 dark:hover:bg-red-800/60 text-red-500 dark:text-red-400 text-sm transition-colors">✕</button>
+                                className="w-7 h-7 flex items-center justify-center rounded-full bg-red-100  hover:bg-red-200  text-red-500  text-sm transition-colors">✕</button>
                             )}
                           </div>
                         ))}
                       </div>
                       {newPollOpts.length < 6 && (
                         <button onClick={() => setNewPollOpts([...newPollOpts, ""])}
-                          className="mt-2 text-xs text-indigo-500 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 flex items-center gap-1 font-medium">
-                          <span className="w-5 h-5 rounded-full border-2 border-indigo-300 dark:border-indigo-600 flex items-center justify-center">+</span>
+                          className="mt-2 text-xs text-indigo-500  hover:text-indigo-700  flex items-center gap-1 font-medium">
+                          <span className="w-5 h-5 rounded-full border-2 border-indigo-300  flex items-center justify-center">+</span>
                           Add option
                         </button>
                       )}
                     </div>
                     <div className="flex gap-2 pt-1">
                       <button onClick={() => { setShowPollForm(false); setNewPollQ(""); setNewPollOpts(["", ""]); }}
-                        className="flex-1 py-2.5 border-2 border-gray-200 dark:border-slate-600 text-gray-600 dark:text-slate-300 rounded-xl text-sm font-medium hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors">
+                        className="flex-1 py-2.5 border-2 border-gray-200  text-gray-600  rounded-xl text-sm font-medium hover:bg-gray-50  transition-colors">
                         Cancel
                       </button>
                       <button onClick={handleCreatePoll}
@@ -1631,10 +1631,10 @@ export default function ChatroomPage() {
 
             {polls.length === 0 && !showPollForm && (
               <div className="flex flex-col items-center justify-center h-52 gap-3">
-                <div className="w-16 h-16 rounded-full bg-indigo-100 dark:bg-indigo-900/40 flex items-center justify-center text-3xl">📊</div>
+                <div className="w-16 h-16 rounded-full bg-indigo-100  flex items-center justify-center text-3xl">📊</div>
                 <div className="text-center">
-                  <p className="font-semibold text-gray-700 dark:text-slate-300">No polls yet</p>
-                  {canModerate && <p className="text-sm text-gray-400 dark:text-slate-500 mt-1">Create a poll to gather feedback</p>}
+                  <p className="font-semibold text-gray-700 ">No polls yet</p>
+                  {canModerate && <p className="text-sm text-gray-500  mt-1">Create a poll to gather feedback</p>}
                 </div>
               </div>
             )}
@@ -1647,13 +1647,13 @@ export default function ChatroomPage() {
 
         {/* ═══════════════ PINNED TAB ══════════════════════════════════════════ */}
         {activeTab === "pinned" && (
-          <div className="flex-1 overflow-y-auto py-4 bg-gray-50 dark:bg-slate-900">
+          <div className="flex-1 overflow-y-auto py-4 bg-gray-50 ">
             {pinnedMsgs.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-52 gap-3">
-                <div className="w-16 h-16 rounded-full bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center text-3xl">📌</div>
+                <div className="w-16 h-16 rounded-full bg-amber-100  flex items-center justify-center text-3xl">📌</div>
                 <div className="text-center">
-                  <p className="font-semibold text-gray-700 dark:text-slate-300">No pinned messages</p>
-                  <p className="text-sm text-gray-400 dark:text-slate-500 mt-1">Hover a message and click 📌 to pin it</p>
+                  <p className="font-semibold text-gray-700 ">No pinned messages</p>
+                  <p className="text-sm text-gray-500  mt-1">Hover a message and click 📌 to pin it</p>
                 </div>
               </div>
             ) : (

@@ -21,7 +21,7 @@ const AsideMenuItem = ({ item, isDropdownList = false, ...props }: Props) => {
   const [isDropdownActive, setIsDropdownActive] = useState(false);
   const router = useRouter();
 
-  const activeClassAddon = !item.color && isLinkActive ? "aside-menu-item-active font-bold" : "";
+  const activeClassAddon = !item.color && isLinkActive ? "aside-menu-item-active" : "";
 
   const pathname = usePathname();
 
@@ -63,7 +63,7 @@ const AsideMenuItem = ({ item, isDropdownList = false, ...props }: Props) => {
     isDropdownList ? "py-3 px-6 text-sm" : "py-3",
     item.color
       ? getButtonColor(item.color, false, true)
-      : `aside-menu-item dark:text-slate-300 dark:hover:text-white`,
+      : `aside-menu-item ${isLinkActive ? "bg-white font-semibold" : ""}`,
   ].join(" ");
 
   // Handle logout button
@@ -98,7 +98,7 @@ const AsideMenuItem = ({ item, isDropdownList = false, ...props }: Props) => {
         <AsideMenuList
           menu={item.menu}
           className={`aside-menu-dropdown ${
-            isDropdownActive ? "block dark:bg-slate-800/50" : "hidden"
+            isDropdownActive ? "block " : "hidden"
           }`}
           onRouteChange={props.onRouteChange}
           isDropdownList

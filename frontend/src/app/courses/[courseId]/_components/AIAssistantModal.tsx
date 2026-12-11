@@ -449,29 +449,29 @@ export default function AIAssistantModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
-      <div className="bg-white dark:bg-slate-800 rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-hidden flex flex-col">
+      <div className="bg-white  rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b dark:border-slate-700">
+        <div className="flex items-center justify-between p-6 border-b ">
           <div className="flex items-center space-x-3">
-            <Icon path={mdiRobotHappy} size={1.5} className="text-blue-600 dark:text-blue-400" />
+            <Icon path={mdiRobotHappy} size={1.5} className="text-blue-600 " />
             <h2 className="text-2xl font-bold">AI Assistant</h2>
           </div>
           <button
             onClick={onClose}
-            className="text-gray-500 hover:text-gray-700 dark:text-slate-400 dark:hover:text-slate-200"
+            className="text-gray-500 hover:text-gray-700  "
           >
             <Icon path={mdiClose} size={1} />
           </button>
         </div>
 
         {/* Tabs */}
-        <div className="flex border-b dark:border-slate-700">
+        <div className="flex border-b ">
           <button
             onClick={() => setActiveTab("quiz")}
             className={`flex-1 py-3 px-6 font-semibold transition-colors ${
               activeTab === "quiz"
-                ? "border-b-2 border-blue-600 text-blue-600 dark:text-blue-400"
-                : "text-gray-600 dark:text-slate-400 hover:text-gray-800 dark:hover:text-slate-200"
+                ? "border-b-2 border-blue-600 text-blue-600 "
+                : "text-gray-600  hover:text-gray-800 "
             }`}
           >
             Quiz Generation
@@ -480,8 +480,8 @@ export default function AIAssistantModal({
             onClick={() => setActiveTab("assignment")}
             className={`flex-1 py-3 px-6 font-semibold transition-colors ${
               activeTab === "assignment"
-                ? "border-b-2 border-blue-600 text-blue-600 dark:text-blue-400"
-                : "text-gray-600 dark:text-slate-400 hover:text-gray-800 dark:hover:text-slate-200"
+                ? "border-b-2 border-blue-600 text-blue-600 "
+                : "text-gray-600  hover:text-gray-800 "
             }`}
           >
             Assignment Generation
@@ -491,8 +491,8 @@ export default function AIAssistantModal({
               onClick={() => setActiveTab("exam")}
               className={`flex-1 py-3 px-6 font-semibold transition-colors ${
                 activeTab === "exam"
-                  ? "border-b-2 border-blue-600 text-blue-600 dark:text-blue-400"
-                  : "text-gray-600 dark:text-slate-400 hover:text-gray-800 dark:hover:text-slate-200"
+                  ? "border-b-2 border-blue-600 text-blue-600 "
+                  : "text-gray-600  hover:text-gray-800 "
               }`}
             >
               Exam Generation
@@ -505,8 +505,8 @@ export default function AIAssistantModal({
           {activeTab === "quiz" ? (
             <div className="space-y-6">
               {/* Info Box */}
-              <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
-                <p className="text-sm text-blue-800 dark:text-blue-200">
+              <div className="bg-blue-50  border border-blue-200  rounded-lg p-4">
+                <p className="text-sm text-blue-800 ">
                   <strong>Note:</strong> Quiz generation requires a PDF file from your course materials. 
                   Select a PDF below and configure the quiz parameters.
                 </p>
@@ -514,10 +514,10 @@ export default function AIAssistantModal({
 
               {pdfMaterials.length === 0 ? (
                 <div className="text-center py-12">
-                  <p className="text-gray-600 dark:text-slate-400">
+                  <p className="text-gray-600 ">
                     No PDF files available in course materials.
                   </p>
-                  <p className="text-sm text-gray-500 dark:text-slate-500 mt-2">
+                  <p className="text-sm text-gray-500  mt-2">
                     Please upload a PDF file to the course timeline first.
                   </p>
                 </div>
@@ -529,7 +529,7 @@ export default function AIAssistantModal({
                     <select
                       value={selectedPdf || ""}
                       onChange={(e) => setSelectedPdf(parseInt(e.target.value))}
-                      className="w-full px-3 py-2 border rounded-md dark:bg-slate-700 dark:border-slate-600"
+                      className="w-full px-3 py-2 border rounded-md  "
                       disabled={isGenerating}
                     >
                       <option value="">-- Select a PDF file --</option>
@@ -551,7 +551,7 @@ export default function AIAssistantModal({
                       value={quizName}
                       onChange={(e) => setQuizName(e.target.value)}
                       placeholder="Defaults to 'Quiz'"
-                      className="w-full px-3 py-2 border rounded-md dark:bg-slate-700 dark:border-slate-600"
+                      className="w-full px-3 py-2 border rounded-md  "
                       disabled={isGenerating}
                     />
                   </div>
@@ -566,7 +566,7 @@ export default function AIAssistantModal({
                       onChange={(e) => setQuizDescription(e.target.value)}
                       placeholder="Brief description of the quiz..."
                       rows={3}
-                      className="w-full px-3 py-2 border rounded-md dark:bg-slate-700 dark:border-slate-600"
+                      className="w-full px-3 py-2 border rounded-md  "
                       disabled={isGenerating}
                     />
                   </div>
@@ -574,10 +574,10 @@ export default function AIAssistantModal({
                   {/* Difficulty Slider */}
                   <div>
                     <label className="block text-sm font-medium mb-2">
-                      Difficulty Level: <span className="font-bold text-blue-600 dark:text-blue-400">{difficulty}</span>
+                      Difficulty Level: <span className="font-bold text-blue-600 ">{difficulty}</span>
                     </label>
                     <div className="flex items-center gap-4">
-                      <span className="text-sm text-gray-600 dark:text-slate-400">Easy</span>
+                      <span className="text-sm text-gray-600 ">Easy</span>
                       <input
                         type="range"
                         min="0"
@@ -591,7 +591,7 @@ export default function AIAssistantModal({
                         className="flex-1"
                         disabled={isGenerating}
                       />
-                      <span className="text-sm text-gray-600 dark:text-slate-400">Hard</span>
+                      <span className="text-sm text-gray-600 ">Hard</span>
                     </div>
                   </div>
 
@@ -606,8 +606,8 @@ export default function AIAssistantModal({
                         onClick={() => setQuestionType("Theoretical Based")}
                         className={`flex-1 px-4 py-3 rounded-lg border-2 transition-all ${
                           questionType === "Theoretical Based"
-                            ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300"
-                            : "border-gray-300 dark:border-slate-600 hover:border-blue-300"
+                            ? "border-blue-500 bg-blue-50  text-blue-700 "
+                            : "border-gray-300  hover:border-blue-300"
                         }`}
                         disabled={isGenerating}
                       >
@@ -619,8 +619,8 @@ export default function AIAssistantModal({
                         onClick={() => setQuestionType("Scenario Based")}
                         className={`flex-1 px-4 py-3 rounded-lg border-2 transition-all ${
                           questionType === "Scenario Based"
-                            ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300"
-                            : "border-gray-300 dark:border-slate-600 hover:border-blue-300"
+                            ? "border-blue-500 bg-blue-50  text-blue-700 "
+                            : "border-gray-300  hover:border-blue-300"
                         }`}
                         disabled={isGenerating}
                       >
@@ -640,10 +640,10 @@ export default function AIAssistantModal({
                       value={emphasize}
                       onChange={(e) => setEmphasize(e.target.value)}
                       placeholder="e.g., 'Focus on practical examples' or 'Emphasize definitions'"
-                      className="w-full px-3 py-2 border rounded-md dark:bg-slate-700 dark:border-slate-600"
+                      className="w-full px-3 py-2 border rounded-md  "
                       disabled={isGenerating}
                     />
-                    <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
+                    <p className="text-xs text-gray-500  mt-1">
                       Provide additional guidance to the AI about what to emphasize in the quiz
                     </p>
                   </div>
@@ -659,7 +659,7 @@ export default function AIAssistantModal({
                       max="50"
                       value={numQuestions}
                       onChange={(e) => setNumQuestions(e.target.value === "" ? "" : parseInt(e.target.value))}
-                      className="w-full px-3 py-2 border rounded-md dark:bg-slate-700 dark:border-slate-600"
+                      className="w-full px-3 py-2 border rounded-md  "
                       disabled={isGenerating}
                     />
                   </div>
@@ -676,11 +676,11 @@ export default function AIAssistantModal({
                       value={maxMarks}
                       onChange={(e) => setMaxMarks(e.target.value)}
                       placeholder="Leave empty for default (1 mark per question)"
-                      className="w-full px-3 py-2 border rounded-md dark:bg-slate-700 dark:border-slate-600"
+                      className="w-full px-3 py-2 border rounded-md  "
                       disabled={isGenerating}
                     />
                     {maxMarks && numQuestions && parseInt(maxMarks as string) % numQuestions !== 0 && (
-                      <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">
+                      <p className="text-xs text-amber-600  mt-1">
                         Note: {parseInt(maxMarks as string)} marks ÷ {numQuestions} questions = {(parseInt(maxMarks as string) / numQuestions).toFixed(2)} marks per question
                       </p>
                     )}
@@ -713,7 +713,7 @@ export default function AIAssistantModal({
                       value={timeLimit}
                       onChange={(e) => setTimeLimit(e.target.value)}
                       placeholder="Leave empty for no time limit"
-                      className="w-full px-3 py-2 border rounded-md dark:bg-slate-700 dark:border-slate-600"
+                      className="w-full px-3 py-2 border rounded-md  "
                       disabled={isGenerating}
                     />
                   </div>
@@ -727,7 +727,7 @@ export default function AIAssistantModal({
                       type="datetime-local"
                       value={deadline}
                       onChange={(e) => setDeadline(e.target.value)}
-                      className="w-full px-3 py-2 border rounded-md dark:bg-slate-700 dark:border-slate-600"
+                      className="w-full px-3 py-2 border rounded-md  "
                       disabled={isGenerating}
                       required
                     />
@@ -746,7 +746,7 @@ export default function AIAssistantModal({
                     {/* Generation Status */}
                     {generationStatus && (
                       <div className="mt-3 text-center">
-                        <p className="text-sm font-medium text-blue-600 dark:text-blue-400 animate-pulse">
+                        <p className="text-sm font-medium text-blue-600  animate-pulse">
                           {generationStatus}
                         </p>
                       </div>
@@ -755,8 +755,8 @@ export default function AIAssistantModal({
 
                   {/* Error Display */}
                   {error && (
-                    <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4">
-                      <p className="text-sm text-red-800 dark:text-red-200">{error}</p>
+                    <div className="bg-red-50  border border-red-200  rounded-lg p-4">
+                      <p className="text-sm text-red-800 ">{error}</p>
                     </div>
                   )}
 
@@ -773,7 +773,7 @@ export default function AIAssistantModal({
                         />
                       </div>
 
-                      <div className="bg-gray-50 dark:bg-slate-900 rounded-lg p-4 space-y-1">
+                      <div className="bg-gray-50  rounded-lg p-4 space-y-1">
                         <p><strong>Total Questions:</strong> {generatedQuiz.total_questions}</p>
                         <p><strong>Total Marks:</strong> {generatedQuiz.total_marks}</p>
                         {generatedQuiz.marks_per_question && (
@@ -783,18 +783,18 @@ export default function AIAssistantModal({
 
                       <div className="space-y-4 max-h-96 overflow-y-auto">
                         {generatedQuiz.questions.map((q: any, idx: number) => (
-                          <div key={idx} className="bg-white dark:bg-slate-800 border dark:border-slate-700 rounded-lg p-4">
+                          <div key={idx} className="bg-white  border  rounded-lg p-4">
                             <p className="font-semibold mb-2">
                               {q.question_number}. {q.question_text}
                             </p>
                             <div className="space-y-1 ml-4">
                               {Object.entries(q.options).map(([key, value]: [string, any]) => (
-                                <p key={key} className={key === q.correct_answer ? "text-green-600 dark:text-green-400 font-semibold" : ""}>
+                                <p key={key} className={key === q.correct_answer ? "text-green-600  font-semibold" : ""}>
                                   {key}. {value}
                                 </p>
                               ))}
                             </div>
-                            <p className="mt-2 text-sm text-green-600 dark:text-green-400">
+                            <p className="mt-2 text-sm text-green-600 ">
                               <strong>Correct: {q.correct_answer}</strong>
                             </p>
                           </div>
@@ -808,8 +808,8 @@ export default function AIAssistantModal({
           ) : activeTab === "assignment" ? (
             <div className="space-y-4">
               {/* Info Box */}
-              <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
-                <p className="text-sm text-blue-800 dark:text-blue-200">
+              <div className="bg-blue-50  border border-blue-200  rounded-lg p-4">
+                <p className="text-sm text-blue-800 ">
                   <strong>Note:</strong> Assignment generation creates a DOCX file with questions based on your PDF material.
                   The file will be attached to the assignment automatically.
                 </p>
@@ -817,10 +817,10 @@ export default function AIAssistantModal({
 
               {pdfMaterials.length === 0 ? (
                 <div className="text-center py-12">
-                  <p className="text-gray-600 dark:text-slate-400">
+                  <p className="text-gray-600 ">
                     No PDF files available in course materials.
                   </p>
-                  <p className="text-sm text-gray-500 dark:text-slate-500 mt-2">
+                  <p className="text-sm text-gray-500  mt-2">
                     Please upload a PDF file to the course timeline first.
                   </p>
                 </div>
@@ -832,7 +832,7 @@ export default function AIAssistantModal({
                     <select
                       value={assignmentPdf || ""}
                       onChange={(e) => setAssignmentPdf(parseInt(e.target.value))}
-                      className="w-full px-3 py-2 border rounded-md dark:bg-slate-700 dark:border-slate-600"
+                      className="w-full px-3 py-2 border rounded-md  "
                       disabled={isGeneratingAssignment}
                     >
                       <option value="">-- Select a PDF file --</option>
@@ -854,7 +854,7 @@ export default function AIAssistantModal({
                       value={assignmentName}
                       onChange={(e) => setAssignmentName(e.target.value)}
                       placeholder="Defaults to 'Assignment'"
-                      className="w-full px-3 py-2 border rounded-md dark:bg-slate-700 dark:border-slate-600"
+                      className="w-full px-3 py-2 border rounded-md  "
                       disabled={isGeneratingAssignment}
                     />
                   </div>
@@ -869,7 +869,7 @@ export default function AIAssistantModal({
                       onChange={(e) => setAssignmentDescription(e.target.value)}
                       placeholder="Brief description of the assignment..."
                       rows={3}
-                      className="w-full px-3 py-2 border rounded-md dark:bg-slate-700 dark:border-slate-600"
+                      className="w-full px-3 py-2 border rounded-md  "
                       disabled={isGeneratingAssignment}
                     />
                   </div>
@@ -877,10 +877,10 @@ export default function AIAssistantModal({
                   {/* Difficulty Slider */}
                   <div>
                     <label className="block text-sm font-medium mb-2">
-                      Difficulty Level: <span className="font-bold text-blue-600 dark:text-blue-400">{assignmentDifficulty}</span>
+                      Difficulty Level: <span className="font-bold text-blue-600 ">{assignmentDifficulty}</span>
                     </label>
                     <div className="flex items-center gap-4">
-                      <span className="text-sm text-gray-600 dark:text-slate-400">Easy</span>
+                      <span className="text-sm text-gray-600 ">Easy</span>
                       <input
                         type="range"
                         min="0"
@@ -894,7 +894,7 @@ export default function AIAssistantModal({
                         className="flex-1"
                         disabled={isGeneratingAssignment}
                       />
-                      <span className="text-sm text-gray-600 dark:text-slate-400">Hard</span>
+                      <span className="text-sm text-gray-600 ">Hard</span>
                     </div>
                   </div>
 
@@ -909,8 +909,8 @@ export default function AIAssistantModal({
                         onClick={() => setAssignmentQuestionType("Theoretical Based")}
                         className={`flex-1 px-4 py-3 rounded-lg border-2 transition-all ${
                           assignmentQuestionType === "Theoretical Based"
-                            ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300"
-                            : "border-gray-300 dark:border-slate-600 hover:border-blue-300"
+                            ? "border-blue-500 bg-blue-50  text-blue-700 "
+                            : "border-gray-300  hover:border-blue-300"
                         }`}
                         disabled={isGeneratingAssignment}
                       >
@@ -922,8 +922,8 @@ export default function AIAssistantModal({
                         onClick={() => setAssignmentQuestionType("Scenario Based")}
                         className={`flex-1 px-4 py-3 rounded-lg border-2 transition-all ${
                           assignmentQuestionType === "Scenario Based"
-                            ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300"
-                            : "border-gray-300 dark:border-slate-600 hover:border-blue-300"
+                            ? "border-blue-500 bg-blue-50  text-blue-700 "
+                            : "border-gray-300  hover:border-blue-300"
                         }`}
                         disabled={isGeneratingAssignment}
                       >
@@ -943,10 +943,10 @@ export default function AIAssistantModal({
                       value={assignmentEmphasize}
                       onChange={(e) => setAssignmentEmphasize(e.target.value)}
                       placeholder="e.g., 'Focus on practical applications' or 'Emphasize theoretical concepts'"
-                      className="w-full px-3 py-2 border rounded-md dark:bg-slate-700 dark:border-slate-600"
+                      className="w-full px-3 py-2 border rounded-md  "
                       disabled={isGeneratingAssignment}
                     />
-                    <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
+                    <p className="text-xs text-gray-500  mt-1">
                       Provide additional guidance to the AI about what to emphasize in the assignment
                     </p>
                   </div>
@@ -962,7 +962,7 @@ export default function AIAssistantModal({
                       max="50"
                       value={assignmentNumQuestions}
                       onChange={(e) => setAssignmentNumQuestions(e.target.value === "" ? "" : parseInt(e.target.value))}
-                      className="w-full px-3 py-2 border rounded-md dark:bg-slate-700 dark:border-slate-600"
+                      className="w-full px-3 py-2 border rounded-md  "
                       disabled={isGeneratingAssignment}
                     />
                   </div>
@@ -979,7 +979,7 @@ export default function AIAssistantModal({
                       value={assignmentMaxMarks}
                       onChange={(e) => setAssignmentMaxMarks(e.target.value)}
                       placeholder="e.g., 100"
-                      className="w-full px-3 py-2 border rounded-md dark:bg-slate-700 dark:border-slate-600"
+                      className="w-full px-3 py-2 border rounded-md  "
                       disabled={isGeneratingAssignment}
                       required
                     />
@@ -994,7 +994,7 @@ export default function AIAssistantModal({
                       type="datetime-local"
                       value={assignmentDeadline}
                       onChange={(e) => setAssignmentDeadline(e.target.value)}
-                      className="w-full px-3 py-2 border rounded-md dark:bg-slate-700 dark:border-slate-600"
+                      className="w-full px-3 py-2 border rounded-md  "
                       disabled={isGeneratingAssignment}
                       required
                     />
@@ -1013,7 +1013,7 @@ export default function AIAssistantModal({
                     {/* Generation Status */}
                     {assignmentGenerationStatus && (
                       <div className="mt-3 text-center">
-                        <p className="text-sm font-medium text-green-600 dark:text-green-400 animate-pulse">
+                        <p className="text-sm font-medium text-green-600  animate-pulse">
                           {assignmentGenerationStatus}
                         </p>
                       </div>
@@ -1022,8 +1022,8 @@ export default function AIAssistantModal({
 
                   {/* Error Display */}
                   {assignmentError && (
-                    <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4">
-                      <p className="text-sm text-red-800 dark:text-red-200">{assignmentError}</p>
+                    <div className="bg-red-50  border border-red-200  rounded-lg p-4">
+                      <p className="text-sm text-red-800 ">{assignmentError}</p>
                     </div>
                   )}
 
@@ -1034,18 +1034,18 @@ export default function AIAssistantModal({
                         <h3 className="text-lg font-bold">Generated Assignment</h3>
                       </div>
 
-                      <div className="bg-gray-50 dark:bg-slate-900 rounded-lg p-4 space-y-1">
+                      <div className="bg-gray-50  rounded-lg p-4 space-y-1">
                         <p><strong>Assignment ID:</strong> {generatedAssignment.assignment_id}</p>
                         <p><strong>Total Questions:</strong> {generatedAssignment.total_questions}</p>
                         <p><strong>Total Marks:</strong> {generatedAssignment.total_marks}</p>
-                        <p className="text-sm text-green-600 dark:text-green-400 mt-2">
+                        <p className="text-sm text-green-600  mt-2">
                           ✅ Assignment file created and attached successfully!
                         </p>
                       </div>
 
                       <div className="space-y-2 max-h-64 overflow-y-auto">
                         {generatedAssignment.questions.map((q: any, idx: number) => (
-                          <div key={idx} className="bg-white dark:bg-slate-800 border dark:border-slate-700 rounded-lg p-3">
+                          <div key={idx} className="bg-white  border  rounded-lg p-3">
                             <p className="font-medium">
                               {q.question_number}. {q.question_text}
                             </p>
@@ -1059,15 +1059,15 @@ export default function AIAssistantModal({
             </div>
           ) : (
             <div className="space-y-4">
-              <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
-                <p className="text-sm text-blue-800 dark:text-blue-200">
+              <div className="bg-blue-50  border border-blue-200  rounded-lg p-4">
+                <p className="text-sm text-blue-800 ">
                   <strong>Note:</strong> Exam generation creates downloadable DOCX files directly and does not save to timeline.
                 </p>
               </div>
 
               <div>
                 <label className="block text-sm font-medium mb-2">Select source PDF materials (one or more)</label>
-                <div className="space-y-2 max-h-52 overflow-y-auto border rounded-md p-3 dark:border-slate-600">
+                <div className="space-y-2 max-h-52 overflow-y-auto border rounded-md p-3 ">
                   {pdfMaterials.map((pdf) => (
                     <label key={pdf.id} className="flex items-center gap-2 text-sm">
                       <input
@@ -1088,7 +1088,7 @@ export default function AIAssistantModal({
                   type="text"
                   value={examName}
                   onChange={(e) => setExamName(e.target.value)}
-                  className="w-full px-3 py-2 border rounded-md dark:bg-slate-700 dark:border-slate-600"
+                  className="w-full px-3 py-2 border rounded-md  "
                   placeholder="e.g. Mid Term Exam or Final Term Exam"
                   disabled={isGeneratingExam}
                 />
@@ -1099,7 +1099,7 @@ export default function AIAssistantModal({
                 <textarea
                   value={examDescription}
                   onChange={(e) => setExamDescription(e.target.value)}
-                  className="w-full px-3 py-2 border rounded-md dark:bg-slate-700 dark:border-slate-600"
+                  className="w-full px-3 py-2 border rounded-md  "
                   rows={2}
                   disabled={isGeneratingExam}
                 />
@@ -1113,7 +1113,7 @@ export default function AIAssistantModal({
                     min="1"
                     value={examTotalMarks}
                     onChange={(e) => setExamTotalMarks(e.target.value)}
-                    className="w-full px-3 py-2 border rounded-md dark:bg-slate-700 dark:border-slate-600"
+                    className="w-full px-3 py-2 border rounded-md  "
                     disabled={isGeneratingExam}
                   />
                 </div>
@@ -1124,7 +1124,7 @@ export default function AIAssistantModal({
                     min="1"
                     value={examDurationMinutes}
                     onChange={(e) => setExamDurationMinutes(e.target.value)}
-                    className="w-full px-3 py-2 border rounded-md dark:bg-slate-700 dark:border-slate-600"
+                    className="w-full px-3 py-2 border rounded-md  "
                     disabled={isGeneratingExam}
                   />
                 </div>
@@ -1163,9 +1163,9 @@ export default function AIAssistantModal({
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <input type="number" min="0" value={examMcqCount} onChange={(e) => setExamMcqCount(e.target.value)} placeholder="MCQ count" className="w-full px-3 py-2 border rounded-md dark:bg-slate-700 dark:border-slate-600" disabled={isGeneratingExam || !examIncludeMcq} />
-                <input type="number" min="0" value={examScenarioCount} onChange={(e) => setExamScenarioCount(e.target.value)} placeholder="Scenario count" className="w-full px-3 py-2 border rounded-md dark:bg-slate-700 dark:border-slate-600" disabled={isGeneratingExam || !examIncludeScenario} />
-                <input type="number" min="0" value={examConceptualCount} onChange={(e) => setExamConceptualCount(e.target.value)} placeholder="Conceptual count" className="w-full px-3 py-2 border rounded-md dark:bg-slate-700 dark:border-slate-600" disabled={isGeneratingExam || !examIncludeConceptual} />
+                <input type="number" min="0" value={examMcqCount} onChange={(e) => setExamMcqCount(e.target.value)} placeholder="MCQ count" className="w-full px-3 py-2 border rounded-md  " disabled={isGeneratingExam || !examIncludeMcq} />
+                <input type="number" min="0" value={examScenarioCount} onChange={(e) => setExamScenarioCount(e.target.value)} placeholder="Scenario count" className="w-full px-3 py-2 border rounded-md  " disabled={isGeneratingExam || !examIncludeScenario} />
+                <input type="number" min="0" value={examConceptualCount} onChange={(e) => setExamConceptualCount(e.target.value)} placeholder="Conceptual count" className="w-full px-3 py-2 border rounded-md  " disabled={isGeneratingExam || !examIncludeConceptual} />
               </div>
 
               <div>
@@ -1174,7 +1174,7 @@ export default function AIAssistantModal({
                   value={examAdditionalInstructions}
                   onChange={(e) => setExamAdditionalInstructions(e.target.value)}
                   rows={3}
-                  className="w-full px-3 py-2 border rounded-md dark:bg-slate-700 dark:border-slate-600"
+                  className="w-full px-3 py-2 border rounded-md  "
                   disabled={isGeneratingExam}
                 />
               </div>
@@ -1184,7 +1184,7 @@ export default function AIAssistantModal({
                   type="text"
                   value={examEmphasize}
                   onChange={(e) => setExamEmphasize(e.target.value)}
-                  className="w-full px-3 py-2 border rounded-md dark:bg-slate-700 dark:border-slate-600"
+                  className="w-full px-3 py-2 border rounded-md  "
                   disabled={isGeneratingExam}
                 />
               </div>
@@ -1200,13 +1200,13 @@ export default function AIAssistantModal({
                 disabled={isGeneratingExam || examPdfIds.length === 0 || !examTotalMarks}
                 className="w-full"
               />
-              {examGenerationStatus && <p className="text-sm text-blue-600 dark:text-blue-400">{examGenerationStatus}</p>}
-              {examError && <p className="text-sm text-red-600 dark:text-red-400">{examError}</p>}
+              {examGenerationStatus && <p className="text-sm text-blue-600 ">{examGenerationStatus}</p>}
+              {examError && <p className="text-sm text-red-600 ">{examError}</p>}
               {generatedExam && (
-                <div className="bg-gray-50 dark:bg-slate-900 rounded-lg p-4 space-y-1">
+                <div className="bg-gray-50  rounded-lg p-4 space-y-1">
                   <p><strong>Exam:</strong> {generatedExam.exam_name}</p>
                   <p><strong>Total Marks:</strong> {generatedExam.total_marks}</p>
-                  <p className="text-green-600 dark:text-green-400">Downloaded successfully.</p>
+                  <p className="text-green-600 ">Downloaded successfully.</p>
                 </div>
               )}
             </div>
@@ -1214,7 +1214,7 @@ export default function AIAssistantModal({
         </div>
 
         {/* Footer */}
-        <div className="border-t dark:border-slate-700 p-4 flex justify-end">
+        <div className="border-t  p-4 flex justify-end">
           <Button label="Close" color="white" onClick={onClose} />
         </div>
       </div>

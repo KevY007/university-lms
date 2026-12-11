@@ -380,22 +380,22 @@ export default function DashboardPage() {
                       <div
                         key={registeredCourse.id}
                         onClick={() => registeredCourse.course_id && router.push(`/courses/${registeredCourse.course_id}`)}
-                        className="p-2.5 border rounded-lg dark:border-slate-700 cursor-pointer hover:shadow-lg hover:border-blue-500 dark:hover:border-blue-400 transition-all"
+                        className="p-2.5 border rounded-lg  cursor-pointer hover:shadow-lg hover:border-blue-500  transition-all"
                       >
                         <div className="flex justify-between items-start">
                           <div>
                             <h3 className="font-semibold text-base leading-tight">
                               {registeredCourse.course?.name || "Unknown Course"}
                               {user?.role === "Student" && registeredCourse.course_id && coursePendingCounts[registeredCourse.course_id]?.submissions > 0 && (
-                                <span className="ml-2 px-1.5 py-0.5 text-[10px] bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200 rounded">
+                                <span className="ml-2 px-1.5 py-0.5 text-[10px] bg-yellow-100 text-yellow-800   rounded">
                                   {coursePendingCounts[registeredCourse.course_id].submissions} Pending
                                 </span>
                               )}
                             </h3>
-                            <p className="text-sm font-mono text-gray-400 dark:text-slate-500 mt-1">
+                            <p className="text-sm font-mono text-gray-500  mt-1">
                               ID: {registeredCourse.course_id} {registeredCourse.course?.room_number ? `· ${registeredCourse.course.room_number}` : ""}
                             </p>
-                            <p className="text-sm text-gray-500 dark:text-slate-400 mt-0.5">
+                            <p className="text-sm text-gray-500  mt-0.5">
                               {getScheduleDays(registeredCourse.course?.schedule_days ?? undefined)} · {registeredCourse.course?.schedule_time || "No Time"}
                             </p>
                           </div>
@@ -410,7 +410,7 @@ export default function DashboardPage() {
           <CardBox className="h-full">
             <div className="flex flex-col h-full">
               <h2 className="text-xl font-semibold mb-6 flex items-center gap-2">
-                <span className="p-2 bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 rounded-lg">
+                <span className="p-2 bg-indigo-100  text-indigo-600  rounded-lg">
                   <Icon path={mdiCalendarClock} w="w-5" h="h-5" size={20} />
                 </span>
                 Weekly Schedule Density
@@ -446,8 +446,8 @@ export default function DashboardPage() {
                             <div 
                               className={`w-full rounded-t-lg transition-all duration-500 ${
                                 day === currentDay
-                                  ? "bg-indigo-500 dark:bg-indigo-600 shadow-lg shadow-indigo-500/20 scale-x-110 origin-bottom" 
-                                  : "bg-indigo-200 dark:bg-indigo-800/40 hover:bg-indigo-300 dark:hover:bg-indigo-800/60"
+                                  ? "bg-indigo-500  shadow-lg shadow-indigo-500/20 scale-x-110 origin-bottom" 
+                                  : "bg-indigo-200  hover:bg-indigo-300 "
                               }`}
                               style={{ height: `${height}%`, minHeight: count > 0 ? '4px' : '0' }}
                             >
@@ -456,7 +456,7 @@ export default function DashboardPage() {
                               </div>
                             </div>
                           </div>
-                          <span className={`text-[10px] font-bold ${day === currentDay ? "text-indigo-600 dark:text-indigo-400" : "text-gray-500"}`}>
+                          <span className={`text-[10px] font-bold ${day === currentDay ? "text-indigo-600 " : "text-gray-500"}`}>
                             {day}
                           </span>
                         </div>
@@ -465,7 +465,7 @@ export default function DashboardPage() {
                   })()}
                 </div>
 
-                <div className="space-y-2 border-t dark:border-slate-700 pt-4">
+                <div className="space-y-2 border-t  pt-4">
                   {(() => {
                     const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
                     const counts: { [key: string]: number } = {
@@ -492,8 +492,8 @@ export default function DashboardPage() {
                       .map(({ day, count }, idx) => (
                         <div key={day} className="flex items-center justify-between text-xs">
                           <div className="flex items-center gap-2">
-                            <span className={`w-1.5 h-1.5 rounded-full ${day === currentDay ? "bg-indigo-500" : "bg-gray-300 dark:bg-slate-600"}`}></span>
-                            <span className="text-gray-600 dark:text-slate-300">{day}</span>
+                            <span className={`w-1.5 h-1.5 rounded-full ${day === currentDay ? "bg-indigo-500" : "bg-gray-300 "}`}></span>
+                            <span className="text-gray-600 ">{day}</span>
                           </div>
                           <span className="font-bold">{count} Classes</span>
                         </div>
@@ -508,23 +508,23 @@ export default function DashboardPage() {
         {/* Performance Analytics */}
         {perfSummary && (
           <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-4">
-            <div className="p-4 rounded-xl bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 text-center">
-              <div className="text-3xl font-bold text-blue-600 dark:text-blue-400">
+            <div className="p-4 rounded-xl bg-blue-50  border border-blue-200  text-center">
+              <div className="text-3xl font-bold text-blue-600 ">
                 {perfSummary.overall_avg_pct !== null ? `${perfSummary.overall_avg_pct}%` : "—"}
               </div>
-              <div className="text-sm text-gray-600 dark:text-slate-300 mt-1">Overall Average</div>
+              <div className="text-sm text-gray-600  mt-1">Overall Average</div>
             </div>
-            <div className="p-4 rounded-xl bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 text-center">
-              <div className="text-3xl font-bold text-green-600 dark:text-green-400">{perfSummary.attempted}</div>
-              <div className="text-sm text-gray-600 dark:text-slate-300 mt-1">Assessments Attempted</div>
+            <div className="p-4 rounded-xl bg-green-50  border border-green-200  text-center">
+              <div className="text-3xl font-bold text-green-600 ">{perfSummary.attempted}</div>
+              <div className="text-sm text-gray-600  mt-1">Assessments Attempted</div>
             </div>
-            <div className="p-4 rounded-xl bg-purple-50 dark:bg-purple-900/20 border border-purple-200 dark:border-purple-800 text-center">
-              <div className="text-3xl font-bold text-purple-600 dark:text-purple-400">{perfSummary.graded}</div>
-              <div className="text-sm text-gray-600 dark:text-slate-300 mt-1">Graded</div>
+            <div className="p-4 rounded-xl bg-purple-50  border border-purple-200  text-center">
+              <div className="text-3xl font-bold text-purple-600 ">{perfSummary.graded}</div>
+              <div className="text-sm text-gray-600  mt-1">Graded</div>
             </div>
-            <div className="p-4 rounded-xl bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800 text-center">
-              <div className="text-3xl font-bold text-orange-600 dark:text-orange-400">{perfSummary.total_assessments}</div>
-              <div className="text-sm text-gray-600 dark:text-slate-300 mt-1">Total Assessments</div>
+            <div className="p-4 rounded-xl bg-orange-50  border border-orange-200  text-center">
+              <div className="text-3xl font-bold text-orange-600 ">{perfSummary.total_assessments}</div>
+              <div className="text-sm text-gray-600  mt-1">Total Assessments</div>
             </div>
           </div>
         )}
@@ -532,7 +532,7 @@ export default function DashboardPage() {
         {perfSummary && perfSummary.trend.length > 0 && (
           <CardBox className="mb-6">
             <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
-              <span className="p-2 bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 rounded-lg">
+              <span className="p-2 bg-blue-100  text-blue-600  rounded-lg">
                 <Icon path={mdiTrophy} w="w-5" h="h-5" size={20} />
               </span>
               Performance Trend
@@ -547,10 +547,10 @@ export default function DashboardPage() {
                   {
                     label: "Score %",
                     data: perfSummary.trend.map((t) => t.score_pct),
-                    borderColor: "#6366f1",
-                    backgroundColor: "rgba(99,102,241,0.1)",
+                    borderColor: "#3f7358",
+                    backgroundColor: "rgba(47,93,74,0.1)",
                     pointBackgroundColor: perfSummary.trend.map((t) =>
-                      t.type === "quiz" ? "#10b981" : "#f59e0b"
+                      t.type === "quiz" ? "#3f7358" : "#b4851a"
                     ),
                     pointRadius: 5,
                     tension: 0.3,
@@ -580,7 +580,7 @@ export default function DashboardPage() {
                 },
               }}
             />
-            <div className="flex gap-4 mt-3 text-xs text-gray-500 dark:text-slate-400">
+            <div className="flex gap-4 mt-3 text-xs text-gray-500 ">
               <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-green-500 inline-block" /> Quiz</span>
               <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-yellow-500 inline-block" /> Assignment</span>
             </div>
@@ -593,31 +593,31 @@ export default function DashboardPage() {
             <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
               {assessmentHistory.slice(0, 20).map((item) => (
                 <div key={`${item.type}-${item.submission_id}`}
-                  className="flex items-center justify-between p-3 rounded-lg border dark:border-slate-700 bg-white dark:bg-slate-800">
+                  className="flex items-center justify-between p-3 rounded-lg border  bg-white ">
                   <div className="flex items-center gap-3 min-w-0">
                     <span className={`shrink-0 px-2 py-0.5 rounded text-[10px] font-semibold uppercase ${
                       item.type === "quiz"
-                        ? "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300"
-                        : "bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300"
+                        ? "bg-blue-100 text-blue-700  "
+                        : "bg-orange-100 text-orange-700  "
                     }`}>{item.type}</span>
                     <div className="min-w-0">
                       <p className="font-medium text-sm truncate">{item.title}</p>
-                      <p className="text-xs text-gray-500 dark:text-slate-400 truncate">{item.course_name}</p>
+                      <p className="text-xs text-gray-500  truncate">{item.course_name}</p>
                     </div>
                   </div>
                   <div className="shrink-0 text-right ml-4">
                     {item.graded ? (
                       <p className={`font-bold text-sm ${
-                        (item.score_pct ?? 0) >= 80 ? "text-green-600 dark:text-green-400"
-                          : (item.score_pct ?? 0) >= 60 ? "text-yellow-600 dark:text-yellow-400"
-                          : "text-red-500 dark:text-red-400"
+                        (item.score_pct ?? 0) >= 80 ? "text-green-600 "
+                          : (item.score_pct ?? 0) >= 60 ? "text-yellow-600 "
+                          : "text-red-500 "
                       }`}>
                         {item.score_pct !== null ? `${item.score_pct}%` : "—"}
                       </p>
                     ) : (
-                      <p className="text-xs text-gray-400 dark:text-slate-500">Pending grade</p>
+                      <p className="text-xs text-gray-500 ">Pending grade</p>
                     )}
-                    <p className="text-[10px] text-gray-400 dark:text-slate-500">
+                    <p className="text-[10px] text-gray-500 ">
                       {new Date(item.submitted_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
                     </p>
                   </div>
@@ -632,19 +632,19 @@ export default function DashboardPage() {
             <h2 className="text-xl font-semibold mb-2">Student Information</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <p className="text-sm text-gray-500 dark:text-slate-400">Name</p>
+                <p className="text-sm text-gray-500 ">Name</p>
                 <p className="font-semibold">{getDisplayName(user)}</p>
               </div>
               <div>
-                <p className="text-sm text-gray-500 dark:text-slate-400">Email</p>
+                <p className="text-sm text-gray-500 ">Email</p>
                 <p className="font-semibold">{user.email}</p>
               </div>
               <div>
-                <p className="text-sm text-gray-500 dark:text-slate-400">Role</p>
+                <p className="text-sm text-gray-500 ">Role</p>
                 <p className="font-semibold">{user.role}</p>
               </div>
               <div>
-                <p className="text-sm text-gray-500 dark:text-slate-400">Status</p>
+                <p className="text-sm text-gray-500 ">Status</p>
                 <p className="font-semibold">{user.is_active ? "Active" : "Inactive"}</p>
               </div>
             </div>
@@ -696,8 +696,8 @@ export default function DashboardPage() {
         <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
           <CardBox>
             <div className="space-y-4">
-              <h2 className="text-xl font-semibold mb-4 text-gray-800 dark:text-gray-100 flex items-center gap-2">
-                <span className="p-2 bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 rounded-lg">
+              <h2 className="text-xl font-semibold mb-4 text-gray-800  flex items-center gap-2">
+                <span className="p-2 bg-blue-100  text-blue-600  rounded-lg">
                   <Icon path={mdiCalendarClock} w="w-5" h="h-5" size={20} />
                 </span>
                 Weekly Teaching Density
@@ -732,8 +732,8 @@ export default function DashboardPage() {
                           <div 
                             className={`w-full rounded-t-lg transition-all duration-500 ${
                               day === currentDay
-                                ? "bg-blue-500 dark:bg-blue-600 shadow-lg shadow-blue-500/20 scale-x-110 origin-bottom" 
-                                : "bg-blue-200 dark:bg-blue-800/40 hover:bg-blue-300 dark:hover:bg-blue-800/60"
+                                ? "bg-blue-500  shadow-lg shadow-blue-500/20 scale-x-110 origin-bottom" 
+                                : "bg-blue-200  hover:bg-blue-300 "
                             }`}
                             style={{ height: `${height}%`, minHeight: count > 0 ? '4px' : '0' }}
                           >
@@ -742,7 +742,7 @@ export default function DashboardPage() {
                             </div>
                           </div>
                         </div>
-                        <span className={`text-[10px] font-bold ${day === currentDay ? "text-blue-600 dark:text-blue-400" : "text-gray-500"}`}>
+                        <span className={`text-[10px] font-bold ${day === currentDay ? "text-blue-600 " : "text-gray-500"}`}>
                           {day}
                         </span>
                       </div>
@@ -751,7 +751,7 @@ export default function DashboardPage() {
                 })()}
               </div>
 
-              <div className="space-y-2 border-t dark:border-slate-700 pt-4">
+              <div className="space-y-2 border-t  pt-4">
                 {(() => {
                   const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
                   const counts: { [key: string]: number } = {
@@ -778,8 +778,8 @@ export default function DashboardPage() {
                     .map(({ day, count }, idx) => (
                       <div key={day} className="flex items-center justify-between text-xs">
                         <div className="flex items-center gap-2">
-                          <span className={`w-1.5 h-1.5 rounded-full ${day === currentDay ? "bg-blue-500" : "bg-gray-300 dark:bg-slate-600"}`}></span>
-                          <span className="text-gray-600 dark:text-slate-300">{day}</span>
+                          <span className={`w-1.5 h-1.5 rounded-full ${day === currentDay ? "bg-blue-500" : "bg-gray-300 "}`}></span>
+                          <span className="text-gray-600 ">{day}</span>
                         </div>
                         <span className="font-bold">{count} Classes</span>
                       </div>
@@ -808,22 +808,22 @@ export default function DashboardPage() {
                       <div
                         key={course.id}
                         onClick={() => router.push(`/courses/${course.id}`)}
-                        className="p-2.5 border rounded-lg dark:border-slate-700 cursor-pointer hover:shadow-lg hover:border-blue-500 dark:hover:border-blue-400 transition-all font-sans"
+                        className="p-2.5 border rounded-lg  cursor-pointer hover:shadow-lg hover:border-blue-500  transition-all font-sans"
                       >
                         <div className="flex justify-between items-start">
                           <div className="flex-1">
                             <h3 className="font-semibold text-base leading-tight">
                               {course.name}
                               {coursePendingCounts[course.id]?.grading > 0 && (
-                                <span className="ml-2 px-1.5 py-0.5 text-[10px] bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200 rounded">
+                                <span className="ml-2 px-1.5 py-0.5 text-[10px] bg-orange-100 text-orange-800   rounded">
                                   {coursePendingCounts[course.id].grading} Pending
                                 </span>
                               )}
                             </h3>
-                            <p className="text-sm font-mono text-gray-400 dark:text-slate-500 mt-1">
+                            <p className="text-sm font-mono text-gray-500  mt-1">
                               ID: {course.id} {course.room_number ? `· ${course.room_number}` : ""}
                             </p>
-                            <p className="text-sm text-gray-500 dark:text-slate-400 mt-0.5">
+                            <p className="text-sm text-gray-500  mt-0.5">
                             {getScheduleDays(course.schedule_days ?? undefined)} · {course.schedule_time || "No Time"}
                           </p>
                           </div>
@@ -841,19 +841,19 @@ export default function DashboardPage() {
             <h2 className="text-xl font-semibold mb-2">Faculty Information</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <p className="text-sm text-gray-500 dark:text-slate-400">Name</p>
+                <p className="text-sm text-gray-500 ">Name</p>
                 <p className="font-semibold">{getDisplayName(user)}</p>
               </div>
               <div>
-                <p className="text-sm text-gray-500 dark:text-slate-400">Email</p>
+                <p className="text-sm text-gray-500 ">Email</p>
                 <p className="font-semibold">{user.email}</p>
               </div>
               <div>
-                <p className="text-sm text-gray-500 dark:text-slate-400">Role</p>
+                <p className="text-sm text-gray-500 ">Role</p>
                 <p className="font-semibold">{user.role}</p>
               </div>
               <div>
-                <p className="text-sm text-gray-500 dark:text-slate-400">Status</p>
+                <p className="text-sm text-gray-500 ">Status</p>
                 <p className="font-semibold">{user.is_active ? "Active" : "Inactive"}</p>
               </div>
             </div>
@@ -901,7 +901,7 @@ export default function DashboardPage() {
 
         <CardBox className="mb-6">
           <h2 className="text-xl font-semibold mb-6 flex items-center gap-2">
-            <span className="p-2 bg-orange-100 dark:bg-orange-900/40 text-orange-600 dark:text-orange-400 rounded-lg">
+            <span className="p-2 bg-orange-100  text-orange-600  rounded-lg">
               <Icon path={mdiChartTimelineVariant} w="w-5" h="h-5" size={20} />
             </span>
             Weekly Schedule Density
@@ -918,8 +918,8 @@ export default function DashboardPage() {
                       <div 
                         className={`w-full rounded-t-xl transition-all duration-500 ${
                           day === currentDay
-                            ? "bg-blue-500 dark:bg-blue-600 shadow-lg shadow-blue-500/20 scale-x-110 origin-bottom" 
-                            : "bg-blue-100 dark:bg-blue-800/40 hover:bg-blue-200 dark:hover:bg-blue-800/60"
+                            ? "bg-blue-500  shadow-lg shadow-blue-500/20 scale-x-110 origin-bottom" 
+                            : "bg-blue-100  hover:bg-blue-200 "
                         }`}
                         style={{ height: `${height}%`, minHeight: count > 0 ? '6px' : '0' }}
                       >
@@ -928,7 +928,7 @@ export default function DashboardPage() {
                         </div>
                       </div>
                     </div>
-                    <span className={`text-sm font-bold ${day === currentDay ? "text-blue-600 dark:text-blue-400" : "text-gray-500"}`}>
+                    <span className={`text-sm font-bold ${day === currentDay ? "text-blue-600 " : "text-gray-500"}`}>
                       {day}
                     </span>
                   </div>
@@ -936,18 +936,18 @@ export default function DashboardPage() {
               })}
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 border-t dark:border-slate-700 pt-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 border-t  pt-6">
               {getDayDensity()
                 .filter(d => d.count > 0)
                 .sort((a, b) => b.count - a.count)
                 .slice(0, 3)
                 .map(({ day, count }, idx) => (
-                  <div key={day} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-slate-800/50 rounded-xl border border-gray-100 dark:border-slate-700">
+                  <div key={day} className="flex items-center justify-between p-3 bg-gray-50  rounded-xl border border-gray-100 ">
                     <div className="flex items-center gap-3">
-                      <span className={`w-3 h-3 rounded-full ${day === currentDay ? "bg-blue-500 animate-pulse" : "bg-gray-300 dark:bg-slate-600"}`}></span>
-                      <span className="text-sm font-medium text-gray-700 dark:text-slate-200">{day}</span>
+                      <span className={`w-3 h-3 rounded-full ${day === currentDay ? "bg-blue-500 animate-pulse" : "bg-gray-300 "}`}></span>
+                      <span className="text-sm font-medium text-gray-700 ">{day}</span>
                     </div>
-                    <span className="text-sm font-black text-blue-600 dark:text-blue-400">{count} Classes</span>
+                    <span className="text-sm font-black text-blue-600 ">{count} Classes</span>
                   </div>
                 ))}
             </div>
@@ -959,7 +959,7 @@ export default function DashboardPage() {
             <div className="flex flex-col h-full justify-between">
               <div>
                 <h2 className="text-xl font-semibold mb-6 flex items-center gap-2">
-                  <span className="p-2 bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 rounded-lg">
+                  <span className="p-2 bg-blue-100  text-blue-600  rounded-lg">
                     <Icon path={mdiCalendarSync} w="w-5" h="h-5" size={20} />
                   </span>
                   Semester Overview
@@ -968,16 +968,16 @@ export default function DashboardPage() {
                 {semConfig ? (
                   <div className="space-y-6">
                     <div className="flex items-center justify-between">
-                      <span className="text-gray-500 dark:text-slate-400 font-medium">Current Semester</span>
-                      <span className="text-2xl font-black text-gray-800 dark:text-white">
+                      <span className="text-gray-500  font-medium">Current Semester</span>
+                      <span className="text-2xl font-black text-gray-800 ">
                         {semConfig.current_semester} {semConfig.current_year}
                       </span>
                     </div>
 
                     <div className={`p-8 rounded-3xl flex flex-col items-center justify-center border-4 border-dashed transition-all ${
                       semConfig.is_self_registration_open 
-                        ? "bg-green-50/50 dark:bg-green-900/10 border-green-200 dark:border-green-800/30" 
-                        : "bg-red-50/50 dark:bg-red-900/10 border-red-200 dark:border-red-800/30"
+                        ? "bg-green-50/50  border-green-200 " 
+                        : "bg-red-50/50  border-red-200 "
                     }`}>
                       <span className={`text-xs font-black uppercase tracking-[0.2em] mb-3 ${
                         semConfig.is_self_registration_open ? "text-green-600" : "text-red-600"
@@ -987,7 +987,7 @@ export default function DashboardPage() {
                       <div className="flex items-center gap-4">
                         <div className={`w-3 h-3 rounded-full ${semConfig.is_self_registration_open ? "bg-green-500 animate-ping" : "bg-red-500"}`}></div>
                         <span className={`text-5xl font-black tracking-tighter ${
-                          semConfig.is_self_registration_open ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400"
+                          semConfig.is_self_registration_open ? "text-green-700 " : "text-red-700 "
                         }`}>
                           {semConfig.is_self_registration_open ? "OPEN" : "CLOSED"}
                         </span>
@@ -1006,27 +1006,27 @@ export default function DashboardPage() {
           <CardBox className="h-full">
             <div className="space-y-4">
               <h2 className="text-xl font-semibold mb-6 flex items-center gap-2">
-                <span className="p-2 bg-purple-100 dark:bg-purple-900/40 text-purple-600 dark:text-purple-400 rounded-lg">
+                <span className="p-2 bg-purple-100  text-purple-600  rounded-lg">
                   <Icon path={mdiAccountGroup} w="w-5" h="h-5" size={20} />
                 </span>
                 System Statistics
               </h2>
               <div className="space-y-3">
-                <div className="flex justify-between items-center p-3.5 bg-gray-50 dark:bg-slate-800/50 border border-gray-100 dark:border-slate-700 rounded-xl">
-                  <span className="text-sm font-medium text-gray-600 dark:text-slate-300">Active Users</span>
-                  <span className="font-bold text-green-600 dark:text-green-400">{usersCount.active}</span>
+                <div className="flex justify-between items-center p-3.5 bg-gray-50  border border-gray-100  rounded-xl">
+                  <span className="text-sm font-medium text-gray-600 ">Active Users</span>
+                  <span className="font-bold text-green-600 ">{usersCount.active}</span>
                 </div>
-                <div className="flex justify-between items-center p-3.5 bg-gray-50 dark:bg-slate-800/50 border border-gray-100 dark:border-slate-700 rounded-xl">
-                  <span className="text-sm font-medium text-gray-600 dark:text-slate-300">Inactive Users</span>
-                  <span className="font-bold text-red-600 dark:text-red-400">{usersCount.inactive}</span>
+                <div className="flex justify-between items-center p-3.5 bg-gray-50  border border-gray-100  rounded-xl">
+                  <span className="text-sm font-medium text-gray-600 ">Inactive Users</span>
+                  <span className="font-bold text-red-600 ">{usersCount.inactive}</span>
                 </div>
-                <div className="flex justify-between items-center p-3.5 bg-gray-50 dark:bg-slate-800/50 border border-gray-100 dark:border-slate-700 rounded-xl">
-                  <span className="text-sm font-medium text-gray-600 dark:text-slate-300">Active Courses</span>
-                  <span className="font-bold text-blue-600 dark:text-blue-400">{coursesCount.active}</span>
+                <div className="flex justify-between items-center p-3.5 bg-gray-50  border border-gray-100  rounded-xl">
+                  <span className="text-sm font-medium text-gray-600 ">Active Courses</span>
+                  <span className="font-bold text-blue-600 ">{coursesCount.active}</span>
                 </div>
-                <div className="flex justify-between items-center p-3.5 bg-gray-50 dark:bg-slate-800/50 border border-gray-100 dark:border-slate-700 rounded-xl">
-                  <span className="text-sm font-medium text-gray-600 dark:text-slate-300">Course Registrations</span>
-                  <span className="font-bold text-indigo-600 dark:text-indigo-400">{registrationsCount}</span>
+                <div className="flex justify-between items-center p-3.5 bg-gray-50  border border-gray-100  rounded-xl">
+                  <span className="text-sm font-medium text-gray-600 ">Course Registrations</span>
+                  <span className="font-bold text-indigo-600 ">{registrationsCount}</span>
                 </div>
               </div>
             </div>
@@ -1037,17 +1037,17 @@ export default function DashboardPage() {
           <div className="space-y-4">
             <h2 className="text-xl font-semibold mb-4">Admin Session Information</h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className="p-4 bg-gray-50 dark:bg-slate-800 rounded-xl border border-gray-100 dark:border-slate-700">
-                <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">Name</p>
-                <p className="font-bold text-gray-800 dark:text-slate-100">{getDisplayName(user)}</p>
+              <div className="p-4 bg-gray-50  rounded-xl border border-gray-100 ">
+                <p className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-1">Name</p>
+                <p className="font-bold text-gray-800 ">{getDisplayName(user)}</p>
               </div>
-              <div className="p-4 bg-gray-50 dark:bg-slate-800 rounded-xl border border-gray-100 dark:border-slate-700">
-                <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">Email</p>
-                <p className="font-bold text-gray-800 dark:text-slate-100">{user.email}</p>
+              <div className="p-4 bg-gray-50  rounded-xl border border-gray-100 ">
+                <p className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-1">Email</p>
+                <p className="font-bold text-gray-800 ">{user.email}</p>
               </div>
-              <div className="p-4 bg-gray-50 dark:bg-slate-800 rounded-xl border border-gray-100 dark:border-slate-700">
-                <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">Status</p>
-                <p className="font-bold text-green-600 dark:text-green-400">Authenticated ({user.is_active ? "Active" : "Inactive"})</p>
+              <div className="p-4 bg-gray-50  rounded-xl border border-gray-100 ">
+                <p className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-1">Status</p>
+                <p className="font-bold text-green-600 ">Authenticated ({user.is_active ? "Active" : "Inactive"})</p>
               </div>
             </div>
           </div>

@@ -291,28 +291,28 @@ export default function QuizDetailPage() {
         <div className="space-y-4">
           <div>
             <h3 className="font-semibold text-lg mb-2">Description</h3>
-            <p className="text-gray-600 dark:text-slate-400">
+            <p className="text-gray-600 ">
               {quiz.description || "No description provided."}
             </p>
           </div>
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div>
-              <span className="text-sm text-gray-500 dark:text-slate-400">Deadline:</span>
+              <span className="text-sm text-gray-500 ">Deadline:</span>
               <p className="font-semibold">{formatDateTime(quiz.deadline)}</p>
             </div>
             <div>
-              <span className="text-sm text-gray-500 dark:text-slate-400">Total Marks:</span>
+              <span className="text-sm text-gray-500 ">Total Marks:</span>
               <p className="font-semibold">{formatMarks(quiz.total_marks)}</p>
             </div>
             {quiz.time_limit_minutes && (
               <div>
-                <span className="text-sm text-gray-500 dark:text-slate-400">Time Limit:</span>
+                <span className="text-sm text-gray-500 ">Time Limit:</span>
                 <p className="font-semibold">{quiz.time_limit_minutes} minutes</p>
               </div>
             )}
             <div>
-              <span className="text-sm text-gray-500 dark:text-slate-400">Status:</span>
+              <span className="text-sm text-gray-500 ">Status:</span>
               <p className="font-semibold">
                 {isLocked ? (
                   <span className="text-red-600">Locked</span>
@@ -342,7 +342,7 @@ export default function QuizDetailPage() {
                 />
                 <h3 className="font-semibold text-lg">Quiz Questions & Answers</h3>
               </div>
-              <span className="text-sm text-gray-500 dark:text-slate-400">
+              <span className="text-sm text-gray-500 ">
                 {showQuestions ? "Hide" : "Show"} ({quiz.questions?.length || 0} questions)
               </span>
             </button>
@@ -355,12 +355,12 @@ export default function QuizDetailPage() {
                     return (
                       <div
                         key={question.id}
-                        className="p-4 border rounded-lg dark:border-slate-700 bg-gray-50 dark:bg-slate-900"
+                        className="p-4 border rounded-lg  bg-gray-50 "
                       >
                         <p className="font-semibold mb-3">
                           Question {index + 1}: {question.question_text}
                         </p>
-                        <p className="text-sm text-gray-500 dark:text-slate-400 mb-2">
+                        <p className="text-sm text-gray-500  mb-2">
                           Marks: {formatMarks(question.marks)}
                         </p>
                         <div className="space-y-2 ml-4">
@@ -371,11 +371,11 @@ export default function QuizDetailPage() {
                                 key={option.id}
                                 className={`p-2 rounded ${
                                   isCorrect
-                                    ? "bg-green-50 dark:bg-green-900/20 border-2 border-green-500 dark:border-green-600"
-                                    : "border border-gray-200 dark:border-slate-700"
+                                    ? "bg-green-50  border-2 border-green-500 "
+                                    : "border border-gray-200 "
                                 }`}
                               >
-                                <span className={isCorrect ? "text-green-600 dark:text-green-400 font-semibold" : ""}>
+                                <span className={isCorrect ? "text-green-600  font-semibold" : ""}>
                                   {option.option_text}
                                   {isCorrect && " ✓"}
                                 </span>
@@ -387,7 +387,7 @@ export default function QuizDetailPage() {
                     );
                   })
                 ) : (
-                  <p className="text-gray-500 dark:text-slate-400">No questions available.</p>
+                  <p className="text-gray-500 ">No questions available.</p>
                 )}
               </div>
             )}
@@ -400,13 +400,13 @@ export default function QuizDetailPage() {
           <h3 className="font-semibold text-lg mb-4">My Submission</h3>
           {studentSubmission ? (
             <div className="space-y-4">
-              <div className="p-4 bg-green-50 dark:bg-green-900/20 rounded-lg border-2 border-green-200 dark:border-green-800">
+              <div className="p-4 bg-green-50  rounded-lg border-2 border-green-200 ">
                 <div className="flex items-center space-x-2 mb-2">
                   <span className="text-green-600 text-xl">✓</span>
                   <span className="font-semibold text-lg">Submitted</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-sm text-gray-600 dark:text-slate-400 flex-1 min-w-0">
+                  <p className="text-sm text-gray-600  flex-1 min-w-0">
                     Submitted on: {formatDateTime(studentSubmission.submission_time)}
                   </p>
                   {(() => {
@@ -415,21 +415,21 @@ export default function QuizDetailPage() {
                     return (
                       <span className={`px-2 py-1 text-xs rounded shrink-0 whitespace-nowrap ${
                         timing.isLate
-                          ? "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
-                          : "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
+                          ? "bg-red-100 text-red-800  "
+                          : "bg-green-100 text-green-800  "
                       }`}>
                         {timing.text}
                       </span>
                     );
                   })()}
                 </div>
-                <p className="text-xs text-gray-500 dark:text-slate-500 mt-1">
+                <p className="text-xs text-gray-500  mt-1">
                   Note: You cannot resubmit quizzes. Your submission is final.
                 </p>
               </div>
 
               {studentSubmission.total_score !== null && (
-                <div className="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+                <div className="p-4 bg-blue-50  rounded-lg">
                   <div className="flex items-center justify-between">
                     <span className="font-semibold">Score:</span>
                     <span className="text-xl font-bold text-blue-600">
@@ -453,8 +453,8 @@ export default function QuizDetailPage() {
                         key={answer.id || `student-answer-${answer.question_id}-${index}`} 
                         className={`p-4 border rounded-lg ${
                           isCorrect
-                            ? "bg-green-50 border-green-200 dark:bg-green-900/20 dark:border-green-800"
-                            : "bg-red-50 border-red-200 dark:bg-red-900/20 dark:border-red-800"
+                            ? "bg-green-50 border-green-200  "
+                            : "bg-red-50 border-red-200  "
                         }`}
                       >
                         <div className="flex flex-wrap items-start gap-2 mb-2">
@@ -463,8 +463,8 @@ export default function QuizDetailPage() {
                           </p>
                           <span className={`px-2 py-1 text-xs rounded shrink-0 whitespace-nowrap ${
                             isCorrect
-                              ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
-                              : "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
+                              ? "bg-green-100 text-green-800  "
+                              : "bg-red-100 text-red-800  "
                           }`}>
                             {isCorrect ? "✓ Correct" : "✗ Incorrect"}
                           </span>
@@ -474,12 +474,12 @@ export default function QuizDetailPage() {
                             <span className="font-medium">Your Answer:</span> {selectedOption?.option_text || "Unknown option"}
                           </div>
                           {!isCorrect && correctOption && (
-                            <div className="text-sm text-green-700 dark:text-green-300">
+                            <div className="text-sm text-green-700 ">
                               <span className="font-medium">Correct Answer:</span> {correctOption.option_text}
                             </div>
                           )}
                           {answer.marks_earned !== null && answer.marks_earned !== undefined && (
-                            <div className="text-sm text-gray-600 dark:text-slate-400">
+                            <div className="text-sm text-gray-600 ">
                               Marks: {answer.marks_earned} / {question?.marks || 0}
                             </div>
                           )}
@@ -492,24 +492,24 @@ export default function QuizDetailPage() {
             </div>
           ) : (
             <div className="space-y-4">
-              <div className="p-4 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg border-2 border-yellow-200 dark:border-yellow-800">
+              <div className="p-4 bg-yellow-50  rounded-lg border-2 border-yellow-200 ">
                 <div className="flex items-center space-x-2 mb-2">
                   <span className="text-yellow-600 text-xl">⚠</span>
                   <span className="font-semibold text-lg">Not Taken Yet</span>
                 </div>
                 {isEnrolled ? (
                   <>
-                    <p className="text-yellow-800 dark:text-yellow-200">
+                    <p className="text-yellow-800 ">
                       You haven't taken this quiz yet.
                     </p>
                     {isLocked && (
-                      <p className="text-sm text-red-600 dark:text-red-400 mt-2 font-semibold">
+                      <p className="text-sm text-red-600  mt-2 font-semibold">
                         This quiz is locked. The deadline has passed and submissions are no longer accepted.
                       </p>
                     )}
                   </>
                 ) : (
-                  <p className="text-gray-600 dark:text-slate-400">
+                  <p className="text-gray-600 ">
                     You are not enrolled in this course section. Quizzes are only available for enrolled students.
                   </p>
                 )}
@@ -553,7 +553,7 @@ export default function QuizDetailPage() {
                 return (
                   <div
                     key={registration.id}
-                    className="p-4 border rounded-lg dark:border-slate-700"
+                    className="p-4 border rounded-lg "
                   >
                     <div className="flex flex-wrap items-start gap-2 mb-2">
                       <div className="flex items-center gap-2 flex-1 min-w-0">
@@ -580,7 +580,7 @@ export default function QuizDetailPage() {
                             <h4 className="font-semibold truncate">
                               {registration.user?.first_name} {registration.user?.last_name}
                             </h4>
-                            <p className="text-sm text-gray-500 dark:text-slate-400 truncate">
+                            <p className="text-sm text-gray-500  truncate">
                               {registration.user?.email}
                             </p>
                           </div>
@@ -588,7 +588,7 @@ export default function QuizDetailPage() {
                       </div>
                       {submission ? (
                         <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
-                          <span className="px-2 py-1 text-xs bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 rounded whitespace-nowrap">
+                          <span className="px-2 py-1 text-xs bg-green-100 text-green-800   rounded whitespace-nowrap">
                             Submitted
                           </span>
                           {submission.total_score !== null && (
@@ -598,7 +598,7 @@ export default function QuizDetailPage() {
                           )}
                         </div>
                       ) : (
-                        <span className="px-2 py-1 text-xs bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200 rounded">
+                        <span className="px-2 py-1 text-xs bg-red-100 text-red-800   rounded">
                           Not Submitted
                         </span>
                       )}
@@ -607,7 +607,7 @@ export default function QuizDetailPage() {
                     {submission && isExpanded && (
                       <div className="mt-3 space-y-3">
                       <div className="flex items-center justify-between">
-                        <p className="text-sm text-gray-600 dark:text-slate-400">
+                        <p className="text-sm text-gray-600 ">
                           Submitted: {formatDateTime(submission.submission_time)}
                         </p>
                         {(() => {
@@ -629,7 +629,7 @@ export default function QuizDetailPage() {
                             }
                             
                             return (
-                              <span className="px-2 py-1 text-xs bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200 rounded">
+                              <span className="px-2 py-1 text-xs bg-red-100 text-red-800   rounded">
                                 {lateText}
                               </span>
                             );
@@ -648,7 +648,7 @@ export default function QuizDetailPage() {
                                 [submission.id]: !isAnswersExpanded,
                               }));
                             }}
-                            className="flex items-center space-x-2 text-sm font-semibold text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300"
+                            className="flex items-center space-x-2 text-sm font-semibold text-blue-600 hover:text-blue-800  "
                           >
                             <Icon
                               path={isAnswersExpanded ? mdiChevronUp : mdiChevronDown}
@@ -657,7 +657,7 @@ export default function QuizDetailPage() {
                             <span>View Quiz Answers</span>
                           </button>
                           {isAnswersExpanded && submission.answers && submission.answers.length > 0 && (
-                            <div className="mt-2 p-3 bg-gray-50 dark:bg-slate-800 rounded-lg space-y-3">
+                            <div className="mt-2 p-3 bg-gray-50  rounded-lg space-y-3">
                               {submission.answers.map((answer, index) => {
                                 const question = quiz.questions?.find((q) => q.id === answer.question_id);
                                 const selectedOption = question?.options?.find((o) => o.id === answer.selected_option_id);
@@ -668,8 +668,8 @@ export default function QuizDetailPage() {
                                     key={answer.id || `answer-${submission.id}-${answer.question_id}-${index}`}
                                     className={`p-3 border rounded ${
                                       isCorrect
-                                        ? "bg-green-50 border-green-200 dark:bg-green-900/20 dark:border-green-800"
-                                        : "bg-red-50 border-red-200 dark:bg-red-900/20 dark:border-red-800"
+                                        ? "bg-green-50 border-green-200  "
+                                        : "bg-red-50 border-red-200  "
                                     }`}
                                   >
                                     <div className="flex items-center justify-between mb-2">
@@ -678,8 +678,8 @@ export default function QuizDetailPage() {
                                       </p>
                                       <span className={`px-2 py-1 text-xs rounded ${
                                         isCorrect
-                                          ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
-                                          : "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
+                                          ? "bg-green-100 text-green-800  "
+                                          : "bg-red-100 text-red-800  "
                                       }`}>
                                         {isCorrect ? "Correct" : "Incorrect"}
                                       </span>
@@ -689,7 +689,7 @@ export default function QuizDetailPage() {
                                         <span className="font-medium">Selected:</span> {selectedOption?.option_text || "Unknown option"}
                                       </div>
                                       {answer.marks_earned !== null && answer.marks_earned !== undefined && (
-                                        <div className="text-sm text-gray-600 dark:text-slate-400">
+                                        <div className="text-sm text-gray-600 ">
                                           Marks: {formatMarks(answer.marks_earned)} / {formatMarks(question?.marks || 0)}
                                         </div>
                                       )}
@@ -703,7 +703,7 @@ export default function QuizDetailPage() {
                       )}
                       
                       {submission.total_score !== null ? (
-                        <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+                        <div className="p-3 bg-blue-50  rounded-lg">
                           <div className="flex items-center justify-between mb-1">
                             <span className="font-semibold">Score:</span>
                             <span className="text-lg font-bold text-blue-600">
@@ -711,12 +711,12 @@ export default function QuizDetailPage() {
                             </span>
                           </div>
                           {submission.feedback && (
-                            <p className="text-sm text-gray-600 dark:text-slate-400 mt-2">
+                            <p className="text-sm text-gray-600  mt-2">
                               Feedback: {submission.feedback}
                             </p>
                           )}
-                          <div className="mt-3 pt-3 border-t border-blue-200 dark:border-blue-800">
-                            <p className="text-xs text-gray-600 dark:text-slate-400 mb-2">Update Score:</p>
+                          <div className="mt-3 pt-3 border-t border-blue-200 ">
+                            <p className="text-xs text-gray-600  mb-2">Update Score:</p>
                             <div className="space-y-2">
                               <div>
                                 <label className="block text-sm font-medium mb-1">
@@ -727,7 +727,7 @@ export default function QuizDetailPage() {
                                   min="0"
                                   max={parseFloat(quiz.total_marks.toString())}
                                   step="0.1"
-                                  className="w-full px-3 py-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600"
+                                  className="w-full px-3 py-2 border rounded-lg  "
                                   placeholder="Enter score"
                                   defaultValue={submission.total_score || ""}
                                   onChange={(e) =>
@@ -744,7 +744,7 @@ export default function QuizDetailPage() {
                               <div>
                                 <label className="block text-sm font-medium mb-1">Feedback (optional):</label>
                                 <textarea
-                                  className="w-full px-3 py-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600"
+                                  className="w-full px-3 py-2 border rounded-lg  "
                                   rows={3}
                                   placeholder="Enter feedback"
                                   defaultValue={submission.feedback || ""}
@@ -770,8 +770,8 @@ export default function QuizDetailPage() {
                           </div>
                         </div>
                       ) : (
-                        <div className="p-3 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg border border-yellow-200 dark:border-yellow-800">
-                          <p className="text-sm font-semibold text-yellow-800 dark:text-yellow-200 mb-2">
+                        <div className="p-3 bg-yellow-50  rounded-lg border border-yellow-200 ">
+                          <p className="text-sm font-semibold text-yellow-800  mb-2">
                             Not Graded Yet
                           </p>
                           <div className="space-y-2">
@@ -784,7 +784,7 @@ export default function QuizDetailPage() {
                                 min="0"
                                 max={parseFloat(quiz.total_marks.toString())}
                                 step="0.1"
-                                className="w-full px-3 py-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600"
+                                className="w-full px-3 py-2 border rounded-lg  "
                                 placeholder="Enter score"
                                 value={gradeInputs[submission.id]?.total_score || ""}
                                 onChange={(e) =>
@@ -801,7 +801,7 @@ export default function QuizDetailPage() {
                             <div>
                               <label className="block text-sm font-medium mb-1">Feedback (optional):</label>
                               <textarea
-                                className="w-full px-3 py-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600"
+                                className="w-full px-3 py-2 border rounded-lg  "
                                 rows={3}
                                 placeholder="Enter feedback"
                                 value={gradeInputs[submission.id]?.feedback || ""}

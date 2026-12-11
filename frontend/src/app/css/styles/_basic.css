@@ -1,37 +1,30 @@
-@theme {
-  --scrollbar-track-basic: var(--color-gray-900);
-  --scrollbar-thumb-basic: var(--color-gray-600);
-  --scrollbar-basic: var(--scrollbar-thumb-basic) var(--scrollbar-track-basic);
-}
-
+/* App shell: sidebar is kraft paper, the page is cream, cards are lighter paper with a hairline. */
 @utility style-basic {
-  &:not(.dark) {
-    .aside {
-      @apply bg-gray-800;
-    }
-    .aside-scrollbar {
-      @apply scrollbar-styled-basic;
-    }
-    .aside-brand {
-      @apply bg-gray-900 text-white;
-    }
-    .aside-menu-item {
-      @apply text-gray-300 hover:text-white;
-    }
-    .aside-menu-item-active {
-      @apply text-white;
-    }
-    .aside-menu-dropdown {
-      @apply bg-gray-700/50;
-    }
-    .navbar-item-label {
-      @apply text-black hover:text-blue-500;
-    }
-    .navbar-item-label-active {
-      @apply text-blue-600;
-    }
-    .overlay {
-      @apply from-gray-700 via-gray-900 to-gray-700;
-    }
-  }
+ .aside {
+ @apply border-r border-kraft-deep bg-kraft;
+ }
+ .aside-scrollbar {
+ @apply scrollbar-styled-kraft;
+ }
+ .aside-brand {
+ @apply border-b border-kraft-deep bg-kraft text-ink;
+ }
+ .aside-menu-item {
+ @apply text-gray-700 hover:bg-kraft-deep/50 hover:text-ink;
+ }
+ .aside-menu-item-active {
+ @apply text-ink;
+ }
+ .aside-menu-dropdown {
+ @apply bg-kraft-deep/30;
+ }
+ .navbar-item-label {
+ @apply text-gray-800 hover:text-accent;
+ }
+ .navbar-item-label-active {
+ @apply text-accent;
+ }
+ .overlay {
+ @apply bg-ink;
+ }
 }

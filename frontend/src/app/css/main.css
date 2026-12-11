@@ -3,10 +3,52 @@
 
 @source inline('style-basic');
 
-@custom-variant dark (&:where(.dark, .dark *));
+@import './_palette.css';
 
+/* UniLMS design tokens. Light only: warm paper, umber ink, one bottle-green accent. */
 @theme {
-  --transition-position: right, left, top, bottom, margin, padding;
+ --font-sans: var(--font-public-sans), ui-sans-serif, system-ui, sans-serif;
+ --font-serif: var(--font-literata), Georgia, 'Times New Roman', serif;
+
+ /* Named roles, for new code. Existing utilities are remapped in _palette.css. */
+ --color-white: #fcf9f2; /* card / raised paper */
+ --color-black: #231b13; /* ink */
+ --color-paper: #f4ecdc; /* page */
+ --color-kraft: #d9c6a0; /* sidebar, second neutral layer */
+ --color-kraft-deep: #c9b389;
+ --color-rule: #dfd1b6; /* hairlines */
+ --color-ink: #231b13;
+ --color-ink-muted: #5f4f3b;
+ --color-accent: #2f5d4a;
+ --color-accent-strong: #264c3d;
+
+ /* Flat paper: small offsets, no blur halos, no glow. */
+ --shadow-2xs: 0 1px 0 rgb(60 40 20 / 0.06);
+ --shadow-xs: 0 1px 0 rgb(60 40 20 / 0.08);
+ --shadow-sm: 0 1px 0 rgb(60 40 20 / 0.10);
+ --shadow: 0 1px 0 rgb(60 40 20 / 0.10);
+ --shadow-md: 0 1px 2px rgb(60 40 20 / 0.12), 0 2px 0 rgb(60 40 20 / 0.05);
+ --shadow-lg: 0 2px 4px rgb(60 40 20 / 0.12), 0 3px 0 rgb(60 40 20 / 0.05);
+ --shadow-xl: 0 3px 6px rgb(60 40 20 / 0.14), 0 4px 0 rgb(60 40 20 / 0.05);
+ --shadow-2xl: 0 4px 10px rgb(60 40 20 / 0.16), 0 5px 0 rgb(60 40 20 / 0.05);
+ --drop-shadow-sm: 0 1px 0 rgb(60 40 20 / 0.10);
+ --drop-shadow: 0 1px 1px rgb(60 40 20 / 0.12);
+ --drop-shadow-md: 0 2px 2px rgb(60 40 20 / 0.12);
+ --drop-shadow-lg: 0 3px 3px rgb(60 40 20 / 0.12);
+ --drop-shadow-xl: 0 4px 4px rgb(60 40 20 / 0.12);
+ --drop-shadow-2xl: 0 5px 5px rgb(60 40 20 / 0.14);
+
+ /* Tighter corners: paper, not bubbles. rounded-full is untouched. */
+ --radius-xs: 1px;
+ --radius-sm: 2px;
+ --radius-md: 3px;
+ --radius-lg: 4px;
+ --radius-xl: 6px;
+ --radius-2xl: 8px;
+ --radius-3xl: 10px;
+ --radius-4xl: 12px;
+
+ --transition-position: right, left, top, bottom, margin, padding;
 }
 
 @import './_checkbox-radio-switch.css';
@@ -17,20 +59,44 @@
 
 @import './styles/_basic.css';
 
-/*
-  The default border color has changed to `currentColor` in Tailwind CSS v4,
-  so we've added these compatibility styles to make sure everything still
-  looks the same as it did with Tailwind CSS v3.
-
-  If we ever want to remove these styles, we need to add an explicit border
-  color utility to any element that depends on these defaults.
-*/
 @layer base {
-  *,
-  ::after,
-  ::before,
-  ::backdrop,
-  ::file-selector-button {
-    border-color: var(--color-gray-200, currentColor);
-  }
+ *,
+ ::after,
+ ::before,
+ ::backdrop,
+ ::file-selector-button {
+ border-color: var(--color-rule);
+ }
+
+ html {
+ color-scheme: light;
+ }
+
+ body {
+ background-color: var(--color-paper);
+ color: var(--color-ink);
+ font-family: var(--font-sans);
+ font-feature-settings: 'tnum' 0;
+ }
+
+ h1, h2, h3 {
+ font-family: var(--font-serif);
+ letter-spacing: -0.01em;
+ text-wrap: balance;
+ }
+
+ /* One focus treatment everywhere: a plain outline, never a glow. */
+ :focus-visible {
+ outline: 2px solid var(--color-accent);
+ outline-offset: 2px;
+ }
+
+ ::selection {
+ background: var(--color-kraft);
+ color: var(--color-ink);
+ }
+
+ table {
+ font-variant-numeric: tabular-nums;
+ }
 }

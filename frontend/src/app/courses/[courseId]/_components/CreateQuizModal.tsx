@@ -249,7 +249,7 @@ export default function CreateQuizModal({
                       {form.values.questions.map((question: any, questionIndex: number) => (
                         <div
                           key={questionIndex}
-                          className="p-4 border rounded-lg dark:border-slate-700"
+                          className="p-4 border rounded-lg "
                         >
                           <div className="flex items-center justify-between mb-3">
                             <h4 className="font-semibold">Question {questionIndex + 1}</h4>
@@ -313,12 +313,12 @@ export default function CreateQuizModal({
                                     (option: any, optionIndex: number) => (
                                       <div
                                         key={optionIndex}
-                                        className="flex items-center space-x-2 p-2 border rounded dark:border-slate-700"
+                                        className="flex items-center space-x-2 p-2 border rounded "
                                       >
                                         <Field
                                           name={`questions.${questionIndex}.options.${optionIndex}.option_text`}
                                           placeholder={`Option ${optionIndex + 1}`}
-                                          className="flex-1 px-3 py-2 border rounded dark:border-slate-700 dark:bg-slate-800"
+                                          className="flex-1 px-3 py-2 border rounded  "
                                           required
                                         />
                                         <label className="flex items-center space-x-2 text-sm">
@@ -352,8 +352,8 @@ export default function CreateQuizModal({
             )}
 
             {isEdit && (
-              <div className="mt-4 p-4 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg">
-                <p className="text-sm text-yellow-800 dark:text-yellow-200">
+              <div className="mt-4 p-4 bg-yellow-50  rounded-lg">
+                <p className="text-sm text-yellow-800 ">
                   Note: Questions cannot be edited after quiz creation. You can only update quiz metadata.
                 </p>
               </div>

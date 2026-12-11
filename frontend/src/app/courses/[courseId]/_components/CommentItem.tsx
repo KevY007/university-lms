@@ -45,8 +45,8 @@ function Avatar({ name, role }: { name: string; role: string }) {
 function RoleBadge({ role }: { role: string }) {
   if (role === "Student") return null;
   const style = role === "Admin"
-    ? "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300"
-    : "bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300";
+    ? "bg-red-100 text-red-700  "
+    : "bg-purple-100 text-purple-700  ";
   return (
     <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${style}`}>
       {role}
@@ -166,21 +166,21 @@ export default function CommentItem({
       <div className="flex-1 min-w-0">
         {/* Header */}
         <div className="flex items-center gap-1.5 flex-wrap mb-0.5">
-          <span className="text-sm font-semibold dark:text-slate-200 truncate">
+          <span className="text-sm font-semibold  truncate">
             {localComment.author_name}
           </span>
           <RoleBadge role={localComment.author_role} />
           {localComment.is_pinned && (
-            <span className="text-[10px] bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300 px-1.5 py-0.5 rounded font-semibold">
+            <span className="text-[10px] bg-amber-100 text-amber-700   px-1.5 py-0.5 rounded font-semibold">
               📌 Pinned
             </span>
           )}
           {localComment.is_highlighted && (
-            <span className="text-[10px] bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300 px-1.5 py-0.5 rounded font-semibold">
+            <span className="text-[10px] bg-green-100 text-green-700   px-1.5 py-0.5 rounded font-semibold">
               ✅ Answered
             </span>
           )}
-          <span className="text-xs text-gray-400 dark:text-slate-500 ml-auto shrink-0">
+          <span className="text-xs text-gray-500  ml-auto shrink-0">
             {timeAgo(localComment.created_at)}
           </span>
         </div>
@@ -192,7 +192,7 @@ export default function CommentItem({
               value={editText}
               onChange={(e) => setEditText(e.target.value)}
               rows={2}
-              className="w-full resize-none rounded-lg border dark:border-slate-600 bg-white dark:bg-slate-800 text-sm p-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full resize-none rounded-lg border  bg-white  text-sm p-2 focus:outline-none  "
             />
             <div className="flex gap-2">
               <button
@@ -202,13 +202,13 @@ export default function CommentItem({
               >
                 {editSubmitting ? "Saving…" : "Save"}
               </button>
-              <button onClick={() => { setEditing(false); setEditText(localComment.content); }} className="px-2.5 py-1 text-xs border dark:border-slate-600 rounded dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-700">
+              <button onClick={() => { setEditing(false); setEditText(localComment.content); }} className="px-2.5 py-1 text-xs border  rounded  hover:bg-gray-100 ">
                 Cancel
               </button>
             </div>
           </div>
         ) : (
-          <p className={`text-sm leading-relaxed ${localComment.is_deleted ? "italic text-gray-400 dark:text-slate-500" : "text-gray-800 dark:text-slate-200"}`}>
+          <p className={`text-sm leading-relaxed ${localComment.is_deleted ? "italic text-gray-500 " : "text-gray-800 "}`}>
             {localComment.is_deleted ? "[deleted]" : localComment.content}
           </p>
         )}
@@ -223,8 +223,8 @@ export default function CommentItem({
               onClick={handleLike}
               className={`flex items-center gap-1 text-xs transition-transform ${likeAnimating ? "scale-125" : ""} ${
                 localComment.user_has_liked
-                  ? "text-blue-600 dark:text-blue-400 font-semibold"
-                  : "text-gray-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400"
+                  ? "text-blue-600  font-semibold"
+                  : "text-gray-500  hover:text-blue-600 "
               }`}
             >
               <span>{localComment.user_has_liked ? "👍" : "👍"}</span>
@@ -235,7 +235,7 @@ export default function CommentItem({
             {depth === 0 && (
               <button
                 onClick={() => setShowReplyInput((v) => !v)}
-                className="text-xs text-gray-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition"
+                className="text-xs text-gray-500  hover:text-blue-600  transition"
               >
                 Reply
               </button>
@@ -245,7 +245,7 @@ export default function CommentItem({
             {depth === 0 && replyCount > 0 && (
               <button
                 onClick={() => setShowReplies((v) => !v)}
-                className="text-xs text-blue-600 dark:text-blue-400 hover:underline transition"
+                className="text-xs text-blue-600  hover:underline transition"
               >
                 {showReplies ? "▲ Hide" : `▼ ${replyCount} repl${replyCount === 1 ? "y" : "ies"}`}
               </button>
@@ -255,25 +255,25 @@ export default function CommentItem({
             <div className="relative ml-auto">
               <button
                 onClick={() => setShowMenu((v) => !v)}
-                className="text-gray-400 dark:text-slate-500 hover:text-gray-700 dark:hover:text-slate-200 text-lg leading-none px-1"
+                className="text-gray-500  hover:text-gray-700  text-lg leading-none px-1"
               >
                 ⋯
               </button>
               {showMenu && (
-                <div className="absolute right-0 top-6 z-10 bg-white dark:bg-slate-800 border dark:border-slate-700 rounded-lg shadow-lg py-1 min-w-[140px]">
+                <div className="absolute right-0 top-6 z-10 bg-white  border  rounded-lg shadow-lg py-1 min-w-[140px]">
                   {(isOwn || userRole === "Admin") && (
                     <>
                       {isOwn && (
                         <button
                           onClick={() => { setEditing(true); setShowMenu(false); }}
-                          className="w-full text-left px-3 py-1.5 text-xs hover:bg-gray-50 dark:hover:bg-slate-700 text-gray-700 dark:text-slate-200"
+                          className="w-full text-left px-3 py-1.5 text-xs hover:bg-gray-50  text-gray-700 "
                         >
                           ✏️ Edit
                         </button>
                       )}
                       <button
                         onClick={handleDelete}
-                        className="w-full text-left px-3 py-1.5 text-xs hover:bg-gray-50 dark:hover:bg-slate-700 text-red-600 dark:text-red-400"
+                        className="w-full text-left px-3 py-1.5 text-xs hover:bg-gray-50  text-red-600 "
                       >
                         🗑️ Delete
                       </button>
@@ -282,21 +282,21 @@ export default function CommentItem({
                   {canManage && (
                     <>
                       {depth === 0 && (
-                        <button onClick={handlePin} className="w-full text-left px-3 py-1.5 text-xs hover:bg-gray-50 dark:hover:bg-slate-700 text-amber-600 dark:text-amber-400">
+                        <button onClick={handlePin} className="w-full text-left px-3 py-1.5 text-xs hover:bg-gray-50  text-amber-600 ">
                           {localComment.is_pinned ? "📌 Unpin" : "📌 Pin"}
                         </button>
                       )}
-                      <button onClick={handleHighlight} className="w-full text-left px-3 py-1.5 text-xs hover:bg-gray-50 dark:hover:bg-slate-700 text-green-600 dark:text-green-400">
+                      <button onClick={handleHighlight} className="w-full text-left px-3 py-1.5 text-xs hover:bg-gray-50  text-green-600 ">
                         {localComment.is_highlighted ? "✅ Un-answer" : "✅ Mark Answered"}
                       </button>
                     </>
                   )}
                   {!isOwn && (
-                    <button onClick={handleReport} className="w-full text-left px-3 py-1.5 text-xs hover:bg-gray-50 dark:hover:bg-slate-700 text-gray-500 dark:text-slate-400">
+                    <button onClick={handleReport} className="w-full text-left px-3 py-1.5 text-xs hover:bg-gray-50  text-gray-500 ">
                       🚩 Report
                     </button>
                   )}
-                  <button onClick={() => setShowMenu(false)} className="w-full text-left px-3 py-1.5 text-xs hover:bg-gray-50 dark:hover:bg-slate-700 text-gray-400 dark:text-slate-500">
+                  <button onClick={() => setShowMenu(false)} className="w-full text-left px-3 py-1.5 text-xs hover:bg-gray-50  text-gray-500 ">
                     Close
                   </button>
                 </div>
@@ -319,7 +319,7 @@ export default function CommentItem({
 
         {/* Nested replies */}
         {showReplies && replies.length > 0 && (
-          <div className="mt-2 space-y-2 border-l-2 border-gray-200 dark:border-slate-700 pl-2">
+          <div className="mt-2 space-y-2 border-l-2 border-gray-200  pl-2">
             {replies.map((r) => (
               <CommentItem
                 key={r.id}

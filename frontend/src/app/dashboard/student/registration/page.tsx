@@ -192,14 +192,14 @@ export default function StudentRegistrationPage() {
     return (
       <SectionMain>
         <SectionTitleLineWithButton icon={mdiBookPlus} title="Course Registration" main />
-        <CardBox className="py-24 flex flex-col items-center justify-center text-center bg-gray-50/50 dark:bg-slate-800/50 min-h-[400px]">
+        <CardBox className="py-24 flex flex-col items-center justify-center text-center bg-gray-50/50  min-h-[400px]">
           <div className="flex flex-col items-center gap-6 max-w-lg mx-auto">
             <svg className="w-20 h-20 text-red-500 mb-2" viewBox="0 0 24 24">
               <path fill="currentColor" d="M12 17A2 2 0 0 0 14 15A2 2 0 0 0 12 13A2 2 0 0 0 10 15A2 2 0 0 0 12 17M18 8A2 2 0 0 1 20 10V20A2 2 0 0 1 18 22H6A2 2 0 0 1 4 20V10C4 8.89 4.9 8 6 8H7V6A5 5 0 0 1 12 1A5 5 0 0 1 17 6V8H18M12 3A3 3 0 0 0 9 6V8H15V6A3 3 0 0 0 12 3Z" />
             </svg>
-            <h2 className="text-4xl font-black tracking-tight text-gray-800 dark:text-gray-100 italic uppercase">Registration is Closed</h2>
-            <p className="text-gray-500 dark:text-gray-400 text-lg leading-relaxed">
-              The self-registration period for <span className="font-bold text-gray-700 dark:text-gray-200">{config.current_semester} {config.current_year}</span> is currently closed. If you believe this is an error or need a manual adjustment, please contact the administration.
+            <h2 className="text-4xl font-black tracking-tight text-gray-800  italic uppercase">Registration is Closed</h2>
+            <p className="text-gray-500  text-lg leading-relaxed">
+              The self-registration period for <span className="font-bold text-gray-700 ">{config.current_semester} {config.current_year}</span> is currently closed. If you believe this is an error or need a manual adjustment, please contact the administration.
             </p>
           </div>
         </CardBox>
@@ -228,7 +228,7 @@ export default function StudentRegistrationPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {Array.from(groupedAvailable.entries()).map(([courseName, variants]) => (
           <CardBox key={courseName} className="border-l-4 border-l-blue-500 flex flex-col h-full">
-            <h3 className="text-lg font-bold dark:text-gray-100 mb-4">
+            <h3 className="text-lg font-bold  mb-4">
               {courseName}
             </h3>
             
@@ -239,15 +239,15 @@ export default function StudentRegistrationPage() {
                 const prereqBlocked = missingPrereqs.length > 0;
                 const blocked = full || prereqBlocked;
                 return (
-                  <div key={course.id} className={`p-4 border rounded-lg flex flex-col gap-3 relative flex-1 ${prereqBlocked ? 'bg-red-50/50 dark:bg-red-950/20 border-red-200 dark:border-red-900' : 'bg-gray-50 dark:bg-slate-800/50'}`}>
+                  <div key={course.id} className={`p-4 border rounded-lg flex flex-col gap-3 relative flex-1 ${prereqBlocked ? 'bg-red-50/50  border-red-200 ' : 'bg-gray-50 '}`}>
                     {/* Badge Overlay */}
                     {full && (
-                      <div className="absolute top-2 right-2 px-2 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200 shadow-sm border border-red-200 dark:border-red-800">
+                      <div className="absolute top-2 right-2 px-2 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-800   shadow-sm border border-red-200 ">
                         FULL
                       </div>
                     )}
                     {!full && prereqBlocked && (
-                      <div className="absolute top-2 right-2 px-2 py-0.5 rounded-full text-xs font-bold bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200 shadow-sm border border-orange-200 dark:border-orange-800">
+                      <div className="absolute top-2 right-2 px-2 py-0.5 rounded-full text-xs font-bold bg-orange-100 text-orange-800   shadow-sm border border-orange-200 ">
                         LOCKED
                       </div>
                     )}
@@ -257,15 +257,15 @@ export default function StudentRegistrationPage() {
                         Prof. {course.instructor?.first_name} {course.instructor?.last_name}
                       </span>
                       {scheduleLabel(course) && (
-                        <span className="text-xs text-gray-600 dark:text-gray-400">
+                        <span className="text-xs text-gray-600 ">
                           {scheduleLabel(course)}
                         </span>
                       )}
                     </div>
 
-                    <div className="flex items-center justify-between mt-auto pt-2 border-t border-gray-200 dark:border-slate-700">
-                      <div className="text-xs text-gray-500 dark:text-gray-400">
-                        Seats: <span className={`font-semibold ${full ? 'text-red-600 dark:text-red-400' : 'text-blue-600 dark:text-blue-400'}`}>{seatsLabel(course)}</span>
+                    <div className="flex items-center justify-between mt-auto pt-2 border-t border-gray-200 ">
+                      <div className="text-xs text-gray-500 ">
+                        Seats: <span className={`font-semibold ${full ? 'text-red-600 ' : 'text-blue-600 '}`}>{seatsLabel(course)}</span>
                       </div>
                       <Button
                         color="info"
@@ -279,13 +279,13 @@ export default function StudentRegistrationPage() {
                       />
                     </div>
                     {prereqBlocked && (
-                      <div className="text-xs text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-950/30 p-2 rounded border border-red-200 dark:border-red-800">
+                      <div className="text-xs text-red-700  bg-red-50  p-2 rounded border border-red-200 ">
                         <span className="font-bold">Prerequisites not met:</span>{" "}
                         {missingPrereqs.join(", ")}
                       </div>
                     )}
                     {!prereqBlocked && course.prerequisite_names && (
-                      <div className="text-xs text-green-700 dark:text-green-400 bg-green-50 dark:bg-green-950/20 p-2 rounded border border-green-200 dark:border-green-800">
+                      <div className="text-xs text-green-700  bg-green-50  p-2 rounded border border-green-200 ">
                         <span className="font-bold">Prerequisites met</span>
                       </div>
                     )}
@@ -297,7 +297,7 @@ export default function StudentRegistrationPage() {
         ))}
       </div>
       {availableCourses.length === 0 && (
-        <div className="p-12 text-center text-gray-500 border-2 border-dashed rounded-xl dark:border-slate-700">
+        <div className="p-12 text-center text-gray-500 border-2 border-dashed rounded-xl ">
           No courses available to register for right now.
         </div>
       )}
@@ -317,18 +317,18 @@ export default function StudentRegistrationPage() {
             </div>
           )}
           <div className="space-y-4">
-             <p className="text-gray-600 dark:text-gray-300">
+             <p className="text-gray-600 ">
                Confirm registration for <strong>{selectedCourseForEnroll.name}</strong>?
              </p>
-             <div className="p-3 bg-blue-50 dark:bg-slate-800 rounded-lg text-sm">
+             <div className="p-3 bg-blue-50  rounded-lg text-sm">
                <div className="font-bold">Prof. {selectedCourseForEnroll.instructor?.first_name} {selectedCourseForEnroll.instructor?.last_name}</div>
                <div className="text-gray-500">{scheduleLabel(selectedCourseForEnroll)}</div>
-               <div className="text-gray-400 text-[10px] mt-1 italic">ID: {selectedCourseForEnroll.id}</div>
+               <div className="text-gray-500 text-[10px] mt-1 italic">ID: {selectedCourseForEnroll.id}</div>
              </div>
              {selectedCourseForEnroll.prerequisite_names && (
-               <div className="p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded text-xs">
-                 <p className="text-yellow-800 dark:text-yellow-400 font-bold mb-1">Prerequisites Warning:</p>
-                 <p className="text-yellow-700 dark:text-yellow-500">
+               <div className="p-3 bg-yellow-50  border border-yellow-200  rounded text-xs">
+                 <p className="text-yellow-800  font-bold mb-1">Prerequisites Warning:</p>
+                 <p className="text-yellow-700 ">
                    Ensure you have completed: {selectedCourseForEnroll.prerequisite_names}
                  </p>
                </div>

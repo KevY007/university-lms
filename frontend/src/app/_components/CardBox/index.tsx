@@ -16,7 +16,7 @@ type Props = {
 };
 
 export default function CardBox({
-  rounded = "rounded-2xl",
+  rounded = "rounded-xl",
   flex = "flex-col",
   className = "",
   hasComponentLayout = false,
@@ -28,15 +28,14 @@ export default function CardBox({
   onClick,
 }: Props) {
   const componentClass = [
-    "bg-white flex",
+    "bg-white flex border border-gray-200",
     className,
     rounded,
     flex,
-    isModal ? "dark:bg-slate-900" : "dark:bg-slate-900/70",
   ];
 
   if (isHoverable) {
-    componentClass.push("hover:shadow-lg transition-shadow duration-500");
+    componentClass.push("hover:border-gray-400 transition-colors duration-150");
   }
 
   return React.createElement(

@@ -118,12 +118,12 @@ export default function UnenrollModalWithDrag({
       size="large"
     >
       {error && (
-        <div className="mb-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded text-red-800 dark:text-red-200">
+        <div className="mb-4 p-3 bg-red-50  border border-red-200  rounded text-red-800 ">
           {error}
         </div>
       )}
 
-      <div className="mb-4 text-sm text-gray-600 dark:text-gray-400">
+      <div className="mb-4 text-sm text-gray-600 ">
         Select students to unenroll by dragging them to the "To Remove" panel or clicking the remove icon.
       </div>
 
@@ -135,10 +135,10 @@ export default function UnenrollModalWithDrag({
             placeholder="Search enrolled students..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full px-4 py-2 pl-10 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="w-full px-4 py-2 pl-10 border border-gray-300  rounded-lg bg-white  text-gray-900    focus:border-transparent"
           />
           <div className="absolute left-3 top-1/2 transform -translate-y-1/2">
-            <Icon path={mdiMagnify} size={0.8} className="text-gray-400" />
+            <Icon path={mdiMagnify} size={0.8} className="text-gray-500" />
           </div>
         </div>
       </div>
@@ -147,17 +147,17 @@ export default function UnenrollModalWithDrag({
       <div className="grid grid-cols-2 gap-4 mb-4">
         {/* Left Panel: Enrolled Students */}
         <div>
-          <h3 className="text-sm font-semibold mb-2 text-gray-700 dark:text-gray-300 flex items-center gap-2">
+          <h3 className="text-sm font-semibold mb-2 text-gray-700  flex items-center gap-2">
             <Icon path={mdiAccountMinus} size={0.7} />
             Currently Enrolled ({filteredEnrolled.length})
           </h3>
           <div
-            className="border-2 border-gray-300 dark:border-gray-600 rounded-lg p-3 min-h-[300px] max-h-[400px] overflow-y-auto bg-gray-50 dark:bg-gray-800"
+            className="border-2 border-gray-300  rounded-lg p-3 min-h-[300px] max-h-[400px] overflow-y-auto bg-gray-50 "
             onDragOver={handleDragOver}
             onDrop={handleDropToEnrolled}
           >
             {filteredEnrolled.length === 0 ? (
-              <p className="text-gray-500 dark:text-gray-400 text-center py-8">
+              <p className="text-gray-500  text-center py-8">
                 No enrolled students found
               </p>
             ) : (
@@ -170,17 +170,17 @@ export default function UnenrollModalWithDrag({
                     onDragEnd={handleDragEnd}
                     className={`flex items-center justify-between p-3 rounded-lg cursor-move transition-all ${
                       selectedUsers.includes(user.id)
-                        ? 'bg-red-100 dark:bg-red-900/30 border-2 border-red-400 dark:border-red-600'
-                        : 'bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 hover:border-red-300 dark:hover:border-red-700'
+                        ? 'bg-red-100  border-2 border-red-400 '
+                        : 'bg-white  border border-gray-200  hover:border-red-300 '
                     } ${draggedUser?.id === user.id ? 'opacity-50' : ''}`}
                   >
                     <div className="flex items-center gap-3 flex-1 min-w-0">
-                      <Icon path={mdiDragVertical} size={0.8} className="text-gray-400 flex-shrink-0" />
+                      <Icon path={mdiDragVertical} size={0.8} className="text-gray-500 flex-shrink-0" />
                       <div className="min-w-0 flex-1">
-                        <div className="font-medium text-gray-900 dark:text-white truncate">
+                        <div className="font-medium text-gray-900  truncate">
                           {getUserDisplayName(user)}
                         </div>
-                        <div className="text-xs text-gray-500 dark:text-gray-400 truncate">
+                        <div className="text-xs text-gray-500  truncate">
                           {user.email}
                         </div>
                       </div>
@@ -192,8 +192,8 @@ export default function UnenrollModalWithDrag({
                       }}
                       className={`flex-shrink-0 p-1 rounded transition-colors ${
                         selectedUsers.includes(user.id)
-                          ? 'text-red-600 dark:text-red-400 hover:bg-red-200 dark:hover:bg-red-800'
-                          : 'text-gray-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-gray-100 dark:hover:bg-gray-600'
+                          ? 'text-red-600  hover:bg-red-200 '
+                          : 'text-gray-500 hover:text-red-600  hover:bg-gray-100 '
                       }`}
                       title={selectedUsers.includes(user.id) ? 'Cancel removal' : 'Select to remove'}
                     >
@@ -208,17 +208,17 @@ export default function UnenrollModalWithDrag({
 
         {/* Right Panel: To Remove */}
         <div>
-          <h3 className="text-sm font-semibold mb-2 text-gray-700 dark:text-gray-300 flex items-center gap-2">
+          <h3 className="text-sm font-semibold mb-2 text-gray-700  flex items-center gap-2">
             <Icon path={mdiAccountMinus} size={0.7} />
             To Remove ({selectedUsers.length})
           </h3>
           <div
-            className="border-2 border-dashed border-red-400 dark:border-red-600 rounded-lg p-3 min-h-[300px] max-h-[400px] overflow-y-auto bg-red-50 dark:bg-red-900/10"
+            className="border-2 border-dashed border-red-400  rounded-lg p-3 min-h-[300px] max-h-[400px] overflow-y-auto bg-red-50 "
             onDragOver={handleDragOver}
             onDrop={handleDropToRemove}
           >
             {selectedUsers.length === 0 ? (
-              <p className="text-gray-500 dark:text-gray-400 text-center py-8">
+              <p className="text-gray-500  text-center py-8">
                 Drag students here or click the remove icon to unenroll them
               </p>
             ) : (
@@ -232,15 +232,15 @@ export default function UnenrollModalWithDrag({
                       draggable
                       onDragStart={() => handleDragStart(user)}
                       onDragEnd={handleDragEnd}
-                      className="flex items-center justify-between p-3 bg-white dark:bg-gray-700 border-2 border-red-400 dark:border-red-600 rounded-lg cursor-move"
+                      className="flex items-center justify-between p-3 bg-white  border-2 border-red-400  rounded-lg cursor-move"
                     >
                       <div className="flex items-center gap-3 flex-1 min-w-0">
-                        <Icon path={mdiDragVertical} size={0.8} className="text-gray-400 flex-shrink-0" />
+                        <Icon path={mdiDragVertical} size={0.8} className="text-gray-500 flex-shrink-0" />
                         <div className="min-w-0 flex-1">
-                          <div className="font-medium text-gray-900 dark:text-white truncate">
+                          <div className="font-medium text-gray-900  truncate">
                             {getUserDisplayName(user)}
                           </div>
-                          <div className="text-xs text-gray-500 dark:text-gray-400 truncate">
+                          <div className="text-xs text-gray-500  truncate">
                             {user.email}
                           </div>
                         </div>
@@ -250,7 +250,7 @@ export default function UnenrollModalWithDrag({
                           e.stopPropagation();
                           toggleUserSelection(user.id);
                         }}
-                        className="flex-shrink-0 p-1 rounded text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-800 transition-colors"
+                        className="flex-shrink-0 p-1 rounded text-red-600  hover:bg-red-100  transition-colors"
                         title="Cancel removal"
                       >
                         <Icon path={mdiClose} size={0.9} />
@@ -264,7 +264,7 @@ export default function UnenrollModalWithDrag({
         </div>
       </div>
 
-      <div className="text-xs text-gray-500 dark:text-gray-400 text-center">
+      <div className="text-xs text-gray-500  text-center">
         Tip: You can drag students between panels or use the icons to select/deselect
       </div>
     </CardBoxModal>

@@ -161,7 +161,7 @@ export default function AdminRoomsPage() {
   };
 
   const inputCls =
-    "px-2 py-1.5 border rounded-md text-sm w-full dark:border-slate-600 dark:bg-slate-800";
+    "px-2 py-1.5 border rounded-md text-sm w-full  ";
   const items = data?.items ?? [];
   const activeCount = items.filter((r) => r.is_active).length;
   const totalBookings = items.reduce((acc, r) => acc + (r.bookings_count || 0), 0);
@@ -173,7 +173,7 @@ export default function AdminRoomsPage() {
       </SectionTitleLineWithButton>
 
       {error && (
-        <div className="p-4 text-red-600 bg-red-50 dark:bg-red-900/20 dark:text-red-400 rounded mb-4">{error}</div>
+        <div className="p-4 text-red-600 bg-red-50   rounded mb-4">{error}</div>
       )}
 
       {/* Stats */}
@@ -211,7 +211,7 @@ export default function AdminRoomsPage() {
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm">
             <thead>
-              <tr className="bg-gray-50 dark:bg-slate-800 text-left text-xs uppercase text-gray-500">
+              <tr className="bg-gray-50  text-left text-xs uppercase text-gray-500">
                 <th className="px-4 py-3">Room</th>
                 <th className="px-4 py-3">Building</th>
                 <th className="px-4 py-3">Type</th>
@@ -221,11 +221,11 @@ export default function AdminRoomsPage() {
                 <th className="px-4 py-3">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
+            <tbody className="divide-y divide-gray-100 ">
               {loading ? (
-                <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-400">Loading rooms…</td></tr>
+                <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-500">Loading rooms…</td></tr>
               ) : items.length === 0 ? (
-                <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-400">No rooms yet — create the first one.</td></tr>
+                <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-500">No rooms yet — create the first one.</td></tr>
               ) : (
                 items.map((room: RoomWithUsage) => (
                   <tr key={room.id} className={!room.is_active ? "opacity-60" : ""}>
@@ -239,8 +239,8 @@ export default function AdminRoomsPage() {
                         onClick={() => toggleActive(room)}
                         className={`px-2 py-0.5 rounded-full text-xs font-medium ${
                           room.is_active
-                            ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
-                            : "bg-gray-200 text-gray-600 dark:bg-slate-700 dark:text-slate-300"
+                            ? "bg-green-100 text-green-700  "
+                            : "bg-gray-200 text-gray-600  "
                         }`}
                         title="Toggle active"
                       >
@@ -266,7 +266,7 @@ export default function AdminRoomsPage() {
       {(occupancy || occupancyLoading) && (
         <CardBox className="mb-6">
           {occupancyLoading || !occupancy ? (
-            <p className="text-gray-400 text-sm">Loading occupancy…</p>
+            <p className="text-gray-500 text-sm">Loading occupancy…</p>
           ) : (
             <div>
               <div className="flex items-center justify-between mb-3">
@@ -281,14 +281,14 @@ export default function AdminRoomsPage() {
               </div>
               <div className="space-y-2">
                 {occupancy.days.map((d) => (
-                  <div key={d.day} className="flex flex-col sm:flex-row sm:items-start gap-1 sm:gap-3 border-b border-gray-100 dark:border-slate-700 pb-2">
+                  <div key={d.day} className="flex flex-col sm:flex-row sm:items-start gap-1 sm:gap-3 border-b border-gray-100  pb-2">
                     <div className="w-12 font-medium text-sm shrink-0">{d.day}</div>
                     <div className="flex-1 flex flex-wrap gap-1.5">
                       {d.bookings.length === 0 ? (
-                        <span className="text-xs text-gray-400">Free all day</span>
+                        <span className="text-xs text-gray-500">Free all day</span>
                       ) : (
                         d.bookings.map((b, i) => (
-                          <span key={i} className="px-2 py-1 rounded bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 text-xs">
+                          <span key={i} className="px-2 py-1 rounded bg-blue-50 text-blue-700   text-xs">
                             {b.schedule_time} · {b.course_name}{b.instructor_name ? ` (${b.instructor_name})` : ""}
                           </span>
                         ))
@@ -296,7 +296,7 @@ export default function AdminRoomsPage() {
                     </div>
                     <div className="flex flex-wrap gap-1 sm:max-w-[40%]">
                       {d.free_windows.map((w, i) => (
-                        <span key={i} className="px-1.5 py-0.5 rounded bg-green-50 text-green-700 dark:bg-green-900/20 dark:text-green-400 text-[11px]">
+                        <span key={i} className="px-1.5 py-0.5 rounded bg-green-50 text-green-700   text-[11px]">
                           free {w}
                         </span>
                       ))}
@@ -320,7 +320,7 @@ export default function AdminRoomsPage() {
           onCancel={() => setFormOpen(false)}
         >
           {formError && (
-            <div className="mb-3 p-2 bg-red-100 text-red-700 rounded dark:bg-red-900/20 dark:text-red-400 text-sm">{formError}</div>
+            <div className="mb-3 p-2 bg-red-100 text-red-700 rounded   text-sm">{formError}</div>
           )}
           <div className="space-y-3">
             <div>

@@ -85,25 +85,25 @@ export default function CLOPanel({ courseId, isFaculty }: CLOPanelProps) {
   };
 
   if (loading) {
-    return <div className="p-4 text-gray-500 dark:text-slate-400">Loading CLOs…</div>;
+    return <div className="p-4 text-gray-500 ">Loading CLOs…</div>;
   }
 
   return (
     <div className="space-y-4">
       {error && (
-        <div className="p-3 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 rounded">{error}</div>
+        <div className="p-3 bg-red-50  text-red-700  rounded">{error}</div>
       )}
 
       {/* Attainment Summary */}
       {attainment.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {attainment.map((a) => (
-            <div key={a.clo_id} className="bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-lg p-3">
+            <div key={a.clo_id} className="bg-white  border border-gray-200  rounded-lg p-3">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wide">{a.code}</span>
-                <span className="text-sm font-semibold text-gray-700 dark:text-slate-300">{a.attainment_pct}%</span>
+                <span className="text-xs font-bold text-blue-600  uppercase tracking-wide">{a.code}</span>
+                <span className="text-sm font-semibold text-gray-700 ">{a.attainment_pct}%</span>
               </div>
-              <div className="w-full bg-gray-200 dark:bg-slate-700 rounded-full h-2 mb-2">
+              <div className="w-full bg-gray-200  rounded-full h-2 mb-2">
                 <div
                   className={`h-2 rounded-full transition-all ${
                     a.attainment_pct >= 70 ? "bg-green-500" :
@@ -112,17 +112,17 @@ export default function CLOPanel({ courseId, isFaculty }: CLOPanelProps) {
                   style={{ width: `${Math.min(a.attainment_pct, 100)}%` }}
                 />
               </div>
-              <p className="text-xs text-gray-500 dark:text-slate-400 truncate">{a.description}</p>
-              <p className="text-xs text-gray-400 dark:text-slate-500 mt-1">{a.assessment_count} assessments linked</p>
+              <p className="text-xs text-gray-500  truncate">{a.description}</p>
+              <p className="text-xs text-gray-500  mt-1">{a.assessment_count} assessments linked</p>
             </div>
           ))}
         </div>
       )}
 
       {/* CLO List */}
-      <div className="bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-lg overflow-hidden">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 dark:border-slate-700">
-          <h3 className="font-semibold text-gray-800 dark:text-slate-200">Course Learning Objectives</h3>
+      <div className="bg-white  border border-gray-200  rounded-lg overflow-hidden">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 ">
+          <h3 className="font-semibold text-gray-800 ">Course Learning Objectives</h3>
           {isFaculty && !showAddForm && (
             <button
               onClick={() => setShowAddForm(true)}
@@ -135,22 +135,22 @@ export default function CLOPanel({ courseId, isFaculty }: CLOPanelProps) {
 
         {/* Add/Edit Form */}
         {showAddForm && (
-          <div className="px-4 py-3 bg-blue-50 dark:bg-slate-900 border-b border-gray-200 dark:border-slate-700">
+          <div className="px-4 py-3 bg-blue-50  border-b border-gray-200 ">
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
               <input
-                className="border border-gray-300 dark:border-slate-600 rounded px-2 py-1 text-sm dark:bg-slate-800 dark:text-slate-200"
+                className="border border-gray-300  rounded px-2 py-1 text-sm  "
                 placeholder="Code (e.g. CLO-1)"
                 value={form.code}
                 onChange={(e) => setForm((f) => ({ ...f, code: e.target.value }))}
               />
               <input
-                className="sm:col-span-2 border border-gray-300 dark:border-slate-600 rounded px-2 py-1 text-sm dark:bg-slate-800 dark:text-slate-200"
+                className="sm:col-span-2 border border-gray-300  rounded px-2 py-1 text-sm  "
                 placeholder="Description"
                 value={form.description}
                 onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
               />
               <input
-                className="border border-gray-300 dark:border-slate-600 rounded px-2 py-1 text-sm dark:bg-slate-800 dark:text-slate-200"
+                className="border border-gray-300  rounded px-2 py-1 text-sm  "
                 placeholder="Weight (1.00)"
                 type="number"
                 step="0.1"
@@ -171,35 +171,35 @@ export default function CLOPanel({ courseId, isFaculty }: CLOPanelProps) {
         )}
 
         {clos.length === 0 ? (
-          <div className="px-4 py-6 text-center text-gray-400 dark:text-slate-500">
+          <div className="px-4 py-6 text-center text-gray-500 ">
             No CLOs defined yet.{isFaculty ? " Click '+ Add CLO' to get started." : ""}
           </div>
         ) : (
           <table className="w-full text-sm">
-            <thead className="bg-gray-50 dark:bg-slate-900">
+            <thead className="bg-gray-50 ">
               <tr>
-                <th className="px-4 py-2 text-left font-medium text-gray-600 dark:text-slate-400 w-24">Code</th>
-                <th className="px-4 py-2 text-left font-medium text-gray-600 dark:text-slate-400">Description</th>
-                <th className="px-4 py-2 text-right font-medium text-gray-600 dark:text-slate-400 w-20">Weight</th>
-                <th className="px-4 py-2 text-right font-medium text-gray-600 dark:text-slate-400 w-28">Attainment</th>
+                <th className="px-4 py-2 text-left font-medium text-gray-600  w-24">Code</th>
+                <th className="px-4 py-2 text-left font-medium text-gray-600 ">Description</th>
+                <th className="px-4 py-2 text-right font-medium text-gray-600  w-20">Weight</th>
+                <th className="px-4 py-2 text-right font-medium text-gray-600  w-28">Attainment</th>
                 {isFaculty && <th className="px-4 py-2 w-24" />}
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
+            <tbody className="divide-y divide-gray-100 ">
               {clos.map((clo) => {
                 const att = attainmentMap[clo.id];
                 return (
-                  <tr key={clo.id} className="hover:bg-gray-50 dark:hover:bg-slate-900/50">
-                    <td className="px-4 py-2 font-mono text-blue-600 dark:text-blue-400 font-semibold">{clo.code}</td>
-                    <td className="px-4 py-2 text-gray-700 dark:text-slate-300">{clo.description}</td>
-                    <td className="px-4 py-2 text-right text-gray-500 dark:text-slate-400">{clo.weight}</td>
+                  <tr key={clo.id} className="hover:bg-gray-50 ">
+                    <td className="px-4 py-2 font-mono text-blue-600  font-semibold">{clo.code}</td>
+                    <td className="px-4 py-2 text-gray-700 ">{clo.description}</td>
+                    <td className="px-4 py-2 text-right text-gray-500 ">{clo.weight}</td>
                     <td className="px-4 py-2 text-right">
                       {att ? (
                         <span className={`font-semibold ${att.attainment_pct >= 70 ? "text-green-600" : att.attainment_pct >= 50 ? "text-yellow-600" : "text-red-600"}`}>
                           {att.attainment_pct}%
                         </span>
                       ) : (
-                        <span className="text-gray-400">—</span>
+                        <span className="text-gray-500">—</span>
                       )}
                     </td>
                     {isFaculty && (

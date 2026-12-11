@@ -12,7 +12,7 @@ export default function UserAvatarCurrentUser({ className = "", size=96, childre
   const userName = useAppSelector((state) => state.main.userName);
 
   return (
-    <UserAvatar name={userName ?? "User"} variant="beam" size={size} className={className}>
+    <UserAvatar name={userName ?? "User"} size={size} className={className}>
       {children}
     </UserAvatar>
   );

@@ -1,66 +1,50 @@
-@utility dark-scrollbars-compat {
-  scrollbar-color: var(--color-slate-600) var(--color-slate-800);
-}
-
-@utility dark-scrollbars {
-  &::-webkit-scrollbar-track {
-    @apply bg-slate-800;
-  }
-
-  &::-webkit-scrollbar-thumb {
-    @apply bg-slate-600;
-  }
-
-  &::-webkit-scrollbar-thumb:hover {
-    @apply bg-slate-500;
-  }
-}
-
 @layer base {
-  html {
-    scrollbar-width: thin;
-    scrollbar-color: var(--color-gray-400) var(--color-gray-50);
-  }
+ html {
+ scrollbar-width: thin;
+ scrollbar-color: var(--color-gray-300) var(--color-paper);
+ }
 
-  body::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-  }
+ body::-webkit-scrollbar {
+ width: 10px;
+ height: 10px;
+ }
 
-  body::-webkit-scrollbar-track {
-    @apply bg-gray-50;
-  }
+ body::-webkit-scrollbar-track {
+ background-color: var(--color-paper);
+ }
 
-  body::-webkit-scrollbar-thumb {
-    @apply rounded-sm bg-gray-400;
-  }
+ body::-webkit-scrollbar-thumb {
+ border-radius: 0;
+ background-color: var(--color-gray-300);
+ border: 2px solid var(--color-paper);
+ }
 
-  body::-webkit-scrollbar-thumb:hover {
-    @apply bg-gray-500;
-  }
+ body::-webkit-scrollbar-thumb:hover {
+ background-color: var(--color-gray-400);
+ }
 }
 
 @theme {
-  --scrollbar-track-dark: var(--color-slate-900);
-  --scrollbar-thumb-dark: var(--color-slate-600);
-  --scrollbar-dark: var(--scrollbar-thumb-dark) var(--scrollbar-track-dark);
+ --scrollbar-track-kraft: var(--color-kraft);
+ --scrollbar-thumb-kraft: var(--color-kraft-deep);
+ --scrollbar-kraft: var(--scrollbar-thumb-kraft) var(--scrollbar-track-kraft);
 }
 
 @utility scrollbar-styled-* {
-  scrollbar-width: thin;
-  scrollbar-color: --value(--scrollbar-*);
+ scrollbar-width: thin;
+ scrollbar-color: --value(--scrollbar-*);
 
-  &::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-  }
+ &::-webkit-scrollbar {
+ width: 8px;
+ height: 8px;
+ }
 
-  &::-webkit-scrollbar-track {
-    background-color: --value(--scrollbar-track-*);
-  }
+ &::-webkit-scrollbar-track {
+ background-color: --value(--scrollbar-track-*);
+ }
 
-  &::-webkit-scrollbar-thumb {
-    border-radius: 0.25rem;
-    background-color: --value(--scrollbar-thumb-*);
-  }
+ &::-webkit-scrollbar-thumb {
+ border-radius: 0;
+ background-color: --value(--scrollbar-thumb-*);
+ }
 }

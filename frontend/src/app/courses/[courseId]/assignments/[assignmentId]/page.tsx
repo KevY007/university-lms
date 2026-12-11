@@ -403,7 +403,7 @@ export default function AssignmentDetailPage() {
         <div className="space-y-4">
           <div>
             <h3 className="font-semibold text-lg mb-2">Description</h3>
-            <p className="text-gray-600 dark:text-slate-400">
+            <p className="text-gray-600 ">
               {assignment.description || "No description provided."}
             </p>
           </div>
@@ -454,15 +454,15 @@ export default function AssignmentDetailPage() {
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-2">
             <div>
-              <span className="text-sm text-gray-500 dark:text-slate-400">Deadline:</span>
+              <span className="text-sm text-gray-500 ">Deadline:</span>
               <p className="font-semibold">{formatDateTime(assignment.deadline)}</p>
             </div>
             <div>
-              <span className="text-sm text-gray-500 dark:text-slate-400">Total Marks:</span>
+              <span className="text-sm text-gray-500 ">Total Marks:</span>
               <p className="font-semibold">{formatMarks(assignment.total_marks)}</p>
             </div>
             <div>
-              <span className="text-sm text-gray-500 dark:text-slate-400">Status:</span>
+              <span className="text-sm text-gray-500 ">Status:</span>
               <p className="font-semibold">
                 {isLocked ? (
                   <span className="text-red-600">Locked</span>
@@ -482,13 +482,13 @@ export default function AssignmentDetailPage() {
           <h3 className="font-semibold text-lg mb-4">My Submission</h3>
           {studentSubmission ? (
             <div className="space-y-4">
-              <div className="p-4 bg-green-50 dark:bg-green-900/20 rounded-lg border-2 border-green-200 dark:border-green-800">
+              <div className="p-4 bg-green-50  rounded-lg border-2 border-green-200 ">
                 <div className="flex items-center space-x-2 mb-2">
                   <span className="text-green-600 text-xl">✓</span>
                   <span className="font-semibold text-lg">Submitted</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-sm text-gray-600 dark:text-slate-400 flex-1 min-w-0">
+                  <p className="text-sm text-gray-600  flex-1 min-w-0">
                     Submitted on: {formatDateTime(studentSubmission.submission_time)}
                   </p>
                   {(() => {
@@ -497,21 +497,21 @@ export default function AssignmentDetailPage() {
                     return (
                       <span className={`px-2 py-1 text-xs rounded shrink-0 whitespace-nowrap ${
                         timing.isLate
-                          ? "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
-                          : "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
+                          ? "bg-red-100 text-red-800  "
+                          : "bg-green-100 text-green-800  "
                       }`}>
                         {timing.text}
                       </span>
                     );
                   })()}
                 </div>
-                <p className="text-xs text-gray-500 dark:text-slate-500 mt-1">
+                <p className="text-xs text-gray-500  mt-1">
                   Note: To resubmit, delete this submission first and then submit a new file.
                 </p>
               </div>
 
               {studentSubmission.upload && (
-                <div className="flex items-center gap-3 p-4 border rounded-lg dark:border-slate-700 min-w-0">
+                <div className="flex items-center gap-3 p-4 border rounded-lg  min-w-0">
                   <div className="flex items-center gap-2 min-w-0 flex-1">
                     <span className="text-blue-600 shrink-0">📄</span>
                     <span className="truncate min-w-0">{studentSubmission.upload.name}</span>
@@ -529,7 +529,7 @@ export default function AssignmentDetailPage() {
               )}
 
               {studentSubmission.grade !== null && (
-                <div className="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+                <div className="p-4 bg-blue-50  rounded-lg">
                   <div className="flex items-center justify-between">
                     <span className="font-semibold">Grade:</span>
                     <span className="text-xl font-bold text-blue-600">
@@ -537,7 +537,7 @@ export default function AssignmentDetailPage() {
                     </span>
                   </div>
                   {studentSubmission.feedback && (
-                    <p className="mt-2 text-sm text-gray-600 dark:text-slate-400">
+                    <p className="mt-2 text-sm text-gray-600 ">
                       Feedback: {studentSubmission.feedback}
                     </p>
                   )}
@@ -558,24 +558,24 @@ export default function AssignmentDetailPage() {
             </div>
           ) : (
             <div className="space-y-4">
-              <div className="p-4 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg border-2 border-yellow-200 dark:border-yellow-800">
+              <div className="p-4 bg-yellow-50  rounded-lg border-2 border-yellow-200 ">
                 <div className="flex items-center space-x-2 mb-2">
                   <span className="text-yellow-600 text-xl">⚠</span>
                   <span className="font-semibold text-lg">Not Submitted Yet</span>
                 </div>
                 {isEnrolled ? (
                   <>
-                    <p className="text-yellow-800 dark:text-yellow-200">
+                    <p className="text-yellow-800 ">
                       You haven't submitted this assignment yet.
                     </p>
                     {isLocked && (
-                      <p className="text-sm text-red-600 dark:text-red-400 mt-2 font-semibold">
+                      <p className="text-sm text-red-600  mt-2 font-semibold">
                         This assignment is locked. The deadline has passed and submissions are no longer accepted.
                       </p>
                     )}
                   </>
                 ) : (
-                  <p className="text-gray-600 dark:text-slate-400">
+                  <p className="text-gray-600 ">
                     You are not enrolled in this course section. Submissions are only available for enrolled students.
                   </p>
                 )}
@@ -620,7 +620,7 @@ export default function AssignmentDetailPage() {
                 return (
                   <div
                     key={registration.id}
-                    className="p-4 border rounded-lg dark:border-slate-700"
+                    className="p-4 border rounded-lg "
                   >
                     <div className="flex flex-wrap items-start gap-2 mb-2">
                       <div className="flex items-center gap-2 flex-1 min-w-0">
@@ -647,7 +647,7 @@ export default function AssignmentDetailPage() {
                             <h4 className="font-semibold truncate">
                               {registration.user?.first_name} {registration.user?.last_name}
                             </h4>
-                            <p className="text-sm text-gray-500 dark:text-slate-400 truncate">
+                            <p className="text-sm text-gray-500  truncate">
                               {registration.user?.email}
                             </p>
                           </div>
@@ -655,7 +655,7 @@ export default function AssignmentDetailPage() {
                       </div>
                       {submission ? (
                         <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
-                          <span className="px-2 py-1 text-xs bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 rounded whitespace-nowrap">
+                          <span className="px-2 py-1 text-xs bg-green-100 text-green-800   rounded whitespace-nowrap">
                             Submitted
                           </span>
                           {submission.grade !== null && (
@@ -665,7 +665,7 @@ export default function AssignmentDetailPage() {
                           )}
                         </div>
                       ) : (
-                        <span className="px-2 py-1 text-xs bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200 rounded shrink-0 whitespace-nowrap">
+                        <span className="px-2 py-1 text-xs bg-red-100 text-red-800   rounded shrink-0 whitespace-nowrap">
                           Not Submitted
                         </span>
                       )}
@@ -674,7 +674,7 @@ export default function AssignmentDetailPage() {
                     {submission && isExpanded && (
                       <div className="mt-3 space-y-3">
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-sm text-gray-600 dark:text-slate-400 flex-1 min-w-0">
+                        <p className="text-sm text-gray-600  flex-1 min-w-0">
                           Submitted: {formatDateTime(submission.submission_time)}
                         </p>
                         {(() => {
@@ -696,7 +696,7 @@ export default function AssignmentDetailPage() {
                             }
                             
                             return (
-                              <span className="px-2 py-1 text-xs bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200 rounded">
+                              <span className="px-2 py-1 text-xs bg-red-100 text-red-800   rounded">
                                 {lateText}
                               </span>
                             );
@@ -705,7 +705,7 @@ export default function AssignmentDetailPage() {
                         })()}
                       </div>
                       {submission.upload && (
-                        <div className="flex items-center gap-3 p-2 bg-gray-50 dark:bg-slate-800 rounded min-w-0">
+                        <div className="flex items-center gap-3 p-2 bg-gray-50  rounded min-w-0">
                           <div className="flex items-center gap-2 min-w-0 flex-1">
                             <span className="text-blue-600 shrink-0">📄</span>
                             <span className="text-sm truncate min-w-0">{submission.upload.name}</span>
@@ -724,7 +724,7 @@ export default function AssignmentDetailPage() {
                       
                       {/* Plagiarism Analysis Quick Summary for Faculty */}
                       {assignment.requires_typed_plagiarism && submission.forensic_analysis_completed && (
-                        <div className="p-3 border rounded-lg dark:border-slate-700 bg-purple-50 dark:bg-purple-900/20">
+                        <div className="p-3 border rounded-lg  bg-purple-50 ">
                           <h5 className="font-semibold mb-2 flex items-center text-sm">
                             <span className="mr-2">🔍</span>
                             Analysis Summary
@@ -732,15 +732,15 @@ export default function AssignmentDetailPage() {
                           <div className="space-y-1 text-xs">
                             {assignment.requires_typed_plagiarism && (
                               <div className="flex items-center justify-between">
-                                <span className="text-gray-600 dark:text-slate-400">Plagiarism:</span>
+                                <span className="text-gray-600 ">Plagiarism:</span>
                                 <span className={`font-bold ${
                                   submission.plagiarism_score != null
                                     ? submission.plagiarism_score >= 70
-                                      ? 'text-red-700 dark:text-red-400'
+                                      ? 'text-red-700 '
                                       : submission.plagiarism_score >= 40
-                                      ? 'text-yellow-700 dark:text-yellow-400'
-                                      : 'text-green-700 dark:text-green-400'
-                                    : 'text-gray-500 dark:text-gray-400'
+                                      ? 'text-yellow-700 '
+                                      : 'text-green-700 '
+                                    : 'text-gray-500 '
                                 }`}>
                                   {submission.plagiarism_score != null
                                     ? `${submission.plagiarism_score.toFixed(1)}%`
@@ -753,10 +753,10 @@ export default function AssignmentDetailPage() {
                       )}
 
                       {assignment.requires_typed_plagiarism && !submission.forensic_analysis_completed && (
-                        <div className="p-3 border rounded-lg dark:border-slate-700 bg-yellow-50 dark:bg-yellow-900/20">
+                        <div className="p-3 border rounded-lg  bg-yellow-50 ">
                           <div className="flex items-center text-xs">
                             <span className="mr-2">⏳</span>
-                            <span className="text-gray-600 dark:text-slate-400">
+                            <span className="text-gray-600 ">
                               Plagiarism check pending...
                             </span>
                           </div>
@@ -764,7 +764,7 @@ export default function AssignmentDetailPage() {
                       )}
                       
                       {submission.grade !== null ? (
-                        <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+                        <div className="p-3 bg-blue-50  rounded-lg">
                           <div className="flex items-center justify-between mb-1">
                             <span className="font-semibold">Grade:</span>
                             <span className="text-lg font-bold text-blue-600">
@@ -772,12 +772,12 @@ export default function AssignmentDetailPage() {
                             </span>
                           </div>
                           {submission.feedback && (
-                            <p className="text-sm text-gray-600 dark:text-slate-400 mt-2">
+                            <p className="text-sm text-gray-600  mt-2">
                               Feedback: {submission.feedback}
                             </p>
                           )}
-                          <div className="mt-3 pt-3 border-t border-blue-200 dark:border-blue-800">
-                            <p className="text-xs text-gray-600 dark:text-slate-400 mb-2">Update Grade:</p>
+                          <div className="mt-3 pt-3 border-t border-blue-200 ">
+                            <p className="text-xs text-gray-600  mb-2">Update Grade:</p>
                             <div className="space-y-2">
                               <div>
                                 <label className="block text-sm font-medium mb-1">
@@ -788,7 +788,7 @@ export default function AssignmentDetailPage() {
                                   min="0"
                                   max={parseFloat(assignment.total_marks.toString())}
                                   step="0.1"
-                                  className="w-full px-3 py-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600"
+                                  className="w-full px-3 py-2 border rounded-lg  "
                                   placeholder="Enter grade"
                                   defaultValue={submission.grade || ""}
                                   onChange={(e) =>
@@ -805,7 +805,7 @@ export default function AssignmentDetailPage() {
                               <div>
                                 <label className="block text-sm font-medium mb-1">Feedback (optional):</label>
                                 <textarea
-                                  className="w-full px-3 py-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600"
+                                  className="w-full px-3 py-2 border rounded-lg  "
                                   rows={3}
                                   placeholder="Enter feedback"
                                   defaultValue={submission.feedback || ""}
@@ -831,8 +831,8 @@ export default function AssignmentDetailPage() {
                           </div>
                         </div>
                       ) : (
-                        <div className="p-3 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg border border-yellow-200 dark:border-yellow-800">
-                          <p className="text-sm font-semibold text-yellow-800 dark:text-yellow-200 mb-2">
+                        <div className="p-3 bg-yellow-50  rounded-lg border border-yellow-200 ">
+                          <p className="text-sm font-semibold text-yellow-800  mb-2">
                             Not Graded Yet
                           </p>
                           <div className="space-y-2">
@@ -845,7 +845,7 @@ export default function AssignmentDetailPage() {
                                 min="0"
                                 max={parseFloat(assignment.total_marks.toString())}
                                 step="0.1"
-                                className="w-full px-3 py-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600"
+                                className="w-full px-3 py-2 border rounded-lg  "
                                 placeholder="Enter grade"
                                 value={gradeInputs[submission.id]?.grade || ""}
                                 onChange={(e) =>
@@ -862,7 +862,7 @@ export default function AssignmentDetailPage() {
                             <div>
                               <label className="block text-sm font-medium mb-1">Feedback (optional):</label>
                               <textarea
-                                className="w-full px-3 py-2 border rounded-lg dark:bg-slate-700 dark:border-slate-600"
+                                className="w-full px-3 py-2 border rounded-lg  "
                                 rows={3}
                                 placeholder="Enter feedback"
                                 value={gradeInputs[submission.id]?.feedback || ""}

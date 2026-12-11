@@ -21,7 +21,6 @@ export type MenuNavBarItem = {
   isDivider?: boolean;
   isLogout?: boolean;
   isDesktopNoLabel?: boolean;
-  isToggleLightDark?: boolean;
   isCurrentUser?: boolean;
   menu?: MenuNavBarItem[];
 };
@@ -38,7 +37,5 @@ export type ColorButtonKey =
   | "warning"
   | "info"
   | "void";
-
-export type BgKey = "purplePink" | "pinkRed";
 
 export type TrendType = "up" | "down" | "success" | "danger" | "warning" | "info";

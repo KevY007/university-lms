@@ -301,10 +301,10 @@ export default function AIChatPanel({ courseId, courseName, userRole = "Student"
         ].join(" ")}
         style={{
           background: open
-            ? "linear-gradient(135deg, #1d4ed8, #7c3aed)"
-            : "linear-gradient(135deg, #2563eb, #4f46e5)",
+            ? "#264c3d"
+            : "#2f5d4a",
           boxShadow: open
-            ? "0 0 0 4px rgba(99,102,241,0.25), 0 20px 40px rgba(79,70,229,0.4)"
+            ? "0 0 0 4px rgba(47,93,74,0.25), 0 20px 40px rgba(47,93,74,0.4)"
             : "0 8px 30px rgba(37,99,235,0.45)",
         }}
       >
@@ -336,16 +336,16 @@ export default function AIChatPanel({ courseId, courseName, userRole = "Student"
             "sm:inset-auto sm:rounded-[20px] sm:bottom-[5.5rem] sm:right-5 sm:w-[400px] sm:h-[580px] sm:max-h-[calc(100vh-8rem)]",
           ].join(" ")}
           style={{
-            background: "linear-gradient(180deg, #f8faff 0%, #ffffff 100%)",
+            background: "#eef3ee",
             boxShadow: "0 32px 80px rgba(37,99,235,0.18), 0 8px 24px rgba(0,0,0,0.12)",
-            border: "1px solid rgba(99,102,241,0.15)",
+            border: "1px solid rgba(47,93,74,0.15)",
           }}
         >
           {/* Header */}
           <div
             className="shrink-0 px-3 sm:px-4 py-2.5 sm:py-3.5 flex items-center justify-between rounded-t-none sm:rounded-t-[20px]"
             style={{
-              background: "linear-gradient(135deg, #2563eb 0%, #4f46e5 60%, #7c3aed 100%)",
+              background: "#2f5d4a",
             }}
           >
             <div className="flex items-center gap-3">
@@ -399,13 +399,13 @@ export default function AIChatPanel({ courseId, courseName, userRole = "Student"
           {view === "sessions" && (
             <div className="flex flex-col flex-1 overflow-hidden">
               {/* New chat button */}
-              <div className="px-4 py-3 shrink-0" style={{ borderBottom: "1px solid rgba(99,102,241,0.1)" }}>
+              <div className="px-4 py-3 shrink-0" style={{ borderBottom: "1px solid rgba(47,93,74,0.1)" }}>
                 <button
                   onClick={startNewSession}
                   className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all duration-200 text-white"
                   style={{
-                    background: "linear-gradient(135deg, #2563eb, #4f46e5)",
-                    boxShadow: "0 4px 14px rgba(79,70,229,0.35)",
+                    background: "#2f5d4a",
+                    boxShadow: "0 4px 14px rgba(47,93,74,0.35)",
                   }}
                   onMouseOver={(e) => (e.currentTarget.style.transform = "translateY(-1px)")}
                   onMouseOut={(e) => (e.currentTarget.style.transform = "translateY(0)")}
@@ -426,12 +426,12 @@ export default function AIChatPanel({ courseId, courseName, userRole = "Student"
                   <div className="flex flex-col items-center justify-center h-52 text-center px-6">
                     <div
                       className="w-14 h-14 rounded-2xl flex items-center justify-center mb-4"
-                      style={{ background: "linear-gradient(135deg, #ede9fe, #dbeafe)" }}
+                      style={{ background: "#dbe7de" }}
                     >
                       <Icon path={mdiMessageTextOutline} size="1.6rem" className="text-indigo-400" />
                     </div>
                     <p className="text-sm font-bold text-gray-700 mb-1">No conversations yet</p>
-                    <p className="text-xs text-gray-400 leading-relaxed">
+                    <p className="text-xs text-gray-500 leading-relaxed">
                       Start a conversation to get help with course concepts, flashcards, or quizzes.
                     </p>
                   </div>
@@ -447,8 +447,8 @@ export default function AIChatPanel({ courseId, courseName, userRole = "Student"
                         className="group flex items-center gap-3 px-3 py-3 rounded-xl cursor-pointer transition-all duration-150"
                         style={{ border: "1px solid transparent" }}
                         onMouseOver={(e) => {
-                          e.currentTarget.style.background = "rgba(99,102,241,0.06)";
-                          e.currentTarget.style.border = "1px solid rgba(99,102,241,0.15)";
+                          e.currentTarget.style.background = "rgba(47,93,74,0.06)";
+                          e.currentTarget.style.border = "1px solid rgba(47,93,74,0.15)";
                         }}
                         onMouseOut={(e) => {
                           e.currentTarget.style.background = "transparent";
@@ -457,13 +457,13 @@ export default function AIChatPanel({ courseId, courseName, userRole = "Student"
                       >
                         <div
                           className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 text-indigo-500"
-                          style={{ background: "linear-gradient(135deg, #ede9fe, #dbeafe)" }}
+                          style={{ background: "#dbe7de" }}
                         >
                           <Icon path={mdiMessageTextOutline} size="0.95rem" />
                         </div>
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-semibold text-gray-800 truncate">{s.title}</p>
-                          <p className="text-xs text-gray-400 mt-0.5">
+                          <p className="text-xs text-gray-500 mt-0.5">
                             {s.message_count} msg{s.message_count !== 1 ? "s" : ""} · {formatTime(s.created_at)}
                           </p>
                         </div>
@@ -484,7 +484,7 @@ export default function AIChatPanel({ courseId, courseName, userRole = "Student"
 
           {/* Chat view */}
           {view === "chat" && (
-            <div className="flex flex-col flex-1 overflow-hidden" style={{ background: "#f5f7ff" }}>
+            <div className="flex flex-col flex-1 overflow-hidden" style={{ background: "#eef3ee" }}>
               {/* Messages */}
               <div className="flex-1 overflow-y-auto px-3 sm:px-4 py-3 sm:py-4 space-y-3 sm:space-y-4" style={{ scrollbarWidth: "thin" }}>
                 {loadingMessages ? (
@@ -498,8 +498,8 @@ export default function AIChatPanel({ courseId, courseName, userRole = "Student"
                     <div
                       className="w-full rounded-2xl p-3 sm:p-4 mb-3 sm:mb-4 text-left"
                       style={{
-                        background: "linear-gradient(135deg, #2563eb 0%, #4f46e5 100%)",
-                        boxShadow: "0 8px 24px rgba(79,70,229,0.25)",
+                        background: "#2f5d4a",
+                        boxShadow: "0 8px 24px rgba(47,93,74,0.25)",
                       }}
                     >
                       <div className="flex items-center gap-2 sm:gap-2.5 mb-1.5 sm:mb-2">
@@ -520,7 +520,7 @@ export default function AIChatPanel({ courseId, courseName, userRole = "Student"
                     </div>
 
                     {/* Quick prompts */}
-                    <p className="text-[10px] sm:text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2 sm:mb-3">Quick start</p>
+                    <p className="text-[10px] sm:text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2 sm:mb-3">Quick start</p>
                     <div className="w-full space-y-1.5 sm:space-y-2">
                       {QUICK_PROMPTS.map((p) => (
                         <button
@@ -529,21 +529,21 @@ export default function AIChatPanel({ courseId, courseName, userRole = "Student"
                           className="w-full flex items-center gap-2 sm:gap-3 px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-left transition-all duration-150 group"
                           style={{
                             background: "white",
-                            border: "1px solid rgba(99,102,241,0.18)",
-                            boxShadow: "0 2px 8px rgba(99,102,241,0.06)",
+                            border: "1px solid rgba(47,93,74,0.18)",
+                            boxShadow: "0 2px 8px rgba(47,93,74,0.06)",
                           }}
                           onMouseOver={(e) => {
-                            e.currentTarget.style.border = "1px solid rgba(99,102,241,0.4)";
+                            e.currentTarget.style.border = "1px solid rgba(47,93,74,0.4)";
                             e.currentTarget.style.transform = "translateX(2px)";
                           }}
                           onMouseOut={(e) => {
-                            e.currentTarget.style.border = "1px solid rgba(99,102,241,0.18)";
+                            e.currentTarget.style.border = "1px solid rgba(47,93,74,0.18)";
                             e.currentTarget.style.transform = "translateX(0)";
                           }}
                         >
                           <span
                             className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0"
-                            style={{ background: "linear-gradient(135deg, #ede9fe, #dbeafe)" }}
+                            style={{ background: "#dbe7de" }}
                           >
                             <Icon path={p.icon} size="0.8rem" className="text-indigo-500" />
                           </span>
@@ -563,7 +563,7 @@ export default function AIChatPanel({ courseId, courseName, userRole = "Student"
                       {msg.role === "assistant" && (
                         <div
                           className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0 mt-1"
-                          style={{ background: "linear-gradient(135deg, #2563eb, #4f46e5)" }}
+                          style={{ background: "#2f5d4a" }}
                         >
                           <Icon path={mdiRobotHappy} size="0.8rem" className="text-white" />
                         </div>
@@ -574,17 +574,17 @@ export default function AIChatPanel({ courseId, courseName, userRole = "Student"
                           style={
                             msg.role === "user"
                               ? {
-                                  background: "linear-gradient(135deg, #2563eb, #4f46e5)",
+                                  background: "#2f5d4a",
                                   color: "white",
                                   borderRadius: "18px 18px 4px 18px",
-                                  boxShadow: "0 4px 14px rgba(79,70,229,0.3)",
+                                  boxShadow: "0 4px 14px rgba(47,93,74,0.3)",
                                 }
                               : {
                                   background: "white",
-                                  color: "#1e293b",
+                                  color: "#1f3d32",
                                   borderRadius: "4px 18px 18px 18px",
                                   boxShadow: "0 2px 8px rgba(0,0,0,0.07)",
-                                  border: "1px solid rgba(99,102,241,0.1)",
+                                  border: "1px solid rgba(47,93,74,0.1)",
                                 }
                           }
                         >
@@ -599,13 +599,13 @@ export default function AIChatPanel({ courseId, courseName, userRole = "Student"
                             msg.content
                           )}
                         </div>
-                        <span className="text-[10px] text-gray-400 px-1">{formatMsgTime(msg.created_at)}</span>
+                        <span className="text-[10px] text-gray-500 px-1">{formatMsgTime(msg.created_at)}</span>
                       </div>
                       {/* User avatar */}
                       {msg.role === "user" && (
                         <div
                           className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0 mt-1 text-xs font-bold text-white"
-                          style={{ background: "linear-gradient(135deg, #0ea5e9, #2563eb)" }}
+                          style={{ background: "#628f74" }}
                         >
                           U
                         </div>
@@ -619,7 +619,7 @@ export default function AIChatPanel({ courseId, courseName, userRole = "Student"
                   <div className="flex gap-2.5 justify-start">
                     <div
                       className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0"
-                      style={{ background: "linear-gradient(135deg, #2563eb, #4f46e5)" }}
+                      style={{ background: "#2f5d4a" }}
                     >
                       <Icon path={mdiRobotHappy} size="0.8rem" className="text-white" />
                     </div>
@@ -629,12 +629,12 @@ export default function AIChatPanel({ courseId, courseName, userRole = "Student"
                         background: "white",
                         borderRadius: "4px 18px 18px 18px",
                         boxShadow: "0 2px 8px rgba(0,0,0,0.07)",
-                        border: "1px solid rgba(99,102,241,0.1)",
+                        border: "1px solid rgba(47,93,74,0.1)",
                       }}
                     >
-                      <span className="w-2 h-2 rounded-full bg-indigo-400 animate-bounce" style={{ animationDelay: "0ms" }} />
-                      <span className="w-2 h-2 rounded-full bg-indigo-400 animate-bounce" style={{ animationDelay: "150ms" }} />
-                      <span className="w-2 h-2 rounded-full bg-indigo-400 animate-bounce" style={{ animationDelay: "300ms" }} />
+                      <span className="w-2 h-2 rounded-full bg-indigo-400 animate-pulse" style={{ animationDelay: "0ms" }} />
+                      <span className="w-2 h-2 rounded-full bg-indigo-400 animate-pulse" style={{ animationDelay: "150ms" }} />
+                      <span className="w-2 h-2 rounded-full bg-indigo-400 animate-pulse" style={{ animationDelay: "300ms" }} />
                     </div>
                   </div>
                 )}
@@ -644,15 +644,15 @@ export default function AIChatPanel({ courseId, courseName, userRole = "Student"
               {/* Input area */}
               <div
                 className="shrink-0 px-3 pb-3 pt-2"
-                style={{ background: "white", borderTop: "1px solid rgba(99,102,241,0.1)" }}
+                style={{ background: "white", borderTop: "1px solid rgba(47,93,74,0.1)" }}
               >
                 {/* Recording / transcribing status */}
                 {(recording || transcribing) && (
                   <div
                     className="flex items-center gap-2 mb-2 px-3 py-1.5 rounded-lg"
                     style={{
-                      background: recording ? "rgba(239,68,68,0.08)" : "rgba(79,70,229,0.08)",
-                      border: `1px solid ${recording ? "rgba(239,68,68,0.2)" : "rgba(79,70,229,0.2)"}`,
+                      background: recording ? "rgba(154,67,46,0.08)" : "rgba(47,93,74,0.08)",
+                      border: `1px solid ${recording ? "rgba(154,67,46,0.2)" : "rgba(47,93,74,0.2)"}`,
                     }}
                   >
                     {recording ? (
@@ -673,9 +673,9 @@ export default function AIChatPanel({ courseId, courseName, userRole = "Student"
                 <div
                   className="flex items-end gap-2 px-3 py-2 rounded-2xl transition-all"
                   style={{
-                    background: "#f5f7ff",
-                    border: "1.5px solid rgba(99,102,241,0.2)",
-                    boxShadow: "0 2px 8px rgba(99,102,241,0.06)",
+                    background: "#eef3ee",
+                    border: "1.5px solid rgba(47,93,74,0.2)",
+                    boxShadow: "0 2px 8px rgba(47,93,74,0.06)",
                   }}
                 >
                   <textarea
@@ -690,7 +690,7 @@ export default function AIChatPanel({ courseId, courseName, userRole = "Student"
                       "Ask anything… (Urdu / English / Roman Urdu)"
                     }
                     disabled={sending || transcribing}
-                    className="flex-1 resize-none bg-transparent text-sm text-gray-800 placeholder-gray-400 outline-none max-h-28 overflow-y-auto"
+                    className="flex-1 resize-none bg-transparent text-sm text-gray-800 placeholder-gray-500 outline-none max-h-28 overflow-y-auto"
                     style={{ fieldSizing: "content" } as React.CSSProperties}
                   />
 
@@ -702,8 +702,8 @@ export default function AIChatPanel({ courseId, courseName, userRole = "Student"
                     className="shrink-0 w-8 h-8 rounded-xl flex items-center justify-center transition-all duration-200 disabled:opacity-40"
                     style={
                       recording
-                        ? { background: "#ef4444", color: "white", boxShadow: "0 0 0 4px rgba(239,68,68,0.2)" }
-                        : { background: "rgba(99,102,241,0.1)", color: "#4f46e5" }
+                        ? { background: "#9a432e", color: "white", boxShadow: "0 0 0 4px rgba(154,67,46,0.2)" }
+                        : { background: "rgba(47,93,74,0.1)", color: "#2f5d4a" }
                     }
                   >
                     <Icon path={recording ? mdiStop : mdiMicrophone} size="0.9rem" />
@@ -717,10 +717,10 @@ export default function AIChatPanel({ courseId, courseName, userRole = "Student"
                     className="shrink-0 w-8 h-8 rounded-xl flex items-center justify-center text-white transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed"
                     style={{
                       background: input.trim() && !sending && !recording
-                        ? "linear-gradient(135deg, #2563eb, #4f46e5)"
-                        : "#cbd5e1",
+                        ? "#2f5d4a"
+                        : "#dbe7de",
                       boxShadow: input.trim() && !sending && !recording
-                        ? "0 4px 12px rgba(79,70,229,0.35)"
+                        ? "0 4px 12px rgba(47,93,74,0.35)"
                         : "none",
                     }}
                   >
@@ -728,7 +728,7 @@ export default function AIChatPanel({ courseId, courseName, userRole = "Student"
                   </button>
                 </div>
 
-                <p className="text-[10px] text-gray-400 mt-1 sm:mt-1.5 text-center hidden sm:block">
+                <p className="text-[10px] text-gray-500 mt-1 sm:mt-1.5 text-center hidden sm:block">
                   Enter to send · Shift+Enter for new line · 🎤 Urdu / English / Roman Urdu
                 </p>
               </div>

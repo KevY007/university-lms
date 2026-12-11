@@ -132,13 +132,13 @@ export default function TakeQuizModal({
       onCancel={onClose}
     >
       {error && (
-        <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-md dark:bg-red-900/20 dark:text-red-400">
+        <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-md  ">
           {error}
         </div>
       )}
 
       {isLocked && (
-        <div className="mb-4 p-3 bg-yellow-100 text-yellow-700 rounded-md dark:bg-yellow-900/20 dark:text-yellow-400">
+        <div className="mb-4 p-3 bg-yellow-100 text-yellow-700 rounded-md  ">
           This quiz is locked. The deadline has passed and submissions are no longer accepted.
         </div>
       )}
@@ -146,9 +146,9 @@ export default function TakeQuizModal({
       <div className="mb-3">
         <h3 className="text-base font-semibold mb-1">{quiz.title}</h3>
         {quiz.description && (
-          <p className="text-xs text-gray-600 dark:text-slate-400 mb-1">{quiz.description}</p>
+          <p className="text-xs text-gray-600  mb-1">{quiz.description}</p>
         )}
-        <div className="flex items-center space-x-3 text-xs text-gray-500 dark:text-slate-400">
+        <div className="flex items-center space-x-3 text-xs text-gray-500 ">
           <span>Deadline: {new Date(quiz.deadline).toLocaleString()}</span>
           <span>Total Marks: {quiz.total_marks}</span>
           {quiz.time_limit_minutes && (
@@ -156,10 +156,10 @@ export default function TakeQuizModal({
           )}
         </div>
         {timeRemaining !== null && (
-          <div className="mt-1 p-1.5 bg-blue-50 dark:bg-blue-900/20 rounded">
+          <div className="mt-1 p-1.5 bg-blue-50  rounded">
             <div className="flex items-center space-x-2">
-              <span className="text-sm text-blue-600 dark:text-blue-400">⏰</span>
-              <span className="text-sm font-semibold text-blue-600 dark:text-blue-400">
+              <span className="text-sm text-blue-600 ">⏰</span>
+              <span className="text-sm font-semibold text-blue-600 ">
                 Time Remaining: {formatTime(timeRemaining)}
               </span>
             </div>
@@ -171,25 +171,25 @@ export default function TakeQuizModal({
         {quizDetails?.questions?.map((question: QuizQuestion, index: number) => (
           <div
             key={question.id}
-            className="p-3 border rounded-lg dark:border-slate-700"
+            className="p-3 border rounded-lg "
           >
             <div className="flex items-start justify-between mb-2">
               <h4 className="text-sm font-semibold">
                 Question {index + 1} {question.marks && `(${question.marks} marks)`}
               </h4>
               {answers[question.id] && (
-                <span className="text-xs text-green-600 dark:text-green-400">✓ Answered</span>
+                <span className="text-xs text-green-600 ">✓ Answered</span>
               )}
             </div>
-            <p className="mb-3 text-sm text-gray-700 dark:text-slate-300">{question.question_text}</p>
+            <p className="mb-3 text-sm text-gray-700 ">{question.question_text}</p>
             <div className="space-y-1.5">
               {question.options?.map((option: QuizOption) => (
                 <label
                   key={option.id}
                   className={`flex items-center p-2 border rounded cursor-pointer transition-colors ${
                     answers[question.id] === option.id
-                      ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20"
-                      : "border-gray-300 dark:border-slate-600 hover:border-blue-300"
+                      ? "border-blue-500 bg-blue-50 "
+                      : "border-gray-300  hover:border-blue-300"
                   }`}
                 >
                   <input
@@ -209,13 +209,13 @@ export default function TakeQuizModal({
         ))}
       </div>
 
-      <div className="mt-4 p-3 bg-gray-50 dark:bg-slate-800 rounded">
+      <div className="mt-4 p-3 bg-gray-50  rounded">
         <div className="flex items-center justify-between text-sm">
           <span>
             Answered: {Object.keys(answers).length} / {quizDetails?.questions?.length || 0}
           </span>
           {!allAnswered && (
-            <span className="text-orange-600 dark:text-orange-400">
+            <span className="text-orange-600 ">
               Please answer all questions
             </span>
           )}

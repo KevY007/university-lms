@@ -166,10 +166,10 @@ export default function CourseAuditPanel({ courseId }: Props) {
           </div>
 
           {loading ? (
-            <div className="py-10 text-center text-gray-400 text-sm">Loading activity...</div>
+            <div className="py-10 text-center text-gray-500 text-sm">Loading activity...</div>
           ) : (
             <>
-              <div className="text-xs text-gray-400">{data?.total ?? 0} total entries</div>
+              <div className="text-xs text-gray-500">{data?.total ?? 0} total entries</div>
               <div className="overflow-x-auto rounded border">
                 <table className="min-w-full text-sm">
                   <thead>
@@ -184,7 +184,7 @@ export default function CourseAuditPanel({ courseId }: Props) {
                   <tbody className="divide-y divide-gray-100">
                     {!data?.logs.length && (
                       <tr>
-                        <td colSpan={5} className="px-3 py-8 text-center text-gray-400">
+                        <td colSpan={5} className="px-3 py-8 text-center text-gray-500">
                           No activity recorded yet
                         </td>
                       </tr>
@@ -225,7 +225,7 @@ export default function CourseAuditPanel({ courseId }: Props) {
       {tab === "students" && (
         <>
           {loading ? (
-            <div className="py-10 text-center text-gray-400 text-sm">Loading student summaries...</div>
+            <div className="py-10 text-center text-gray-500 text-sm">Loading student summaries...</div>
           ) : (
             <StudentSummaryTable summaries={data?.student_summaries ?? []} />
           )}
@@ -241,14 +241,14 @@ function LogRow({ log }: { log: AuditLog }) {
 
   return (
     <tr className="hover:bg-gray-50">
-      <td className="px-3 py-2 text-xs text-gray-400 whitespace-nowrap">
+      <td className="px-3 py-2 text-xs text-gray-500 whitespace-nowrap">
         {new Date(log.created_at).toLocaleString()}
       </td>
       <td className="px-3 py-2">
         <div className={`text-xs font-medium ${isStudent ? "text-indigo-700" : "text-gray-700"}`}>
           {log.user_email ?? "—"}
         </div>
-        <div className="text-xs text-gray-400">{log.user_role ?? ""}</div>
+        <div className="text-xs text-gray-500">{log.user_role ?? ""}</div>
       </td>
       <td className="px-3 py-2">
         <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${actionColor}`}>
@@ -258,7 +258,7 @@ function LogRow({ log }: { log: AuditLog }) {
       <td className="px-3 py-2">
         <div className="text-xs font-medium text-gray-700">{log.resource_type ?? "—"}</div>
         {log.resource_name && (
-          <div className="text-xs text-gray-400 truncate max-w-[140px]">{log.resource_name}</div>
+          <div className="text-xs text-gray-500 truncate max-w-[140px]">{log.resource_name}</div>
         )}
       </td>
       <td className="px-3 py-2 text-xs text-gray-500 max-w-[180px]">
@@ -276,7 +276,7 @@ function LogRow({ log }: { log: AuditLog }) {
 function StudentSummaryTable({ summaries }: { summaries: StudentActivitySummary[] }) {
   if (!summaries.length) {
     return (
-      <div className="py-10 text-center text-gray-400 text-sm">
+      <div className="py-10 text-center text-gray-500 text-sm">
         No enrolled students or no activity recorded yet
       </div>
     );
@@ -308,7 +308,7 @@ function StudentSummaryTable({ summaries }: { summaries: StudentActivitySummary[
               <tr key={s.student_id} className="hover:bg-gray-50">
                 <td className="px-3 py-2">
                   <div className="font-medium text-gray-800 text-xs">{s.student_email}</div>
-                  <div className="text-xs text-gray-400">id: {s.student_id}</div>
+                  <div className="text-xs text-gray-500">id: {s.student_id}</div>
                 </td>
                 <td className="px-3 py-2 text-center">
                   <span className="px-2 py-0.5 bg-blue-50 text-blue-700 rounded text-xs font-medium">
@@ -329,9 +329,9 @@ function StudentSummaryTable({ summaries }: { summaries: StudentActivitySummary[
                   <span className={`text-xs font-bold ${timeColor}`}>
                     {fmtDuration(s.estimated_minutes)}
                   </span>
-                  <div className="text-xs text-gray-400">{s.session_pings} pings</div>
+                  <div className="text-xs text-gray-500">{s.session_pings} pings</div>
                 </td>
-                <td className="px-3 py-2 text-xs text-gray-400">
+                <td className="px-3 py-2 text-xs text-gray-500">
                   {s.last_seen ? new Date(s.last_seen).toLocaleString() : "Never"}
                 </td>
               </tr>

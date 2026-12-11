@@ -16,7 +16,6 @@ import {
   mdiCogOutline,
   mdiEmail,
   mdiLogout,
-  mdiThemeLightDark,
 } from "@mdi/js";
 import { MenuAsideItem, MenuNavBarItem } from "../../_interfaces";
 import { User } from "@/lib/api";
@@ -130,12 +129,6 @@ export function getMenuNavBar(role: User['role']): MenuNavBarItem[] {
           isLogout: true,
         },
       ],
-    },
-    {
-      icon: mdiThemeLightDark,
-      label: "Light/Dark",
-      isDesktopNoLabel: true,
-      isToggleLightDark: true,
     },
     // {
     //   icon: mdiLogout,

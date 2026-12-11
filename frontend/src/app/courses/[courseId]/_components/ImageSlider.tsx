@@ -35,10 +35,10 @@ export default function ImageSlider({ images }: ImageSliderProps) {
 
   return (
     <>
-      <div className="rounded-xl overflow-hidden border dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm">
+      <div className="rounded-xl overflow-hidden border  bg-white  shadow-sm">
         {/* Main image */}
         <div
-          className="relative bg-gray-100 dark:bg-slate-900 cursor-zoom-in flex items-center justify-center"
+          className="relative bg-gray-100  cursor-zoom-in flex items-center justify-center"
           style={{ minHeight: "220px", maxHeight: "320px" }}
           onClick={() => !hasError && setLightbox(true)}
         >
@@ -80,10 +80,10 @@ export default function ImageSlider({ images }: ImageSliderProps) {
         </div>
 
         {/* Caption + dots */}
-        <div className="px-4 py-2 text-sm text-gray-600 dark:text-slate-400 flex items-center justify-between">
+        <div className="px-4 py-2 text-sm text-gray-600  flex items-center justify-between">
           <span className="truncate max-w-xs">{img.name}</span>
           {images.length > 1 && (
-            <span className="text-xs text-gray-400 dark:text-slate-500 shrink-0 ml-2">
+            <span className="text-xs text-gray-500  shrink-0 ml-2">
               {current + 1} / {images.length}
             </span>
           )}

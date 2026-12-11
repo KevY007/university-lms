@@ -17,11 +17,11 @@ import CommentItem from "./CommentItem";
 function CommentSkeleton() {
   return (
     <div className="flex gap-2.5 animate-pulse">
-      <div className="w-8 h-8 rounded-full bg-gray-200 dark:bg-slate-700 shrink-0" />
+      <div className="w-8 h-8 rounded-full bg-gray-200  shrink-0" />
       <div className="flex-1 space-y-2">
-        <div className="h-3 bg-gray-200 dark:bg-slate-700 rounded w-1/4" />
-        <div className="h-3 bg-gray-200 dark:bg-slate-700 rounded w-3/4" />
-        <div className="h-3 bg-gray-200 dark:bg-slate-700 rounded w-1/2" />
+        <div className="h-3 bg-gray-200  rounded w-1/4" />
+        <div className="h-3 bg-gray-200  rounded w-3/4" />
+        <div className="h-3 bg-gray-200  rounded w-1/2" />
       </div>
     </div>
   );
@@ -106,18 +106,18 @@ export default function CommentsPanel({ uploadId, currentUserId, userRole }: Com
   const hasMore = comments.length < total;
 
   return (
-    <div className="mt-4 border-t dark:border-slate-700 pt-4">
+    <div className="mt-4 border-t  pt-4">
       {/* Header */}
       <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
-        <h3 className="text-sm font-semibold text-gray-700 dark:text-slate-200">
-          💬 Comments {total > 0 && <span className="text-gray-400 dark:text-slate-400 font-normal">({total})</span>}
+        <h3 className="text-sm font-semibold text-gray-700 ">
+          💬 Comments {total > 0 && <span className="text-gray-500  font-normal">({total})</span>}
         </h3>
         <div className="flex items-center gap-2">
           {/* Sort */}
           <select
             value={sort}
             onChange={(e) => setSort(e.target.value as typeof sort)}
-            className="text-xs border dark:border-slate-600 rounded px-2 py-1 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="text-xs border  rounded px-2 py-1 bg-white  text-gray-700  focus:outline-none  "
           >
             <option value="newest">Newest</option>
             <option value="oldest">Oldest</option>
@@ -126,7 +126,7 @@ export default function CommentsPanel({ uploadId, currentUserId, userRole }: Com
           {/* AI Summary */}
           <button
             onClick={handleAISummary}
-            className="text-xs px-2.5 py-1 rounded-lg bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 hover:bg-purple-200 dark:hover:bg-purple-800/40 transition font-medium"
+            className="text-xs px-2.5 py-1 rounded-lg bg-purple-100  text-purple-700  hover:bg-purple-200  transition font-medium"
           >
             ✨ AI Summary
           </button>
@@ -135,18 +135,18 @@ export default function CommentsPanel({ uploadId, currentUserId, userRole }: Com
 
       {/* AI Summary panel */}
       {showSummary && (
-        <div className="mb-4 p-3 rounded-lg bg-purple-50 dark:bg-purple-900/20 border border-purple-200 dark:border-purple-800">
+        <div className="mb-4 p-3 rounded-lg bg-purple-50  border border-purple-200 ">
           <div className="flex items-center justify-between mb-1.5">
-            <span className="text-xs font-semibold text-purple-700 dark:text-purple-300">✨ AI Discussion Summary</span>
+            <span className="text-xs font-semibold text-purple-700 ">✨ AI Discussion Summary</span>
             <button onClick={() => setShowSummary(false)} className="text-purple-400 hover:text-purple-600 text-xs">✕</button>
           </div>
           {summaryLoading ? (
             <div className="animate-pulse space-y-1.5">
-              <div className="h-3 bg-purple-200 dark:bg-purple-800 rounded w-full" />
-              <div className="h-3 bg-purple-200 dark:bg-purple-800 rounded w-3/4" />
+              <div className="h-3 bg-purple-200  rounded w-full" />
+              <div className="h-3 bg-purple-200  rounded w-3/4" />
             </div>
           ) : (
-            <p className="text-xs text-purple-800 dark:text-purple-200 leading-relaxed">{aiSummary?.summary}</p>
+            <p className="text-xs text-purple-800  leading-relaxed">{aiSummary?.summary}</p>
           )}
         </div>
       )}
@@ -168,7 +168,7 @@ export default function CommentsPanel({ uploadId, currentUserId, userRole }: Com
           {[1, 2, 3].map((i) => <CommentSkeleton key={i} />)}
         </div>
       ) : comments.length === 0 ? (
-        <div className="py-8 text-center text-gray-400 dark:text-slate-500 text-sm">
+        <div className="py-8 text-center text-gray-500  text-sm">
           <span className="block text-2xl mb-2">💬</span>
           No comments yet. Be the first to share your thoughts!
         </div>
@@ -191,7 +191,7 @@ export default function CommentsPanel({ uploadId, currentUserId, userRole }: Com
               <button
                 onClick={handleLoadMore}
                 disabled={loadingMore}
-                className="text-xs text-blue-600 dark:text-blue-400 hover:underline disabled:opacity-50"
+                className="text-xs text-blue-600  hover:underline disabled:opacity-50"
               >
                 {loadingMore ? "Loading…" : `Load more (${total - comments.length} remaining)`}
               </button>

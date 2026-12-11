@@ -75,13 +75,13 @@ export default function SubmitAssignmentModal({
       onCancel={onClose}
     >
       {error && (
-        <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-md dark:bg-red-900/20 dark:text-red-400">
+        <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-md  ">
           {error}
         </div>
       )}
 
       {isLocked && (
-        <div className="mb-4 p-3 bg-yellow-100 text-yellow-700 rounded-md dark:bg-yellow-900/20 dark:text-yellow-400">
+        <div className="mb-4 p-3 bg-yellow-100 text-yellow-700 rounded-md  ">
           This assignment is locked. The deadline has passed and submissions are no longer accepted.
         </div>
       )}
@@ -89,9 +89,9 @@ export default function SubmitAssignmentModal({
       <div className="mb-4">
         <h3 className="font-semibold mb-2">{assignment.title}</h3>
         {assignment.description && (
-          <p className="text-sm text-gray-600 dark:text-slate-400 mb-2">{assignment.description}</p>
+          <p className="text-sm text-gray-600  mb-2">{assignment.description}</p>
         )}
-        <p className="text-xs text-gray-500 dark:text-slate-400">
+        <p className="text-xs text-gray-500 ">
           Deadline: {new Date(assignment.deadline).toLocaleString("en-US", {
             month: "numeric",
             day: "numeric",
@@ -101,7 +101,7 @@ export default function SubmitAssignmentModal({
             hour12: true,
           })}
         </p>
-        <p className="text-xs text-gray-500 dark:text-slate-400">
+        <p className="text-xs text-gray-500 ">
           Total Marks: {(() => {
             const num = typeof assignment.total_marks === "string" ? parseFloat(assignment.total_marks) : assignment.total_marks;
             return num % 1 === 0 ? num.toString() : num.toFixed(2);
@@ -110,7 +110,7 @@ export default function SubmitAssignmentModal({
       </div>
 
       {assignment.requires_typed_plagiarism && (
-        <div className="mb-4 p-3 bg-blue-50 text-blue-700 rounded-md dark:bg-blue-900/20 dark:text-blue-400 text-sm">
+        <div className="mb-4 p-3 bg-blue-50 text-blue-700 rounded-md   text-sm">
           Plagiarism check enabled. Submit a typed document (.txt, .docx, or .pdf). Your submission will be compared against other submissions.
         </div>
       )}
@@ -130,13 +130,13 @@ export default function SubmitAssignmentModal({
               htmlFor="file"
               className={`${className} cursor-pointer flex items-center justify-center border-2 border-dashed ${
                 selectedFile
-                  ? "border-green-500 bg-green-50 dark:bg-green-900/20"
-                  : "border-gray-300 dark:border-slate-600"
+                  ? "border-green-500 bg-green-50 "
+                  : "border-gray-300 "
               }`}
             >
               {selectedFile ? (
                 <div className="flex items-center space-x-2">
-                  <span className="text-green-600 dark:text-green-400">✓</span>
+                  <span className="text-green-600 ">✓</span>
                   <span className="text-sm">{selectedFile.name}</span>
                   <span className="text-xs text-gray-500">
                     ({(selectedFile.size / 1024 / 1024).toFixed(2)} MB)
@@ -144,8 +144,8 @@ export default function SubmitAssignmentModal({
                 </div>
               ) : (
                 <div className="flex flex-col items-center space-y-2">
-                  <span className="text-gray-500 dark:text-slate-400">Click to select file</span>
-                  <span className="text-xs text-gray-400 dark:text-slate-500">
+                  <span className="text-gray-500 ">Click to select file</span>
+                  <span className="text-xs text-gray-500 ">
                     {assignment.requires_typed_plagiarism
                       ? "Accepted: .txt, .docx, .pdf"
                       : "or drag and drop"}

@@ -105,56 +105,56 @@ export default function ProfilePage() {
 
       <CardBox>
         <div className="space-y-6">
-          <div className="flex items-center space-x-6 pb-6 border-b dark:border-slate-700">
+          <div className="flex items-center space-x-6 pb-6 border-b ">
             {/* <div className="w-24 h-24 rounded-full bg-blue-500 flex items-center justify-center text-white text-3xl font-bold"> */}
               {/* {getDisplayName(user).charAt(0).toUpperCase()} */}
               <UserAvatarCurrentUser className="mr-3 inline-flex h-24 w-24" />
             {/* </div> */}
             <div>
               <h2 className="text-2xl font-bold">{getDisplayName(user)}</h2>
-              <p className="text-gray-600 dark:text-slate-400">{user.email}</p>
+              <p className="text-gray-600 ">{user.email}</p>
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
+              <label className="block text-sm font-medium text-gray-700  mb-2">
                 First Name
               </label>
-              <div className="p-3 bg-gray-50 dark:bg-slate-700 rounded-lg">
+              <div className="p-3 bg-gray-50  rounded-lg">
                 {user.first_name || "Not set"}
               </div>
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
+              <label className="block text-sm font-medium text-gray-700  mb-2">
                 Last Name
               </label>
-              <div className="p-3 bg-gray-50 dark:bg-slate-700 rounded-lg">
+              <div className="p-3 bg-gray-50  rounded-lg">
                 {user.last_name || "Not set"}
               </div>
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
+              <label className="block text-sm font-medium text-gray-700  mb-2">
                 Email
               </label>
-              <div className="p-3 bg-gray-50 dark:bg-slate-700 rounded-lg">
+              <div className="p-3 bg-gray-50  rounded-lg">
                 {user.email}
               </div>
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
+              <label className="block text-sm font-medium text-gray-700  mb-2">
                 Role
               </label>
-              <div className="p-3 bg-gray-50 dark:bg-slate-700 rounded-lg">
+              <div className="p-3 bg-gray-50  rounded-lg">
                 <span className={`px-3 py-1 rounded-full text-xs font-semibold ${
                   user.role === "Admin" 
-                    ? "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200"
+                    ? "bg-purple-100 text-purple-800  "
                     : user.role === "Faculty"
-                    ? "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
-                    : "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
+                    ? "bg-blue-100 text-blue-800  "
+                    : "bg-green-100 text-green-800  "
                 }`}>
                   {user.role}
                 </span>
@@ -162,14 +162,14 @@ export default function ProfilePage() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
+              <label className="block text-sm font-medium text-gray-700  mb-2">
                 Account Status
               </label>
-              <div className="p-3 bg-gray-50 dark:bg-slate-700 rounded-lg">
+              <div className="p-3 bg-gray-50  rounded-lg">
                 <span className={`px-3 py-1 rounded-full text-xs font-semibold ${
                   user.is_active
-                    ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
-                    : "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
+                    ? "bg-green-100 text-green-800  "
+                    : "bg-red-100 text-red-800  "
                 }`}>
                   {user.is_active ? "Active" : "Inactive"}
                 </span>
@@ -177,50 +177,50 @@ export default function ProfilePage() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">
+              <label className="block text-sm font-medium text-gray-700  mb-2">
                 Member Since
               </label>
-              <div className="p-3 bg-gray-50 dark:bg-slate-700 rounded-lg">
+              <div className="p-3 bg-gray-50  rounded-lg">
                 {new Date(user.created_at).toLocaleDateString()}
               </div>
             </div>
           </div>
 
           {stats && (
-            <div className="pt-6 border-t dark:border-slate-700">
+            <div className="pt-6 border-t ">
               <h3 className="text-lg font-semibold mb-4">Academic Summary</h3>
               <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                 {stats.enrolledCourses !== undefined && (
-                  <div className="p-4 bg-gray-50 dark:bg-slate-700 rounded-lg text-center">
+                  <div className="p-4 bg-gray-50  rounded-lg text-center">
                     <div className="text-2xl font-bold">{stats.enrolledCourses}</div>
-                    <div className="text-xs text-gray-500 dark:text-slate-400 mt-1">Enrolled Courses</div>
+                    <div className="text-xs text-gray-500  mt-1">Enrolled Courses</div>
                   </div>
                 )}
                 {stats.weeklySessions !== undefined && (
-                  <div className="p-4 bg-gray-50 dark:bg-slate-700 rounded-lg text-center">
+                  <div className="p-4 bg-gray-50  rounded-lg text-center">
                     <div className="text-2xl font-bold">{stats.weeklySessions}</div>
-                    <div className="text-xs text-gray-500 dark:text-slate-400 mt-1">Classes / Week</div>
+                    <div className="text-xs text-gray-500  mt-1">Classes / Week</div>
                   </div>
                 )}
                 {stats.teachingCourses !== undefined && (
-                  <div className="p-4 bg-gray-50 dark:bg-slate-700 rounded-lg text-center">
+                  <div className="p-4 bg-gray-50  rounded-lg text-center">
                     <div className="text-2xl font-bold">{stats.teachingCourses}</div>
-                    <div className="text-xs text-gray-500 dark:text-slate-400 mt-1">Courses Teaching</div>
+                    <div className="text-xs text-gray-500  mt-1">Courses Teaching</div>
                   </div>
                 )}
                 {stats.activeTeaching !== undefined && (
-                  <div className="p-4 bg-gray-50 dark:bg-slate-700 rounded-lg text-center">
+                  <div className="p-4 bg-gray-50  rounded-lg text-center">
                     <div className="text-2xl font-bold">{stats.activeTeaching}</div>
-                    <div className="text-xs text-gray-500 dark:text-slate-400 mt-1">Active This Semester</div>
+                    <div className="text-xs text-gray-500  mt-1">Active This Semester</div>
                   </div>
                 )}
               </div>
             </div>
           )}
 
-          <div className="pt-6 border-t dark:border-slate-700">
+          <div className="pt-6 border-t ">
             <h3 className="text-lg font-semibold mb-4">Account Information</h3>
-            <div className="space-y-2 text-sm text-gray-600 dark:text-slate-400">
+            <div className="space-y-2 text-sm text-gray-600 ">
               <p>Account ID: {user.id}</p>
               <p>Member Since: {new Date(user.created_at).toLocaleDateString()}</p>
               <p>Last Updated: {new Date(user.updated_at).toLocaleString()}</p>

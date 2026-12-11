@@ -1,5 +1,4 @@
 import React from "react";
-import Image from "next/image";
 import { mdiLogout, mdiClose } from "@mdi/js";
 import Icon from "../../../_components/Icon";
 import AsideMenuItem from "./Item";
@@ -17,7 +16,6 @@ export default function AsideMenuLayer({ menu, className = "", ...props }: Props
   const logoutItem: MenuAsideItem = {
     label: "Logout",
     icon: mdiLogout,
-    color: "info",
     isLogout: true,
   };
 
@@ -28,23 +26,18 @@ export default function AsideMenuLayer({ menu, className = "", ...props }: Props
 
   return (
     <aside
-      className={`${className} zzz fixed top-0 z-40 flex h-screen w-60 overflow-hidden transition-(--transition-position) lg:py-2 lg:pl-2`}
+      className={`${className} zzz fixed top-0 z-40 flex h-screen w-60 overflow-hidden transition-(--transition-position) `}
     >
       <div
-        className={`aside flex flex-1 flex-col overflow-hidden lg:rounded-2xl dark:bg-slate-900`}
+        className="aside flex flex-1 flex-col overflow-hidden"
       >
         <div
-          className={`aside-brand flex h-20 flex-row items-center justify-between px-4 dark:bg-slate-900`}
+          className="aside-brand flex h-16 flex-row items-center justify-between px-5"
         >
-          <div className="flex-1 flex items-center justify-center">
-            <Image
-              src="/logo-wordmark.png"
-              alt="UniLMS"
-              width={180}
-              height={60}
-              priority
-              className="w-auto h-12 object-contain"
-            />
+          <div className="flex flex-1 items-center gap-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo.svg" alt="" width={32} height={32} className="h-8 w-8" />
+            <span className="font-serif text-xl font-semibold tracking-tight text-ink">UniLMS</span>
           </div>
           <button
             className="hidden p-3 lg:inline-block xl:hidden"
@@ -54,7 +47,7 @@ export default function AsideMenuLayer({ menu, className = "", ...props }: Props
           </button>
         </div>
         <div
-          className={`aside-scrollbar flex-1 overflow-x-hidden overflow-y-auto dark:scrollbar-styled-dark`}
+          className="aside-scrollbar flex-1 overflow-x-hidden overflow-y-auto py-2"
         >
           <AsideMenuList menu={menu} onRouteChange={props.onRouteChange} />
         </div>

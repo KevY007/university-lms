@@ -103,13 +103,13 @@ function CourseRow({
   return (
     <button
       onClick={onClick}
-      className={`w-full text-left px-4 py-3 flex items-start gap-3 hover:bg-gray-50 dark:hover:bg-slate-700/60 transition-colors border-b border-gray-100 dark:border-slate-700/50 last:border-0 group ${
-        hasNew ? "bg-indigo-50/60 dark:bg-indigo-950/30" : ""
+      className={`w-full text-left px-4 py-3 flex items-start gap-3 hover:bg-gray-50  transition-colors border-b border-gray-100  last:border-0 group ${
+        hasNew ? "bg-indigo-50/60 " : ""
       }`}
     >
       {/* Course avatar */}
       <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 font-bold text-sm text-white transition-transform group-hover:scale-105 ${
-        hasNew ? "bg-indigo-600 dark:bg-indigo-500" : "bg-slate-400 dark:bg-slate-600"
+        hasNew ? "bg-indigo-600 " : "bg-slate-400 "
       }`}>
         {item.course_name.slice(0, 2).toUpperCase()}
       </div>
@@ -118,19 +118,19 @@ function CourseRow({
       <div className="flex-1 min-w-0">
         <div className="flex items-center justify-between gap-2">
           <span className={`text-sm font-semibold truncate ${
-            hasNew ? "text-indigo-700 dark:text-indigo-300" : "text-gray-800 dark:text-slate-200"
+            hasNew ? "text-indigo-700 " : "text-gray-800 "
           }`}>
             {item.course_name}
           </span>
           <div className="flex items-center gap-1.5 shrink-0">
             {item.online > 0 && (
-              <span className="text-[10px] text-green-600 dark:text-green-400 flex items-center gap-0.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-green-500 dark:bg-green-400 animate-pulse" />
+              <span className="text-[10px] text-green-600  flex items-center gap-0.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-green-500  animate-pulse" />
                 {item.online}
               </span>
             )}
             {lastMsg && (
-              <span className="text-[10px] text-gray-400 dark:text-slate-500 whitespace-nowrap">
+              <span className="text-[10px] text-gray-500  whitespace-nowrap">
                 {relativeTime(lastMsg.created_at)}
               </span>
             )}
@@ -138,18 +138,18 @@ function CourseRow({
         </div>
 
         {preview ? (
-          <p className="text-xs text-gray-500 dark:text-slate-400 truncate mt-0.5">
+          <p className="text-xs text-gray-500  truncate mt-0.5">
             {senderName && <span className="font-medium">{senderName}: </span>}
             {preview}
           </p>
         ) : (
-          <p className="text-xs text-gray-400 dark:text-slate-500 mt-0.5 italic">No messages yet</p>
+          <p className="text-xs text-gray-500  mt-0.5 italic">No messages yet</p>
         )}
       </div>
 
       {/* Unread dot */}
       {hasNew && (
-        <div className="w-2.5 h-2.5 rounded-full bg-indigo-500 dark:bg-indigo-400 shrink-0 mt-1.5 shadow-sm shadow-indigo-300" />
+        <div className="w-2.5 h-2.5 rounded-full bg-indigo-500  shrink-0 mt-1.5 shadow-sm shadow-indigo-300" />
       )}
     </button>
   );
@@ -171,21 +171,21 @@ function ToastNotification({ toast, onDismiss, onGo }: { toast: Toast; onDismiss
   }, [onDismiss]);
 
   return (
-    <div className="flex items-start gap-3 bg-white dark:bg-slate-800 border border-indigo-200 dark:border-indigo-700 rounded-2xl shadow-xl p-3.5 max-w-xs w-full animate-slide-in">
-      <div className="w-9 h-9 rounded-xl bg-indigo-600 dark:bg-indigo-500 flex items-center justify-center text-white font-bold text-sm shrink-0">
+    <div className="flex items-start gap-3 bg-white  border border-indigo-200  rounded-2xl shadow-xl p-3.5 max-w-xs w-full animate-slide-in">
+      <div className="w-9 h-9 rounded-xl bg-indigo-600  flex items-center justify-center text-white font-bold text-sm shrink-0">
         {toast.courseName.slice(0, 2).toUpperCase()}
       </div>
       <div className="flex-1 min-w-0">
-        <p className="text-xs font-bold text-indigo-700 dark:text-indigo-300 truncate">{toast.courseName}</p>
-        <p className="text-xs text-gray-600 dark:text-slate-300 mt-0.5 line-clamp-2">{toast.message}</p>
+        <p className="text-xs font-bold text-indigo-700  truncate">{toast.courseName}</p>
+        <p className="text-xs text-gray-600  mt-0.5 line-clamp-2">{toast.message}</p>
         <button
           onClick={onGo}
-          className="mt-1.5 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+          className="mt-1.5 text-[11px] font-semibold text-indigo-600  hover:underline"
         >
           Open chat →
         </button>
       </div>
-      <button onClick={onDismiss} className="text-gray-400 dark:text-slate-500 hover:text-gray-600 dark:hover:text-slate-300 text-sm shrink-0 mt-0.5">✕</button>
+      <button onClick={onDismiss} className="text-gray-500  hover:text-gray-600  text-sm shrink-0 mt-0.5">✕</button>
     </div>
   );
 }
@@ -302,11 +302,11 @@ export default function FloatingChatWidget() {
 
         {/* Panel */}
         {open && (
-          <div className="w-80 max-w-[calc(100vw-2.5rem)] bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-gray-200 dark:border-slate-700 overflow-hidden flex flex-col"
+          <div className="w-80 max-w-[calc(100vw-2.5rem)] bg-white  rounded-3xl shadow-2xl border border-gray-200  overflow-hidden flex flex-col"
             style={{ maxHeight: "min(520px, calc(100vh - 120px))" }}>
 
             {/* Panel header */}
-            <div className="px-4 py-3.5 bg-gradient-to-r from-indigo-600 to-violet-600 dark:from-indigo-700 dark:to-violet-700">
+            <div className="px-4 py-3.5 bg-indigo-600  ">
               <div className="flex items-center justify-between">
                 <div>
                   <h2 className="text-sm font-bold text-white">Course Chatrooms</h2>
@@ -343,12 +343,12 @@ export default function FloatingChatWidget() {
               {loading ? (
                 <div className="flex items-center justify-center h-24 gap-2">
                   <div className="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin" />
-                  <span className="text-xs text-gray-400 dark:text-slate-500">Loading chatrooms…</span>
+                  <span className="text-xs text-gray-500 ">Loading chatrooms…</span>
                 </div>
               ) : items.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-32 gap-2">
                   <span className="text-3xl">💬</span>
-                  <p className="text-xs text-gray-400 dark:text-slate-500 text-center px-4">
+                  <p className="text-xs text-gray-500  text-center px-4">
                     No chatrooms yet. Enroll in a course to start chatting.
                   </p>
                 </div>
@@ -365,8 +365,8 @@ export default function FloatingChatWidget() {
             </div>
 
             {/* Footer hint */}
-            <div className="px-4 py-2.5 border-t border-gray-100 dark:border-slate-700 bg-gray-50 dark:bg-slate-800/50">
-              <p className="text-[10px] text-gray-400 dark:text-slate-500 text-center">
+            <div className="px-4 py-2.5 border-t border-gray-100  bg-gray-50 ">
+              <p className="text-[10px] text-gray-500  text-center">
                 Click a course to open its chatroom · Updates every 30s
               </p>
             </div>
@@ -379,8 +379,8 @@ export default function FloatingChatWidget() {
           title="Course Chatrooms (Alt+C)"
           className={`relative w-14 h-14 rounded-full shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center text-white ${
             open
-              ? "bg-violet-600 dark:bg-violet-700 scale-95"
-              : "bg-indigo-600 dark:bg-indigo-700 hover:bg-indigo-700 dark:hover:bg-indigo-600 hover:scale-110"
+              ? "bg-violet-600  scale-95"
+              : "bg-indigo-600  hover:bg-indigo-700  hover:scale-110"
           }`}
         >
           {/* Chat icon */}
@@ -404,14 +404,14 @@ export default function FloatingChatWidget() {
 
           {/* Online pulse ring when someone is online */}
           {!open && totalOnline > 0 && totalUnread === 0 && (
-            <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 bg-green-500 rounded-full border-2 border-white dark:border-slate-800" />
+            <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 bg-green-500 rounded-full border-2 border-white " />
           )}
         </button>
 
         {/* Keyboard shortcut tooltip (shown briefly on first load) */}
         {!open && (
           <div className="absolute bottom-16 right-0 pointer-events-none">
-            <span className="text-[10px] text-gray-400 dark:text-slate-500 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-full px-2 py-1 shadow whitespace-nowrap opacity-0 group-hover:opacity-100">
+            <span className="text-[10px] text-gray-500  bg-white  border border-gray-200  rounded-full px-2 py-1 shadow whitespace-nowrap opacity-0 group-hover:opacity-100">
               Alt+C
             </span>
           </div>

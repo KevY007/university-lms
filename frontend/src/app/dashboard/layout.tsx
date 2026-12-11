@@ -7,8 +7,6 @@ import NavBar from "./_components/NavBar";
 import NavBarItemPlain from "./_components/NavBar/Item/Plain";
 import AsideMenu from "./_components/AsideMenu";
 import FooterBar from "./_components/FooterBar";
-import FormField from "../_components/FormField";
-import { Field, Form, Formik } from "formik";
 import { useRouter } from "next/navigation";
 import { isAuthenticated, fetchUser, sessionPing, User } from "@/lib/api";
 import { getMenuAside, getMenuNavBar } from "./_lib/menuConfig";
@@ -95,7 +93,7 @@ export default function LayoutAuthenticated({ children }: Props) {
       <div
         className={`${layoutAsidePadding} ${
           isAsideMobileExpanded ? "ml-60 lg:ml-0" : ""
-        } min-h-screen w-screen bg-gray-50 pt-14 transition-(--transition-position) lg:w-auto dark:bg-slate-800 dark:text-slate-100`}
+        } min-h-screen w-screen bg-paper pt-14 transition-(--transition-position) lg:w-auto`}
       >
         <NavBar
           menu={menuNavBar}
@@ -113,22 +111,6 @@ export default function LayoutAuthenticated({ children }: Props) {
           >
             <Icon path={mdiMenu} size="24" />
           </NavBarItemPlain>
-          <NavBarItemPlain useMargin>
-            <Formik
-              initialValues={{
-                search: "",
-              }}
-              onSubmit={(values) => alert(JSON.stringify(values, null, 2))}
-            >
-              <Form>
-                <FormField isBorderless isTransparent>
-                  {({ className }) => (
-                    <Field name="search" placeholder="Search" className={className} />
-                  )}
-                </FormField>
-              </Form>
-            </Formik>
-          </NavBarItemPlain>
         </NavBar>
         <AsideMenu
           isAsideMobileExpanded={isAsideMobileExpanded}
@@ -139,9 +121,7 @@ export default function LayoutAuthenticated({ children }: Props) {
         />
         {children}
         <FloatingChatWidget />
-        <FooterBar>
-          The future of education
-        </FooterBar>
+        <FooterBar />
       </div>
     </div>
   );

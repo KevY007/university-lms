@@ -3,7 +3,6 @@
 import { Formik, Form, Field } from "formik";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import Image from "next/image";
 import Divider from "../../_components/Divider";
 import FormField from "../../_components/FormField";
 import FormCheckRadio from "../../_components/FormField/CheckRadio";
@@ -43,41 +42,28 @@ export default function LoginForm() {
   return (
     <Formik initialValues={initialValues} onSubmit={handleSubmit}>
       <Form>
-        {/* Professional Branding Header */}
-        <div className="flex flex-col items-center mb-10">
-          <div className="">
-            <Image
-              src="/logo.png"
-              alt="UniLMS logo"
-              width={140}
-              height={140}
-              priority
-              className="drop-shadow-2xl"
-            />
-          </div>
-          <h1 className="text-4xl font-[family-name:var(--font-playfair)] font-bold mb-3 tracking-wide" style={{ color: '#b89756' }}>
-            UniLMS
-          </h1>
-          <p className="text-xs font-light text-gray-500 dark:text-gray-400 text-center tracking-widest uppercase">
-            Academic Excellence Management System
-          </p>
+        <div className="mb-8 flex flex-col items-center text-center">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo.svg" alt="" width={56} height={56} className="mb-4 h-14 w-14" />
+          <h1 className="text-3xl font-semibold text-ink">UniLMS</h1>
+          <p className="mt-1 text-sm text-gray-600">Sign in to your institution&rsquo;s workspace.</p>
         </div>
 
         {error && (
-          <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-md dark:bg-red-900/20 dark:text-red-400">
+          <div role="alert" className="mb-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">
             {error}
           </div>
         )}
 
-        <FormField label="Login" help="Please enter your login">
+        <FormField label="Email or username">
           {({ className }) => <Field name="login" className={className} required />}
         </FormField>
 
-        <FormField label="Password" help="Please enter your password">
+        <FormField label="Password">
           {({ className }) => <Field name="password" type="password" className={className} required />}
         </FormField>
 
-        <FormCheckRadio type="checkbox" label="Remember">
+        <FormCheckRadio type="checkbox" label="Keep me signed in">
           <Field type="checkbox" name="remember" />
         </FormCheckRadio>
 
@@ -87,11 +73,7 @@ export default function LoginForm() {
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full py-3 px-6 text-white font-semibold rounded-lg transition-all duration-200 transform hover:scale-[1.02] active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed disabled:hover:scale-100 shadow-lg hover:shadow-xl"
-            style={{
-              backgroundColor: '#b89756',
-              backgroundImage: 'linear-gradient(135deg, #b89756 0%, #c9a969 100%)'
-            }}
+            className="w-full rounded-md bg-blue-600 px-6 py-3 font-semibold text-white transition-colors duration-150 hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-70"
           >
             {isLoading ? (
               <span className="flex items-center justify-center">

@@ -11,7 +11,6 @@ import UserAvatarCurrentUser from "../../UserAvatar/CurrentUser";
 import NavBarMenuList from "../MenuList";
 import { useAppDispatch, useAppSelector } from "../../../../_stores/hooks";
 import { MenuNavBarItem } from "../../../../_interfaces";
-import { setDarkMode } from "../../../../_stores/darkModeSlice";
 import { clearUser } from "../../../../_stores/mainSlice";
 import { logout } from "@/lib/api";
 
@@ -31,8 +30,8 @@ export default function NavBarItem({ item, ...props }: Props) {
   const componentClass = [
     "block lg:flex items-center relative cursor-pointer",
     isDropdownActive
-      ? `navbar-item-label-active dark:text-slate-400`
-      : `navbar-item-label dark:text-white dark:hover:text-slate-400`,
+      ? `navbar-item-label-active `
+      : `navbar-item-label  `,
     item.menu ? "lg:py-2 lg:px-3" : "py-2 px-3",
     item.isDesktopNoLabel ? "lg:w-16 lg:justify-center" : "",
   ].join(" ");
@@ -42,10 +41,6 @@ export default function NavBarItem({ item, ...props }: Props) {
   const handleMenuClick = () => {
     if (item.menu) {
       setIsDropdownActive(!isDropdownActive);
-    }
-
-    if (item.isToggleLightDark) {
-      dispatch(setDarkMode(null));
     }
 
     if (item.isLogout) {
@@ -61,7 +56,7 @@ export default function NavBarItem({ item, ...props }: Props) {
       <div
         className={`flex items-center ${
           item.menu
-            ? "bg-gray-100 p-3 lg:bg-transparent lg:p-0 dark:bg-slate-800 lg:dark:bg-transparent"
+            ? "bg-gray-100 p-3 lg:bg-transparent lg:p-0  "
             : ""
         }`}
         onClick={handleMenuClick}
@@ -86,7 +81,7 @@ export default function NavBarItem({ item, ...props }: Props) {
         <div
           className={`${
             !isDropdownActive ? "lg:hidden" : ""
-          } border-b border-gray-100 text-sm lg:absolute lg:top-full lg:left-0 lg:z-20 lg:min-w-full lg:rounded-lg lg:border lg:bg-white lg:shadow-lg dark:border-slate-700 lg:dark:bg-slate-800`}
+          } border-b border-gray-100 text-sm lg:absolute lg:top-full lg:left-0 lg:z-20 lg:min-w-full lg:rounded-lg lg:border lg:bg-white lg:shadow-lg  `}
         >
           <NavBarMenuList menu={item.menu} onRouteChange={props.onRouteChange} />
         </div>

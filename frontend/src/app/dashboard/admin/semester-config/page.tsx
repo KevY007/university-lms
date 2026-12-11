@@ -81,7 +81,7 @@ export default function AdminSemesterConfigPage() {
 
           <div className="mt-8 border-t pt-4">
             <h3 className="text-lg font-semibold mb-2">Advance Semester Engine</h3>
-            <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+            <p className="text-sm text-gray-600  mb-4">
               Advancing the semester will immediately deactivate all currently active courses and shift the global term state forward (e.g., Spring to Summer). 
               This is a permanent operation.
             </p>
@@ -105,7 +105,7 @@ export default function AdminSemesterConfigPage() {
 
           <div className="mt-8 border-t pt-4">
             <h3 className="text-lg font-semibold mb-2">Registration Control</h3>
-            <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+            <p className="text-sm text-gray-600  mb-4">
               Toggle whether students can freely enroll themselves in available courses. 
               Close this after the add/drop period ends.
             </p>

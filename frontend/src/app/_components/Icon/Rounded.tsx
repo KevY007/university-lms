@@ -22,7 +22,7 @@ export default function IconRounded({
 }: Props) {
   const classAddon = bg
     ? colorsBgLight[color]
-    : `${colorsText[color]} bg-gray-50 dark:bg-slate-800`;
+    : `${colorsText[color]} bg-gray-50 `;
 
   return (
     <Icon path={icon} w={w} h={h} size="24" className={`rounded-full ${classAddon} ${className}`} />

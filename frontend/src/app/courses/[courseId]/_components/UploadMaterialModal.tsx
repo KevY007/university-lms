@@ -81,7 +81,7 @@ export default function UploadMaterialModal({ isActive, courseId, onClose, onSuc
           onCancel={onClose}
         >
           {error && (
-            <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-md dark:bg-red-900/20 dark:text-red-400">
+            <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-md  ">
               {error}
             </div>
           )}
@@ -93,8 +93,8 @@ export default function UploadMaterialModal({ isActive, courseId, onClose, onSuc
                 key={type}
                 className={`flex flex-col items-center p-2 rounded-lg border text-xs text-center transition-colors ${
                   selectedFile && detectedType === type
-                    ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300"
-                    : "border-gray-200 dark:border-slate-700 text-gray-500 dark:text-slate-400"
+                    ? "border-blue-500 bg-blue-50  text-blue-700 "
+                    : "border-gray-200  text-gray-500 "
                 }`}
               >
                 <span className="text-xl mb-1">{m.icon}</span>
@@ -117,8 +117,8 @@ export default function UploadMaterialModal({ isActive, courseId, onClose, onSuc
                   htmlFor="file"
                   className={`${className} cursor-pointer flex items-center justify-center border-2 border-dashed ${
                     selectedFile
-                      ? "border-green-500 bg-green-50 dark:bg-green-900/20"
-                      : "border-gray-300 dark:border-slate-600"
+                      ? "border-green-500 bg-green-50 "
+                      : "border-gray-300 "
                   }`}
                 >
                   {selectedFile ? (
@@ -133,8 +133,8 @@ export default function UploadMaterialModal({ isActive, courseId, onClose, onSuc
                     </div>
                   ) : (
                     <div className="flex flex-col items-center space-y-1 py-2">
-                      <span className="text-gray-500 dark:text-slate-400">Click to select file</span>
-                      <span className="text-xs text-gray-400 dark:text-slate-500">
+                      <span className="text-gray-500 ">Click to select file</span>
+                      <span className="text-xs text-gray-500 ">
                         Videos, Audio, Images, Documents — all supported
                       </span>
                     </div>
@@ -164,7 +164,7 @@ export default function UploadMaterialModal({ isActive, courseId, onClose, onSuc
             )}
           </FormField>
 
-          <p className="text-xs text-gray-500 dark:text-slate-400 mt-2">
+          <p className="text-xs text-gray-500  mt-2">
             File type is auto-detected. Videos and audio will be playable in-browser.
           </p>
         </CardBoxModal>
