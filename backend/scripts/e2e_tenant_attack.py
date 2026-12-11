@@ -30,7 +30,17 @@ def call(method, path, token=None, json_body=None, form=None, files=None, params
     headers, data = {}, None
     if token:
         headers["Authorization"] = f"Bearer {token}"
-    if json_body is not None:
+    if files is not None:
+        boundary = uuid.uuid4().hex
+        parts = []
+        for k, v in (form or {}).items():
+            parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode())
+        for k, (filename, content, ctype) in files.items():
+            parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"; filename="{filename}"\r\nContent-Type: {ctype}\r\n\r\n'.encode() + content + b"\r\n")
+        parts.append(f"--{boundary}--\r\n".encode())
+        data = b"".join(parts)
+        headers["Content-Type"] = f"multipart/form-data; boundary={boundary}"
+    elif json_body is not None:
         headers["Content-Type"] = "application/json"
         data = json.dumps(json_body).encode()
     elif form is not None:
@@ -38,7 +48,7 @@ def call(method, path, token=None, json_body=None, form=None, files=None, params
         data = urllib.parse.urlencode(form).encode()
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=60) as r:
+        with urllib.request.urlopen(req, timeout=120) as r:
             body = r.read().decode()
             return r.status, (json.loads(body) if body[:1] in "[{" else body)
     except urllib.error.HTTPError as e:
@@ -114,6 +124,10 @@ def main():
     inst_a, _, a_admin = make_institution(ptoken, "alpha")
     inst_b, b_admin_email, b_admin = make_institution(ptoken, "bravo")
     A, B = fill("alpha", a_admin), fill("bravo", b_admin)
+    # handwriting verification is a platform-enabled add-on: A and B have it, C (below) does not
+    for inst in (inst_a, inst_b):
+        s, b = call("PATCH", f"/platform/institutions/{inst['id']}", ptoken, json_body={"addons": ["handwriting_verification"]})
+        assert s == 200 and b["addons"] == ["handwriting_verification"], (s, b)
     print(f"\nInstitutions: A={inst_a['id']} B={inst_b['id']}  (run {RUN})\n")
 
     # A really owns data (sanity), B's data exists
@@ -245,6 +259,60 @@ def main():
     check("a student cannot set a meeting link (403)", st == 403, f"{st}")
     st, b = call("PUT", f"/courses/{A['course_id']}/meeting-link/", A["teacher"], json_body={"meeting_url": "javascript:alert(1)"})
     check("an unsafe meeting link is refused (422)", st == 422, f"{st}")
+
+    # ── handwriting verification add-on (per-institution) ────────────────────
+    inst_c, _, c_admin = make_institution(ptoken, "charlie")
+    C = fill("charlie", c_admin)
+    for role in ("admin", "teacher", "student"):
+        st, b = call("GET", "/forensics/enrollment-status/", C[role])
+        check(f"{role}: institution without the add-on gets 403 on /forensics", st == 403 and "isn't enabled" in json.dumps(b), f"{st} {str(b)[:80]}")
+    st, b = call("GET", "/forensics-settings/", C["teacher"])
+    check("institution without the add-on gets 403 on /forensics-settings", st == 403, f"{st}")
+    deadline = (datetime.now(timezone.utc) + timedelta(days=5)).isoformat()
+    st, b = call("POST", "/assignments/", C["teacher"], form={"course_id": C["course_id"], "title": "hw", "deadline": deadline, "total_marks": "10", "requires_handwriting": "true"})
+    check("requires_handwriting can't be turned on without the add-on (403)", st == 403, f"{st} {str(b)[:80]}")
+    for who in ("admin", "teacher"):
+        st, b = call("PATCH", "/institution", A[who] if who == "admin" else A["teacher"], json_body={"addons": []})
+        check(f"{who}: cannot change add-ons ({'403' if who == 'admin' else '403 role'})", st == 403, f"{st}")
+    st, b = call("PATCH", "/institution/settings", A["admin"], json_body={"addons": []})
+    check("admin: cannot change add-ons through settings either (403)", st == 403, f"{st}")
+    st, b = call("GET", "/users/me/", A["student"])
+    check("members can read their institution's add-ons", st == 200 and b["institution"]["addons"] == ["handwriting_verification"], f"{st}")
+    st, b = call("GET", "/public/institutions/" + inst_a["slug"])
+    check("public branding does not expose add-ons", st == 200 and "addons" not in b, f"{st}")
+    st, _ = call("GET", "/forensics/enrollment-status/", ptoken)
+    check("platform admin cannot use /forensics", st in (401, 403), f"{st}")
+
+    sample_a = None
+    try:
+        import io
+        sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent.parent / "tests"))
+        from handwriting_fixtures import page_bytes  # type: ignore
+        st, b = call("POST", "/forensics/enroll/baseline-sample/", A["student"], form={"sample_number": "1"},
+                     files={"file": ("a.jpg", page_bytes("ada", 1), "image/jpeg")})
+        check("A's student enrols a baseline sample", st == 200 and b.get("status") == "accepted", f"{st} {str(b)[:100]}")
+        st, b = call("GET", "/forensics/enrollment-status/", A["student"])
+        sample_a = b["samples"][0]["id"] if st == 200 and b.get("samples") else None
+        check("A's enrolment status lists the sample", sample_a is not None, f"{st}")
+        st, b = call("GET", "/forensics/enrollment-status/", B["student"])
+        check("B's student sees none of A's samples", st == 200 and b["total_samples"] == 0, f"{st}")
+    except ImportError:
+        print("SKIP  baseline enrolment checks (tests/handwriting_fixtures.py or PIL not available)")
+    if sample_a is not None:
+        for role in ("admin", "teacher", "student"):
+            for method, path in (("GET", f"/forensics/baseline-sample/{sample_a}/image/"), ("POST", f"/forensics/baseline-sample/{sample_a}/approve/"),
+                                 ("DELETE", f"/forensics/baseline-sample/{sample_a}/")):
+                st, b = call(method, path, B[role])
+                check(f"B {role}: {method} A's baseline sample is 404", st == 404, f"{st}")
+    for role in ("admin", "teacher"):
+        for method, path in (("GET", f"/forensics/enrollment-status/{A['student_id']}/"), ("GET", f"/forensics/statistics/course/{A['course_id']}/"),
+                             ("GET", f"/forensics/flagged-submissions/course/{A['course_id']}/"), ("POST", f"/forensics/analyze-assignment/{A['assignment_id']}/")):
+            st, b = call(method, path, B[role])
+            check(f"B {role}: {method} {path.split('/')[2]} of A is 404", st == 404, f"{st}")
+    st, b = call("PUT", "/forensics-settings/", B["admin"], json_body={"min_baseline_samples": 5})
+    check("B's admin changes B's forensics settings", st == 200 and b["min_baseline_samples"] == 5, f"{st}")
+    st, b = call("GET", "/forensics-settings/", A["teacher"])
+    check("...which leaves A's settings at the defaults", st == 200 and b["min_baseline_samples"] == 3, f"{st}")
 
     # deletion
     s, _ = call("POST", f"/platform/institutions/{inst_b['id']}/suspend", ptoken, json_body={})

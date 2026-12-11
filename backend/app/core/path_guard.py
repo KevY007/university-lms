@@ -24,6 +24,7 @@ def _resources() -> dict:
     from app.models.course import Course
     from app.models.course_objective import CourseObjective
     from app.models.course_upload import CourseUpload
+    from app.models.handwriting_forensics import HandwritingBaselineSample
     from app.models.media_comment import MediaComment
     from app.models.quiz import Quiz
     from app.models.registered_course import RegisteredCourse
@@ -51,6 +52,7 @@ def _resources() -> dict:
         "dispute_id": ReviewDispute,
         "week_id": WeeklyRoadmap,
         "registration_id": RegisteredCourse,
+        "sample_id": HandwritingBaselineSample,
     }
 
 
@@ -60,6 +62,7 @@ _LABELS = {
     "announcement_id": "Announcement", "clo_id": "Learning objective", "room_id": "Room", "poll_id": "Poll",
     "message_id": "Message", "comment_id": "Comment", "review_id": "Review", "dispute_id": "Dispute",
     "week_id": "Roadmap week", "registration_id": "Registration", "submission_id": "Submission",
+    "sample_id": "Baseline sample",
 }
 
 

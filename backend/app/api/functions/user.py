@@ -3,6 +3,7 @@ from passlib.context import CryptContext
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.core.addons import institution_addons
 from app.models.user import User as UserModel
 from app.schemas.user import UserCreate, UserUpdate
 
@@ -53,7 +54,7 @@ def build_me(db: Session, user: UserModel) -> dict:
         "must_change_password": bool(user.must_change_password),
         "institution_id": user.institution_id,
         "institution": (
-            {"id": institution.id, "name": institution.name, "slug": institution.slug, "logo_url": logo_url(institution)}
+            {"id": institution.id, "name": institution.name, "slug": institution.slug, "logo_url": logo_url(institution), "addons": institution_addons(institution)}
             if institution
             else None
         ),

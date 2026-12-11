@@ -17,6 +17,7 @@ from app.api.functions import course as course_functions
 from app.api.functions import institution as inst_fn
 from app.api.functions import members as members_fn
 from app.api.functions import user as user_functions
+from app.core.addons import institution_addons
 from app.core.dependencies import get_db
 from app.core.rolechecker import RoleChecker
 from app.core.storage import get_storage, tenant_key
@@ -31,6 +32,8 @@ from app.schemas.institution import (
     InstitutionUsage,
 )
 from app.utils.audit import log_audit
+
+ADDONS_READONLY = "Add-ons are managed by the platform administrator."
 
 router = APIRouter()
 _admin_only = [Depends(RoleChecker(["Admin"]))]
@@ -65,6 +68,7 @@ def _profile(inst: Institution) -> dict:
         "max_users": inst.max_users,
         "ai_enabled": inst.ai_enabled,
         "ai_daily_quota": inst.ai_daily_quota,
+        "addons": institution_addons(inst),
         "created_at": inst.created_at,
     }
 
@@ -115,6 +119,8 @@ async def update_profile(
     db: Session = Depends(get_db),
     current_user=Depends(auth_functions.get_current_user),
 ):
+    if body.addons is not None:
+        raise HTTPException(status_code=403, detail=ADDONS_READONLY)
     inst = _institution(db, current_user)
     data = body.model_dump(exclude_unset=True)
     with unscoped(db):
@@ -220,6 +226,8 @@ async def update_settings(
     db: Session = Depends(get_db),
     current_user=Depends(auth_functions.get_current_user),
 ):
+    if body.addons is not None:
+        raise HTTPException(status_code=403, detail=ADDONS_READONLY)
     inst = _institution(db, current_user)
     changes = {}
     if body.ai_enabled is not None:

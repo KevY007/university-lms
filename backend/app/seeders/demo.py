@@ -78,11 +78,13 @@ class InstSpec:
     max_users: Optional[int] = None
     registration_open: bool = True
     tagline: str = ""
+    addons: Tuple[str, ...] = ()  # platform-enabled add-ons (see app/core/addons.py)
 
 
 RIVERSIDE = InstSpec(
     slug="riverside", name="Riverside Academy", domain="riverside.demo", timezone="Asia/Karachi", contact_email="office@riverside.demo",
     n_teachers=8, n_students=58, groups=["matric", "inter"], registration_open=True, tagline="Private school: Matric and Intermediate",
+    addons=("handwriting_verification",),
     courses=[
         CourseSpec("Matric Physics", "physics", "matric"), CourseSpec("Matric Chemistry", "chemistry", "matric"),
         CourseSpec("Matric Biology", "biology", "matric"), CourseSpec("Matric Mathematics", "mathematics", "matric"),
@@ -245,7 +247,7 @@ def seed_institution(
     with unscoped(boot):
         inst = inst_fn.create_institution(
             boot, name=spec.name, slug=spec.slug, contact_email=spec.contact_email, timezone_name=spec.timezone,
-            plan=spec.plan, max_users=spec.max_users, ai_daily_quota=spec.ai_daily_quota,
+            plan=spec.plan, max_users=spec.max_users, ai_daily_quota=spec.ai_daily_quota, addons=list(spec.addons),
         )
         boot.commit()
         institution_id = inst.id
@@ -737,7 +739,8 @@ def seed_institution(
         shutil.rmtree(ext_dir, ignore_errors=True)
     except Exception:  # noqa: BLE001 - temp dir cleanup only
         pass
-    return {"slug": spec.slug, "name": spec.name, "institution_id": institution_id, "totals": totals, "logins": logins}
+    return {"slug": spec.slug, "name": spec.name, "institution_id": institution_id, "totals": totals, "logins": logins,
+            "addons": list(spec.addons)}
 
 
 # ── orchestration ─────────────────────────────────────────────────────────────
@@ -792,6 +795,8 @@ def format_credentials(results: List[dict]) -> str:
             continue
         t, lg = r["totals"], r["logins"]
         lines.append(f"{r['name']}  [{r['slug']}]")
+        if r.get("addons"):
+            lines.append(f"  add-ons   {', '.join(r['addons'])} (enabled by the platform administrator)")
         lines.append(f"  admin     {lg['admin']}")
         for e in lg["teachers"]:
             lines.append(f"  teacher   {e}")

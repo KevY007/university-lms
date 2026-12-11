@@ -19,6 +19,7 @@ class InstitutionBrief(BaseModel):
     name: str
     slug: str
     logo_url: Optional[str] = None
+    addons: List[str] = Field(default_factory=list)
 
 
 class InstitutionOut(BaseModel):
@@ -34,6 +35,7 @@ class InstitutionOut(BaseModel):
     max_users: Optional[int] = None
     ai_enabled: bool
     ai_daily_quota: Optional[int] = None
+    addons: List[str] = Field(default_factory=list, description="Enabled add-on keys; read-only for institutions")
     created_at: Optional[datetime] = None
 
 
@@ -80,6 +82,7 @@ class InstitutionCreate(BaseModel):
     max_users: Optional[int] = Field(None, ge=1)
     ai_enabled: bool = True
     ai_daily_quota: Optional[int] = Field(None, ge=0)
+    addons: List[str] = Field(default_factory=list)
     admin: FirstAdmin
 
 
@@ -94,6 +97,7 @@ class InstitutionPatch(BaseModel):
     ai_enabled: Optional[bool] = None
     ai_daily_quota: Optional[int] = Field(None, ge=0)
     clear_ai_daily_quota: bool = False
+    addons: Optional[List[str]] = Field(None, description="Replaces the institution's enabled add-ons")
 
 
 class AdminCredentials(BaseModel):
@@ -158,6 +162,8 @@ class InstitutionProfilePatch(BaseModel):
     name: Optional[str] = None
     timezone: Optional[str] = None
     contact_email: Optional[str] = None
+    # Not changeable here: the router answers 403 if a client sends it.
+    addons: Optional[List[str]] = Field(None, exclude=True)
 
 
 class AiSettingsOut(BaseModel):
@@ -189,6 +195,7 @@ class SemesterSettingsPatch(BaseModel):
 
 class InstitutionSettingsPatch(BaseModel):
     ai_enabled: Optional[bool] = None
+    addons: Optional[List[str]] = Field(None, exclude=True)  # rejected by the router: platform-managed
     semester: Optional[SemesterSettingsPatch] = None
 
 

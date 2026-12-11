@@ -7,6 +7,7 @@ from .course_upload import CourseUpload
 from .assignment import Assignment, AssignmentSubmission
 from .quiz import Quiz, QuizQuestion, QuizOption, QuizSubmission, QuizSubmissionAnswer
 from .plagiarism import PlagiarismCheck
+from .handwriting_forensics import HandwritingBaselineSample, WriterVerificationResult, ForensicsSettings
 from .semester_config import SemesterConfig
 from .chat import ChatSession, ChatMessage
 from .announcement import Announcement
@@ -38,6 +39,9 @@ __all__ = [
     "QuizSubmission",
     "QuizSubmissionAnswer",
     "PlagiarismCheck",
+    "HandwritingBaselineSample",
+    "WriterVerificationResult",
+    "ForensicsSettings",
     "SemesterConfig",
     "ChatSession",
     "ChatMessage",

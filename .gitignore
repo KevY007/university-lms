@@ -216,6 +216,10 @@ marimo/_static/
 marimo/_lsp/
 __marimo__/
 /backend/data
+# local-storage objects of tenant-prefixed keys (i<institution id>/...) and baseline images
+/backend/i[0-9]*/
+/backend/handwriting_baselines/
+/backend/preprocessed_baselines/
 
 # local artifacts (root-scoped so real frontend/backend assets are unaffected)
 .playwright-mcp/

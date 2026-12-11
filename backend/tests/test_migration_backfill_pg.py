@@ -189,3 +189,64 @@ def test_fresh_database_upgrades_to_head(pgdb):
     # downgrade is broken independently of multi-institution support.
     _alembic(url, "downgrade", OLD_REVISION)
     assert "institutions" not in sa.inspect(engine).get_table_names()
+
+
+# ── handwriting verification add-on migration (f6a7b8c9d0e1) ───────────────────
+
+ADDON_PARENT = "e5f6a7b8c9d0"
+
+
+def test_addon_migration_defaults_to_no_addons_and_round_trips(pgdb):
+    url, engine = pgdb
+    _alembic(url, "upgrade", ADDON_PARENT)
+    with engine.begin() as c:
+        c.execute(sa.text("INSERT INTO institutions (name, slug) VALUES ('Existing School', 'existing')"))
+
+    _alembic(url, "upgrade", "head")
+    insp = sa.inspect(engine)
+    # every pre-existing institution starts with NO add-ons (the migration never enables anything)
+    with engine.connect() as c:
+        rows = c.execute(sa.text("SELECT slug, addons FROM institutions ORDER BY id")).all()
+    assert {r.slug for r in rows} >= {"default", "existing"}
+    assert all(list(r.addons) == [] for r in rows), rows
+    col = {c["name"]: c for c in insp.get_columns("institutions")}["addons"]
+    assert col["nullable"] is False
+
+    # the restored tables are tenant-owned: institution_id NOT NULL, cascading FK, one settings row per institution
+    for table in ("handwriting_baseline_samples", "writer_verification_results", "forensics_settings"):
+        cols = {c["name"]: c for c in insp.get_columns(table)}
+        assert cols["institution_id"]["nullable"] is False, table
+    with engine.connect() as c:
+        fks = {r.tbl: r.confdeltype for r in c.execute(sa.text(
+            "SELECT conrelid::regclass::text AS tbl, confdeltype FROM pg_constraint WHERE contype='f' AND confrelid='institutions'::regclass"))}
+        uniq = {r.conname for r in c.execute(sa.text("SELECT conname FROM pg_constraint WHERE contype='u'"))}
+    for table in ("handwriting_baseline_samples", "writer_verification_results", "forensics_settings"):
+        assert fks[table] == "c", table
+    assert "uq_forensics_settings_institution" in uniq
+    assert "requires_handwriting" in {c["name"] for c in insp.get_columns("assignments")}
+    assert "preprocessing_metadata" in {c["name"] for c in insp.get_columns("assignment_submissions")}
+
+    # deleting an institution removes its forensics settings (database cascade)
+    with engine.begin() as c:
+        iid = c.execute(sa.text("SELECT id FROM institutions WHERE slug='existing'")).scalar()
+        c.execute(sa.text("INSERT INTO forensics_settings (institution_id) VALUES (:i)"), {"i": iid})
+        dup = None
+        try:
+            with c.begin_nested():
+                c.execute(sa.text("INSERT INTO forensics_settings (institution_id) VALUES (:i)"), {"i": iid})
+        except sa.exc.IntegrityError as exc:
+            dup = exc
+        assert dup is not None, "a second settings row for one institution must violate the unique constraint"
+        c.execute(sa.text("DELETE FROM institutions WHERE id=:i"), {"i": iid})
+        assert c.execute(sa.text("SELECT count(*) FROM forensics_settings WHERE institution_id=:i"), {"i": iid}).scalar() == 0
+
+    # down then up again: the add-on column and tables come back empty
+    _alembic(url, "downgrade", ADDON_PARENT)
+    insp = sa.inspect(engine)
+    assert "forensics_settings" not in insp.get_table_names()
+    assert "addons" not in {c["name"] for c in insp.get_columns("institutions")}
+    _alembic(url, "upgrade", "head")
+    insp = sa.inspect(engine)
+    assert "forensics_settings" in insp.get_table_names()
+    with engine.connect() as c:
+        assert all(list(r.addons) == [] for r in c.execute(sa.text("SELECT addons FROM institutions")))

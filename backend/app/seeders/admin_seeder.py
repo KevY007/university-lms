@@ -6,7 +6,8 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.tenancy import unscoped
-from app.models.institution import Institution
+from app.core.addons import HANDWRITING_VERIFICATION
+from app.models.institution import Institution, PlatformSetting
 from app.models.user import User
 from app.utils.constant.globals import UserRole
 
@@ -82,6 +83,14 @@ class AdminSeeder:
             default = Institution(name="Default Institution", slug="default")
             db.add(default)
             db.flush()
+        # Dev convenience only (never in the migration, never in production): ONCE per database the dev
+        # institution gets the handwriting verification add-on so the feature can be tried locally.
+        # After that the platform administrator controls it; it is not re-enabled on later starts.
+        if not db.query(PlatformSetting).filter(PlatformSetting.key == "dev_seeded_addons").first():
+            if HANDWRITING_VERIFICATION not in (default.addons or []):
+                default.addons = list(default.addons or []) + [HANDWRITING_VERIFICATION]
+            db.add(PlatformSetting(key="dev_seeded_addons", value="1"))
+            db.commit()
         has_admin = (
             db.query(User.id)
             .filter(User.institution_id == default.id, User.role == UserRole.ADMIN, User.is_platform_admin.is_(False))

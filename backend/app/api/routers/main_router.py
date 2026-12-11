@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 
 from app.core.path_guard import tenant_path_guard
 
-from app.api.routers import auth, user, course, course_upload, assignment, quiz, ai_assistant, files, chat, course_objective, audit_log, chatroom
+from app.api.routers import auth, user, course, course_upload, assignment, quiz, ai_assistant, handwriting_forensics, files, forensics_settings, chat, course_objective, audit_log, chatroom
 from app.api.routers import weekly_roadmap
 from app.api.routers import media_comment
 from app.api.routers import teacher_review
@@ -89,6 +89,20 @@ router.include_router(
 )
 
 
+
+
+router.include_router(
+    handwriting_forensics.router,
+    tags=["handwriting-forensics"],
+    responses=NOT_FOUND_RESPONSE,
+)
+
+
+router.include_router(
+    forensics_settings.router,
+    tags=["forensics-settings"],
+    responses=NOT_FOUND_RESPONSE,
+)
 
 
 router.include_router(

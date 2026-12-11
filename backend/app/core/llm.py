@@ -12,7 +12,7 @@ Providers (plain REST via httpx, no SDK):
     gemini:<model>  Google AI Studio generateContent (GEMINI_API_KEY)
 
 Environment (all optional):
-    LLM_CHAT_MODELS, LLM_GENERATION_MODELS, LLM_FAST_MODELS
+    LLM_CHAT_MODELS, LLM_GENERATION_MODELS, LLM_FAST_MODELS, LLM_VISION_MODELS
         comma separated ``provider:model`` lists overriding the defaults below.
 
 Logs contain provider, model, latency and an error summary only; never keys,
@@ -45,6 +45,10 @@ DEFAULT_MODELS: Dict[str, str] = {
     "fast": "groq:openai/gpt-oss-20b,gemini:gemini-3.5-flash-lite,groq:qwen/qwen3.8-27b",
 }
 TASKS = tuple(DEFAULT_MODELS)
+
+# Vision (image -> text, used by handwriting OCR). Only Gemini models take image input here.
+# flash-lite reads handwriting in ~3s on the free tier; the full flash models are 40-50s.
+DEFAULT_VISION_MODELS = "gemini:gemini-3.5-flash-lite,gemini:gemini-3.1-flash-lite,gemini:gemini-3.5-flash"
 
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
@@ -439,6 +443,108 @@ def complete(
                 break
             except (httpx.TimeoutException, httpx.TransportError) as e:
                 logger.warning("[LLM] task=%s model=%s transport error: %s", task, ref.id, type(e).__name__)
+                if attempt == 1 and time.monotonic() + 0.6 < deadline:
+                    time.sleep(0.6)
+                    continue
+                _set_cooldown(ref, 10.0)
+                attempts.append({"model": ref.id, "status": "timeout", "error": type(e).__name__})
+                break
+
+    retry = int(soonest_retry) + 1 if soonest_retry else None
+    raise LLMUnavailable(
+        "The AI service is busy or unavailable right now. Please try again shortly.",
+        retry_after=retry,
+        attempts=attempts,
+    )
+
+
+def complete_vision(
+    prompt: str,
+    image_bytes: bytes,
+    mime_type: str = "image/png",
+    *,
+    max_tokens: int = 4096,
+    temperature: float = 0.0,
+    models: Optional[List[str]] = None,
+    timeout: float = 90.0,
+    deadline_s: float = 150.0,
+) -> LLMResult:
+    """Image + prompt -> text through the vision model chain (``LLM_VISION_MODELS``), with the
+    same cooldown / fallback behaviour and usage accounting as :func:`complete` (task ``vision``)."""
+    import base64
+
+    spec = ",".join(models) if models else (os.environ.get("LLM_VISION_MODELS") or DEFAULT_VISION_MODELS)
+    refs = [r for r in parse_model_list(spec) if r.provider == "gemini"]
+    if not refs:
+        raise LLMNotConfigured("No vision model configured")
+    usable = [r for r in refs if _key(r.provider)]
+    if not usable:
+        raise LLMNotConfigured("No API key configured for the AI provider(s): gemini")
+
+    b64 = base64.b64encode(image_bytes).decode("ascii")
+    payload_base = {
+        "contents": [{"role": "user", "parts": [{"text": prompt}, {"inlineData": {"mimeType": mime_type, "data": b64}}]}],
+    }
+    start = time.monotonic()
+    deadline = start + deadline_s
+    attempts: List[dict] = []
+    soonest_retry: Optional[float] = None
+
+    for ref in usable:
+        cool = _cooling(ref)
+        if cool > 0:
+            attempts.append({"model": ref.id, "status": "cooldown", "error": f"{cool:.0f}s left"})
+            soonest_retry = cool if soonest_retry is None else min(soonest_retry, cool)
+            continue
+        if time.monotonic() > deadline:
+            attempts.append({"model": ref.id, "status": "skipped", "error": "deadline"})
+            break
+        # Thinking tokens count against maxOutputTokens, so leave headroom.
+        payload = {
+            **payload_base,
+            "generationConfig": {"temperature": temperature, "maxOutputTokens": max_tokens + 1500},
+        }
+        headers = {"x-goog-api-key": _key("gemini") or "", "Content-Type": "application/json"}
+        remaining = max(5.0, deadline - time.monotonic())
+        for attempt in (1, 2):
+            t0 = time.monotonic()
+            try:
+                resp = httpx.post(GEMINI_URL.format(model=ref.model), json=payload, headers=headers, timeout=min(timeout, remaining))
+                if resp.status_code != 200:
+                    raise _Retryable(resp.status_code, _err_summary(resp), _retry_after(resp))
+                data = resp.json()
+                block = (data.get("promptFeedback") or {}).get("blockReason")
+                if block:
+                    raise _Retryable(None, f"prompt blocked ({block})")
+                cands = data.get("candidates") or []
+                parts = ((cands[0].get("content") or {}).get("parts") or []) if cands else []
+                text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
+                if not text.strip():
+                    raise _Retryable(None, "empty completion")
+                latency = time.monotonic() - t0
+                attempts.append({"model": ref.id, "status": "ok", "latency_s": round(latency, 2)})
+                logger.info("[LLM] task=vision model=%s ok in %.1fs", ref.id, latency)
+                _record_usage("vision", ref.id)
+                return LLMResult(text=text, provider=ref.provider, model=ref.model, latency_s=latency, attempts=attempts)
+            except _Retryable as e:
+                logger.warning("[LLM] task=vision model=%s failed: status=%s %s", ref.id, e.status, str(e)[:160])
+                if e.status == 429:
+                    wait = e.retry_after if e.retry_after is not None else DEFAULT_COOLDOWN_S
+                    _set_cooldown(ref, wait)
+                    soonest_retry = wait if soonest_retry is None else min(soonest_retry, wait)
+                elif e.status in (401, 403):
+                    _set_cooldown(ref, 300.0)
+                elif e.status is not None and e.status >= 500:
+                    if attempt == 1 and time.monotonic() + 0.6 < deadline:
+                        time.sleep(0.6)
+                        continue
+                    _set_cooldown(ref, 10.0)
+                elif e.status in (400, 404):
+                    _set_cooldown(ref, 60.0)
+                attempts.append({"model": ref.id, "status": e.status or "error", "error": str(e)[:120]})
+                break
+            except (httpx.TimeoutException, httpx.TransportError) as e:
+                logger.warning("[LLM] task=vision model=%s transport error: %s", ref.id, type(e).__name__)
                 if attempt == 1 and time.monotonic() + 0.6 < deadline:
                     time.sleep(0.6)
                     continue

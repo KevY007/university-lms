@@ -16,3 +16,6 @@ class RoleChecker:
             raise HTTPException(
                 status_code=403, detail="You are not allowed to access the API"
             )
+        # Return the user so handlers that take ``current_user: User = Depends(RoleChecker([...]))``
+        # actually receive it (this used to return None).
+        return user

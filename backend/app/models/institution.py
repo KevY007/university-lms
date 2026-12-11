@@ -3,7 +3,7 @@
 ``institutions``, ``platform_settings`` are global (no ``institution_id``). ``user_invites`` and
 ``ai_usage`` are tenant-owned.
 """
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import JSON, Boolean, Column, DateTime, ForeignKey, Integer, String, Text, func
 
 from app.core.database import Base
 from app.models.common import TenantMixin
@@ -25,6 +25,8 @@ class Institution(Base):
     ai_enabled = Column(Boolean, nullable=False, default=True, server_default="true")  # platform allows AI
     ai_admin_enabled = Column(Boolean, nullable=False, default=True, server_default="true")  # institution admin switch
     ai_daily_quota = Column(Integer, nullable=True)  # LLM calls per UTC day; NULL = unlimited
+    # Enabled add-on keys (see app/core/addons.py); managed by the platform administrator only.
+    addons = Column(JSON, nullable=False, default=list, server_default="[]")
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 

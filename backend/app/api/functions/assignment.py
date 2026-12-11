@@ -59,6 +59,52 @@ async def get_assignment_with_details(db: Session, assignment_id: int):
     return db_assignment
 
 
+def _tenant_institution_id(db: Session):
+    from app.core.tenancy import get_tenant
+
+    tenant = get_tenant(db)
+    return tenant if isinstance(tenant, int) and tenant > 0 else None
+
+
+def ensure_handwriting_allowed(db: Session, institution_id=None) -> None:
+    """403 unless the handwriting verification add-on is enabled (used before a TRUE
+    ``requires_handwriting`` is stored). Trusted unscoped sessions (scripts) are not gated."""
+    from app.core.addons import HANDWRITING_VERIFICATION, ensure_addon
+
+    institution_id = institution_id if institution_id is not None else _tenant_institution_id(db)
+    if institution_id is not None:
+        ensure_addon(db, institution_id, HANDWRITING_VERIFICATION)
+
+
+def writer_summary(submission, verification):
+    """(status, score 0-100) shown next to a submission, from its latest writer-verification row."""
+    if not submission.forensic_analysis_completed:
+        return None, None
+    if verification is None:
+        # Analysis completed but no writer verification exists (it failed / errored)
+        return "pending", None
+    if verification.flagged:
+        status = "flagged"
+    elif verification.confidence_level == "verified":
+        status = "verified"
+    elif verification.confidence_level in ["review_needed", "uncertain"]:
+        status = "review_needed"
+    else:
+        status = verification.confidence_level
+    return status, float(verification.similarity_score) * 100
+
+
+def _latest_verification(db: Session, submission_id: int):
+    from app.models.handwriting_forensics import WriterVerificationResult
+
+    return (
+        db.query(WriterVerificationResult)
+        .filter(WriterVerificationResult.submission_id == submission_id)
+        .order_by(WriterVerificationResult.id.desc())
+        .first()
+    )
+
+
 def create_assignment(db: Session, assignment: AssignmentCreate, created_by_id: int):
     """Create a new assignment"""
     # Verify course exists
@@ -72,6 +118,9 @@ def create_assignment(db: Session, assignment: AssignmentCreate, created_by_id: 
         if upload is None:
             raise HTTPException(status_code=404, detail="Assignment file not found")
     
+    if assignment.requires_handwriting:
+        ensure_handwriting_allowed(db)
+
     new_assignment = AssignmentModel(
         course_id=assignment.course_id,
         created_by_id=created_by_id,
@@ -81,6 +130,7 @@ def create_assignment(db: Session, assignment: AssignmentCreate, created_by_id: 
         lock_after_deadline=assignment.lock_after_deadline,
         total_marks=assignment.total_marks,
         assignment_file_id=assignment.assignment_file_id,
+        requires_handwriting=assignment.requires_handwriting,
         requires_typed_plagiarism=assignment.requires_typed_plagiarism,
         is_coding_assignment=assignment.is_coding_assignment,
         difficulty=assignment.difficulty or 'Medium',
@@ -120,6 +170,8 @@ async def update_assignment(db: Session, assignment_id: int, assignment: Assignm
     db_assignment = await get_assignment_by_id(db, assignment_id)
     
     updated_data = assignment.model_dump(exclude_unset=True)
+    if updated_data.get("requires_handwriting"):
+        ensure_handwriting_allowed(db, db_assignment.institution_id)
     for key, value in updated_data.items():
         setattr(db_assignment, key, value)
     
@@ -187,6 +239,14 @@ async def get_assignment_submission_with_details(db: Session, submission_id: int
     if db_submission is None:
         raise HTTPException(status_code=404, detail="Assignment submission not found")
     
+    # Writer verification summary (only when the handwriting verification add-on is on)
+    from app.core.addons import HANDWRITING_VERIFICATION, addon_enabled
+
+    writer_status = None
+    writer_score = None
+    if addon_enabled(db, db_submission.institution_id, HANDWRITING_VERIFICATION):
+        writer_status, writer_score = writer_summary(db_submission, _latest_verification(db, submission_id))
+
     # Plagiarism: highest similarity score across all checks for this submission
     from sqlalchemy import func as sqlfunc
     from app.models.plagiarism import PlagiarismCheck
@@ -196,7 +256,9 @@ async def get_assignment_submission_with_details(db: Session, submission_id: int
         PlagiarismCheck.submission_id == submission_id
     ).scalar()
 
-    # Set the computed field on the ORM object; Pydantic serialization picks it up
+    # Set the computed fields on the ORM object; Pydantic serialization picks them up
+    db_submission.writer_verification_status = writer_status
+    db_submission.writer_similarity_score = writer_score
     db_submission.plagiarism_score = float(top_plagiarism) if top_plagiarism is not None else None
     
     return db_submission
@@ -252,6 +314,13 @@ async def create_assignment_submission(
         existing_submission.graded_by_id = None
         existing_submission.graded_at = None
         existing_submission.feedback = None
+        # A resubmitted handwritten answer is analysed again by the background task the router
+        # queues (it used to run inline here as well, which doubled the work and blocked the request).
+        if assignment.requires_handwriting:
+            existing_submission.forensic_analysis_completed = False
+            existing_submission.forensic_analysis_at = None
+            existing_submission.forensic_progress = 0
+            existing_submission.ocr_status = 'pending'
         db.add(existing_submission)
         db.commit()
         db.refresh(existing_submission)
@@ -295,11 +364,19 @@ def get_submissions_by_assignment(db: Session, assignment_id: int, skip: int, li
         .all()
     )
 
-    # Attach the plagiarism quick-overview score to each submission
+    # Attach the forensic quick-overview scores to each submission
+    from app.core.addons import HANDWRITING_VERIFICATION, addon_enabled
     from app.models.plagiarism import PlagiarismCheck
     from sqlalchemy import func as sqlfunc
 
+    writer_on = bool(submissions) and addon_enabled(db, submissions[0].institution_id, HANDWRITING_VERIFICATION)
+
     for sub in submissions:
+        # Writer verification status + similarity score
+        sub.writer_verification_status, sub.writer_similarity_score = (
+            writer_summary(sub, _latest_verification(db, sub.id)) if writer_on else (None, None)
+        )
+
         # Plagiarism: highest similarity score across all checks for this submission
         top_plagiarism = db.query(
             sqlfunc.max(PlagiarismCheck.similarity_score)

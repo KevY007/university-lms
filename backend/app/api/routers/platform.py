@@ -35,6 +35,7 @@ from app.schemas.institution import (
     UserCounts,
 )
 from app.schemas.pagination import PaginationParams
+from app.core.addons import institution_addons, normalize_addons
 from app.utils.audit import log_audit
 from app.utils.constant.globals import UserRole
 
@@ -55,6 +56,7 @@ def _out(inst: Institution) -> dict:
         "max_users": inst.max_users,
         "ai_enabled": inst.ai_enabled,
         "ai_daily_quota": inst.ai_daily_quota,
+        "addons": institution_addons(inst),
         "created_at": inst.created_at,
     }
 
@@ -125,6 +127,10 @@ async def create_institution(
     db: Session = Depends(get_db),
     admin=Depends(auth_functions.get_platform_admin),
 ):
+    try:
+        addons = normalize_addons(body.addons)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
     inst = inst_fn.create_institution(
         db,
         name=body.name,
@@ -135,6 +141,7 @@ async def create_institution(
         max_users=body.max_users,
         ai_enabled=body.ai_enabled,
         ai_daily_quota=body.ai_daily_quota,
+        addons=addons,
     )
     first, temp = inst_fn.create_first_admin(
         db,
@@ -147,7 +154,7 @@ async def create_institution(
     db.commit()
     db.refresh(inst)
     db.refresh(first)
-    _audit(admin, "CREATE", inst, details={"admin_email": first.email})
+    _audit(admin, "CREATE", inst, details={"admin_email": first.email, "addons": institution_addons(inst)})
     return {
         "institution": _out(inst),
         "admin": AdminCredentials(
@@ -179,6 +186,16 @@ async def update_institution(
 ):
     inst = _get(db, institution_id)
     data = body.model_dump(exclude_unset=True)
+    addons_change = None
+    if body.addons is not None:
+        try:
+            new_addons = normalize_addons(body.addons)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        before = institution_addons(inst)
+        if new_addons != before:
+            inst.addons = list(new_addons)  # always assign a new list so the change is tracked
+            addons_change = {"before": before, "after": new_addons}
     if "name" in data and data["name"] is not None:
         name = data["name"].strip()
         if len(name) < 2:
@@ -209,7 +226,10 @@ async def update_institution(
         inst.ai_enabled = data["ai_enabled"]
     db.commit()
     db.refresh(inst)
-    _audit(admin, "UPDATE", inst, details={k: v for k, v in data.items()})
+    details = {k: v for k, v in data.items() if k != "addons"}
+    if addons_change:
+        details["addons"] = addons_change
+    _audit(admin, "UPDATE", inst, details=details)
     return _out(inst)
 
 

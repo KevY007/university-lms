@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.api.functions.auth import hash_password
 from app.core.database import Base
+from app.core.addons import normalize_addons
 from app.core.tenancy import unscoped
 from app.models.audit_log import AuditLog
 from app.models.course import Course
@@ -137,6 +138,7 @@ def create_institution(
     max_users: Optional[int] = None,
     ai_enabled: bool = True,
     ai_daily_quota: Optional[int] = None,
+    addons: Optional[list] = None,
 ) -> Institution:
     name = (name or "").strip()
     if len(name) < 2:
@@ -154,6 +156,7 @@ def create_institution(
             max_users=max_users,
             ai_enabled=ai_enabled,
             ai_daily_quota=ai_daily_quota,
+            addons=normalize_addons(addons) if addons else [],
         )
         db.add(inst)
         db.flush()

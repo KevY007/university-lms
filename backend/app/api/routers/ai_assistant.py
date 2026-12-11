@@ -111,6 +111,7 @@ class AssignmentGenerationRequest(BaseModel):
     emphasize: Optional[str] = Field(None, description="Optional emphasis/focus areas for AI")
     deadline: datetime = Field(..., description="Assignment deadline")
     topic: Optional[str] = Field("the course material", description="Topic for assignment generation")
+    requires_handwriting: bool = Field(False, description="Whether assignment requires handwritten submission (needs the handwriting verification add-on)")
 
 
 class AssignmentQuestion(BaseModel):
@@ -564,6 +565,9 @@ async def generate_assignment(
             status_code=403,
             detail="Only faculty members can generate assignments"
         )
+    if request.requires_handwriting:
+        # Handwriting verification is a per-institution add-on: refuse before any AI call is spent
+        assignment_functions.ensure_handwriting_allowed(db, current_user.institution_id)
     enforce_ai_access(db, current_user, "generate")
 
     try:
@@ -706,6 +710,7 @@ async def generate_assignment(
             deadline=request.deadline,
             total_marks=Decimal(str(request.max_marks)),
             assignment_file_id=new_upload.id,  # Link to the DOCX file
+            requires_handwriting=request.requires_handwriting,  # Handwriting requirement
             status="draft",  # teacher reviews and publishes before students can see it
         )
         
