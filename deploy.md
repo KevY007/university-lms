@@ -69,13 +69,6 @@ Open https://<space>.hf.space/docs and check it loads.
 Log in on the Vercel URL.
 
 
-Current deployment
-
-  frontend   https://example-frontend.vercel.app
-  backend    https://example-backend.hf.space
-  supabase   project ***REMOVED-SUPABASE-PROJECT-REF***
-
-
 Doing it in one command
 
 deploy.sh at the repo root automates steps 2 to 4: creates the Space, pushes the
