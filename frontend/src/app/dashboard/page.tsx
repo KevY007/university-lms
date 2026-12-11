@@ -17,6 +17,7 @@ import SectionTitleLineWithButton from "../_components/Section/TitleLineWithButt
 import CardBox from "../_components/CardBox";
 import Button from "../_components/Button";
 import StatStrip from "../_components/StatStrip";
+import SetupChecklist from "./_components/SetupChecklist";
 import DayLoad from "../_components/DayLoad";
 import EmptyState from "../_components/EmptyState";
 import { PageSkeleton, SkeletonRows } from "../_components/Skeleton";
@@ -496,7 +497,9 @@ export default function DashboardPage() {
   if (user.role === "Admin") {
     return (
       <SectionMain>
-        <SectionTitleLineWithButton title="Home" description="Institution overview" main />
+        <SectionTitleLineWithButton title="Home" description={user.institution ? `${user.institution.name} overview` : "Institution overview"} main />
+
+        <SetupChecklist institutionId={user.institution_id} institutionName={user.institution?.name ?? "your institution"} />
 
         <StatStrip
           stats={[
@@ -508,7 +511,7 @@ export default function DashboardPage() {
 
         <div className="mb-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
           <CardBox>
-            <SectionHeading action={<Button href="/dashboard/admin/semester-config" label="Manage" small />}>Semester</SectionHeading>
+            <SectionHeading action={<Button href="/dashboard/admin/settings" label="Manage" small />}>Semester</SectionHeading>
             {semConfig ? (
               <dl className="divide-y divide-gray-200 text-sm">
                 <div className="flex items-center justify-between py-3">

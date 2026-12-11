@@ -3,16 +3,18 @@ import { mdiLogout, mdiClose } from "@mdi/js";
 import Icon from "../../../_components/Icon";
 import AsideMenuItem from "./Item";
 import AsideMenuList from "./List";
+import type { ShellBrand } from "../../../_components/AppShell";
 import { MenuAsideItem } from "../../../_interfaces";
 
 type Props = {
+  brand?: ShellBrand;
   menu: MenuAsideItem[];
   className?: string;
   onAsideLgCloseClick: () => void;
   onRouteChange: () => void;
 };
 
-export default function AsideMenuLayer({ menu, className = "", ...props }: Props) {
+export default function AsideMenuLayer({ menu, brand, className = "", ...props }: Props) {
   const logoutItem: MenuAsideItem = {
     label: "Logout",
     icon: mdiLogout,
@@ -26,7 +28,7 @@ export default function AsideMenuLayer({ menu, className = "", ...props }: Props
 
   return (
     <aside
-      className={`${className} zzz fixed top-0 z-40 flex h-screen w-60 overflow-hidden transition-(--transition-position) `}
+      className={`${className} fixed top-[var(--banner-h,0px)] z-40 flex h-[calc(100vh-var(--banner-h,0px))] w-60 overflow-hidden transition-(--transition-position) `}
     >
       <div
         className="aside flex flex-1 flex-col overflow-hidden"
@@ -34,10 +36,14 @@ export default function AsideMenuLayer({ menu, className = "", ...props }: Props
         <div
           className="aside-brand flex h-16 flex-row items-center justify-between px-5"
         >
-          <div className="flex flex-1 items-center gap-3">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo.svg" alt="" width={32} height={32} className="h-8 w-8" />
-            <span className="font-serif text-xl font-semibold tracking-tight text-ink">UniLMS</span>
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <BrandMark brand={brand} />
+            <div className="min-w-0">
+              <span className="line-clamp-2 font-serif text-base leading-tight font-semibold tracking-tight text-ink">
+                {brand?.name ?? "UniLMS"}
+              </span>
+              {brand?.platform && <span className="block text-xs text-gray-700">Platform console</span>}
+            </div>
           </div>
           <button
             className="hidden p-3 lg:inline-block xl:hidden"
@@ -54,7 +60,36 @@ export default function AsideMenuLayer({ menu, className = "", ...props }: Props
         <ul>
           <AsideMenuItem item={logoutItem} onRouteChange={props.onRouteChange} />
         </ul>
+        {brand && !brand.platform && (
+          <p className="border-t border-kraft-deep px-5 py-3 text-xs text-gray-700">Powered by UniLMS</p>
+        )}
       </div>
     </aside>
+  );
+}
+
+function BrandMark({ brand }: { brand?: ShellBrand }) {
+  if (!brand || brand.platform) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src="/logo.svg" alt="" width={32} height={32} className="h-8 w-8 shrink-0" />;
+  }
+  if (brand.logoUrl) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={brand.logoUrl} alt="" width={32} height={32} className="h-8 w-8 shrink-0 rounded-md bg-white object-contain" />;
+  }
+  const initials = brand.name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join("")
+    .toUpperCase();
+  return (
+    <span
+      aria-hidden="true"
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-accent text-sm font-semibold text-white"
+    >
+      {initials || "U"}
+    </span>
   );
 }

@@ -27,7 +27,7 @@ export default function NavBar({ menu, className = "", children }: Props) {
 
   return (
     <nav
-      className={`${className} fixed inset-x-0 top-0 z-30 h-14 w-screen border-b border-gray-200 bg-paper transition-(--transition-position) lg:w-auto`}
+      className={`${className} fixed inset-x-0 top-[var(--banner-h,0px)] z-30 h-14 w-screen border-b border-gray-200 bg-paper transition-(--transition-position) lg:w-auto`}
     >
       <div className={`flex lg:items-stretch ${containerMaxW}`}>
         <div className="flex h-14 flex-1 items-stretch">{children}</div>
@@ -42,7 +42,7 @@ export default function NavBar({ menu, className = "", children }: Props) {
         <div
           className={`${
             isMenuNavBarActive ? "block" : "hidden"
-          } absolute top-14 left-0 max-h-[calc(100dvh-(--spacing(14)))] w-screen overflow-y-auto border-b border-gray-200 bg-paper lg:static lg:flex lg:w-auto lg:overflow-visible lg:border-b-0`}
+          } absolute top-14 left-0 max-h-[calc(100dvh-(--spacing(14))-var(--banner-h,0px))] w-screen overflow-y-auto border-b border-gray-200 bg-paper lg:static lg:flex lg:w-auto lg:overflow-visible lg:border-b-0`}
         >
           <NavBarMenuList menu={menu} onRouteChange={handleRouteChange} />
         </div>

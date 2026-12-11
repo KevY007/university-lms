@@ -16,6 +16,12 @@ import {
   User,
 } from "@/lib/api";
 import UserAvatarCurrentUser from "../dashboard/_components/UserAvatar/CurrentUser";
+import Button from "../_components/Button";
+import { FormSection, Notice, TextField } from "../_components/Fields";
+import { ApiError } from "@/lib/api";
+import { changePassword, updateMe } from "@/lib/tenancy";
+import { useAppDispatch } from "../_stores/hooks";
+import { setUser as setReduxUser } from "../_stores/mainSlice";
 
 type AcademicStats = {
   enrolledCourses?: number;
@@ -93,9 +99,8 @@ export default function ProfilePage() {
   const date = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
   const rows: [string, React.ReactNode][] = [
-    ["First name", user.first_name || "Not set"],
-    ["Last name", user.last_name || "Not set"],
     ["Email", user.email],
+    ...(user.institution ? ([["Institution", user.institution.name]] as [string, React.ReactNode][]) : []),
     ["Role", roleLabel(user.role)],
     [
       "Account status",
@@ -117,7 +122,7 @@ export default function ProfilePage() {
 
   return (
     <SectionMain>
-      <SectionTitleLineWithButton title="Profile" main />
+      <SectionTitleLineWithButton title="Profile and password" main />
 
       <CardBox className="mb-6">
         <div className="flex items-center gap-5">
@@ -142,6 +147,93 @@ export default function ProfilePage() {
           ))}
         </dl>
       </CardBox>
+
+      <div className="mt-8">
+        <NameSection user={user} onSaved={setUser} />
+        <PasswordSection />
+      </div>
     </SectionMain>
+  );
+}
+
+function NameSection({ user, onSaved }: { user: User; onSaved: (u: User) => void }) {
+  const dispatch = useAppDispatch();
+  const [first, setFirst] = useState(user.first_name ?? "");
+  const [last, setLast] = useState(user.last_name ?? "");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ kind: "success" | "error"; text: string } | null>(null);
+  const dirty = first !== (user.first_name ?? "") || last !== (user.last_name ?? "");
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setMsg(null);
+    try {
+      const u = await updateMe({ first_name: first.trim(), last_name: last.trim() });
+      onSaved(u);
+      const display = `${u.first_name ?? ""} ${u.last_name ?? ""}`.trim() || u.email;
+      dispatch(setReduxUser({ name: display, email: u.email }));
+      setMsg({ kind: "success", text: "Name saved." });
+    } catch (err) {
+      setMsg({ kind: "error", text: err instanceof ApiError ? err.message : "Could not save your name." });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form onSubmit={save}>
+      <FormSection title="Your name" description="Shown to teachers, classmates and in the course chat.">
+        {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
+        <div className="grid gap-x-4 sm:grid-cols-2">
+          <TextField label="First name" value={first} onChange={setFirst} autoComplete="given-name" />
+          <TextField label="Last name" value={last} onChange={setLast} autoComplete="family-name" />
+        </div>
+        <Button type="submit" label={busy ? "Saving…" : "Save name"} color="info" disabled={busy || !dirty} />
+      </FormSection>
+    </form>
+  );
+}
+
+function PasswordSection() {
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ kind: "success" | "error"; text: string } | null>(null);
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (next.length < 8) return setMsg({ kind: "error", text: "Use at least 8 characters for the new password." });
+    if (next === current) return setMsg({ kind: "error", text: "The new password must be different from the current one." });
+    if (next !== confirm) return setMsg({ kind: "error", text: "The two new passwords don’t match." });
+    setBusy(true);
+    setMsg(null);
+    try {
+      await changePassword(current, next);
+      setCurrent("");
+      setNext("");
+      setConfirm("");
+      setMsg({ kind: "success", text: "Password changed. Use the new one next time you sign in." });
+    } catch (err) {
+      setMsg({
+        kind: "error",
+        text: err instanceof ApiError && err.status === 400 ? "The current password is not right." : err instanceof ApiError ? err.message : "Could not change the password.",
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form onSubmit={save}>
+      <FormSection title="Password" description="Choose something only you know. At least 8 characters.">
+        {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
+        <TextField label="Current password" type="password" required value={current} onChange={setCurrent} autoComplete="current-password" />
+        <TextField label="New password" type="password" required value={next} onChange={setNext} autoComplete="new-password" />
+        <TextField label="Confirm new password" type="password" required value={confirm} onChange={setConfirm} autoComplete="new-password" />
+        <Button type="submit" label={busy ? "Saving…" : "Change password"} color="info" disabled={busy} />
+      </FormSection>
+    </form>
   );
 }

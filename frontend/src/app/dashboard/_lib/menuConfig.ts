@@ -16,6 +16,7 @@ import {
   mdiCogOutline,
   mdiEmail,
   mdiLogout,
+  mdiDomain,
 } from "@mdi/js";
 import { MenuAsideItem, MenuNavBarItem } from "../../_interfaces";
 import { User } from "@/lib/api";
@@ -36,7 +37,7 @@ export function getMenuAside(role: User['role']): MenuAsideItem[] {
       { href: "/dashboard/admin/teacher-reviews", label: "Teacher reviews", icon: mdiStarCircle },
       { section: "Institution", label: "" },
       { href: "/dashboard/admin/rooms", label: "Rooms", icon: mdiDoorOpen },
-      { href: "/dashboard/admin/semester-config", label: "Terms and registration", icon: mdiCog },
+      { href: "/dashboard/admin/settings", label: "Settings", icon: mdiCog },
       { href: "/dashboard/admin/audit-logs", label: "Activity log", icon: mdiShieldAccount },
     ];
   } else if (role === "Faculty") {
@@ -57,6 +58,17 @@ export function getMenuAside(role: User['role']): MenuAsideItem[] {
   }
 
   return home;
+}
+
+/** Navigation for the people who operate the whole service, separate from any institution. */
+export function getPlatformMenu(): MenuAsideItem[] {
+  return [
+    { href: "/platform", icon: mdiMonitor, label: "Overview" },
+    { section: "Service", label: "" },
+    { href: "/platform/institutions", label: "Institutions", icon: mdiDomain },
+    { href: "/platform/settings", label: "Platform settings", icon: mdiCog },
+    { href: "/platform/audit-log", label: "Audit log", icon: mdiShieldAccount },
+  ];
 }
 
 export function getMenuNavBar(role: User['role']): MenuNavBarItem[] {

@@ -25,6 +25,6 @@
  @apply text-accent;
  }
  .overlay {
- @apply bg-ink;
+ @apply bg-ink/60;
  }
 }

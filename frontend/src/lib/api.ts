@@ -8,7 +8,16 @@ interface LoginCredentials {
 
 interface LoginResponse {
   access_token: string;
+  refresh_token?: string;
   token_type: string;
+  must_change_password?: boolean;
+  is_platform_admin?: boolean;
+}
+
+/** What the client needs to know right after signing in. */
+export interface LoginResult {
+  must_change_password: boolean;
+  is_platform_admin: boolean;
 }
 
 // Enhanced error class with detailed information
@@ -82,6 +91,13 @@ async function getErrorDetails(response: Response, url: string): Promise<{ messa
   return { message: errorMessage, body: errorBody };
 }
 
+export interface InstitutionBrief {
+  id: number;
+  name: string;
+  slug: string;
+  logo_url: string | null;
+}
+
 export interface User {
   id: number;
   first_name: string | null;
@@ -91,6 +107,14 @@ export interface User {
   is_active: boolean;
   created_at: string;
   updated_at: string;
+  /** Platform operators have no institution and can only use the platform console. */
+  is_platform_admin?: boolean;
+  must_change_password?: boolean;
+  institution_id?: number | null;
+  institution?: InstitutionBrief | null;
+  /** Set (to the platform admin's user id) while a platform admin is acting inside an institution. */
+  impersonated_by?: number | null;
+  last_login_at?: string | null;
 }
 
 function getAuthToken(): string | null {
@@ -107,7 +131,7 @@ function getAuthToken(): string | null {
 // Export getAuthToken for use in components that need direct access
 export { getAuthToken };
 
-function setAuthToken(token: string): void {
+export function setAuthToken(token: string): void {
   if (typeof window === 'undefined') return;
   
   localStorage.setItem('auth_token', token);
@@ -117,15 +141,15 @@ function setAuthToken(token: string): void {
   document.cookie = `token=${token}; expires=${expires.toUTCString()}; path=/`;
 }
 
-function removeAuthToken(): void {
+export function removeAuthToken(): void {
   if (typeof window === 'undefined') return;
   
   localStorage.removeItem('auth_token');
   document.cookie = 'token=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/';
 }
 
-export async function login(credentials: LoginCredentials): Promise<void> {
-  const url = `${API_BASE_URL}/auth/login`;
+export async function login(credentials: LoginCredentials, institutionSlug?: string): Promise<LoginResult> {
+  const url = `${API_BASE_URL}/auth/login${institutionSlug ? `?institution=${encodeURIComponent(institutionSlug)}` : ""}`;
   try {
     const formData = new URLSearchParams();
     formData.append('grant_type', 'password');
@@ -150,7 +174,12 @@ export async function login(credentials: LoginCredentials): Promise<void> {
     }
 
     const data: LoginResponse = await response.json();
+    clearSupportMode();
     setAuthToken(data.access_token);
+    return {
+      must_change_password: !!data.must_change_password,
+      is_platform_admin: !!data.is_platform_admin,
+    };
   } catch (error) {
     if (error instanceof ApiError) {
       throw error;
@@ -231,7 +260,48 @@ export async function fetchUniqueSemesters(): Promise<{semester: string, year: n
 }
 
 export function logout(): void {
+  clearSupportMode();
   removeAuthToken();
+}
+
+// ---- Support mode: a platform admin acting inside an institution ----
+const SUPPORT_KEY = 'unilms_support_mode';
+
+export interface SupportModeState {
+  /** The platform admin's own token, restored when they exit support mode. */
+  platformToken: string;
+  platformAdminName: string;
+  institutionName: string;
+}
+
+export function enterSupportMode(state: SupportModeState, enteredToken: string): void {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(SUPPORT_KEY, JSON.stringify(state));
+  setAuthToken(enteredToken);
+}
+
+export function getSupportMode(): SupportModeState | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(SUPPORT_KEY);
+    return raw ? (JSON.parse(raw) as SupportModeState) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Leave support mode and put the platform admin's own token back. Returns true if there was one. */
+export function exitSupportMode(): boolean {
+  const state = getSupportMode();
+  if (!state) return false;
+  localStorage.removeItem(SUPPORT_KEY);
+  setAuthToken(state.platformToken);
+  return true;
+}
+
+function clearSupportMode(): void {
+  if (typeof window === 'undefined') return;
+  localStorage.removeItem(SUPPORT_KEY);
 }
 
 export function isAuthenticated(): boolean {
@@ -240,13 +310,14 @@ export function isAuthenticated(): boolean {
 
 export interface CreateUserRequest {
   email: string;
-  password: string;
+  /** Leave empty to get a generated temporary password (the member must change it on first login). */
+  password?: string;
   first_name?: string;
   last_name?: string;
   role?: 'Student' | 'Faculty' | 'Admin';
 }
 
-export async function createUser(userData: CreateUserRequest): Promise<User> {
+export async function createUser(userData: CreateUserRequest): Promise<User & { temporary_password?: string | null }> {
   const url = `${API_BASE_URL}/users/`;
   try {
     const token = getAuthToken();
