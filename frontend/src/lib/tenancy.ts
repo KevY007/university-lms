@@ -28,7 +28,7 @@ function qs(query?: Query): string {
   return s ? `?${s}` : "";
 }
 
-async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+export async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   const url = `${API_BASE_URL}${path}${qs(opts.query)}`;
   const headers: Record<string, string> = { accept: "application/json" };
   if (!opts.anonymous) {
@@ -142,6 +142,8 @@ export interface InstitutionOut {
   max_users: number | null;
   ai_enabled: boolean;
   ai_daily_quota: number | null;
+  /** Add-ons the platform administrator has switched on for this institution. */
+  addons?: string[];
   created_at: string;
 }
 
@@ -183,6 +185,7 @@ export interface CreateInstitutionInput {
   max_users?: number;
   ai_enabled?: boolean;
   ai_daily_quota?: number;
+  addons?: string[];
   admin: { email: string; first_name?: string; last_name?: string; password?: string };
 }
 
@@ -202,6 +205,8 @@ export interface UpdateInstitutionInput {
   ai_enabled?: boolean;
   ai_daily_quota?: number;
   clear_ai_daily_quota?: boolean;
+  /** Replaces the whole list of enabled add-ons. */
+  addons?: string[];
 }
 
 export interface PlatformAuditEntry {

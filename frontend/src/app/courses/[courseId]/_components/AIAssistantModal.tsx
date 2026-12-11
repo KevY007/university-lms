@@ -7,6 +7,7 @@ import Tabs from "@/app/_components/Tabs";
 import AIDraftReview from "./AIDraftReview";
 import { CourseUpload } from "@/lib/api";
 import { API_BASE_URL } from "@/lib/api";
+import { HANDWRITING, useAddons } from "../../../_lib/addons";
 
 interface AIAssistantModalProps {
   isActive: boolean;
@@ -29,6 +30,8 @@ export default function AIAssistantModal({
   onReviewDrafts,
 }: AIAssistantModalProps) {
   const [activeTab, setActiveTab] = useState<"quiz" | "assignment" | "exam">("quiz");
+  const { has } = useAddons();
+  const handwritingAddon = has(HANDWRITING);
   const [selectedPdf, setSelectedPdf] = useState<number | null>(null);
   const [numQuestions, setNumQuestions] = useState<number | "">(5);
   const [maxMarks, setMaxMarks] = useState<number | string>("");
@@ -55,6 +58,7 @@ export default function AIAssistantModal({
   const [assignmentQuestionType, setAssignmentQuestionType] = useState<"Scenario Based" | "Theoretical Based">("Theoretical Based");
   const [assignmentEmphasize, setAssignmentEmphasize] = useState("");
   const [assignmentDeadline, setAssignmentDeadline] = useState("");
+  const [assignmentRequiresHandwriting, setAssignmentRequiresHandwriting] = useState(false);
   const [isGeneratingAssignment, setIsGeneratingAssignment] = useState(false);
   const [assignmentGenerationStatus, setAssignmentGenerationStatus] = useState<string>("");
   const [generatedAssignment, setGeneratedAssignment] = useState<any>(null);
@@ -106,6 +110,7 @@ export default function AIAssistantModal({
       setAssignmentQuestionType("Theoretical Based");
       setAssignmentEmphasize("");
       setAssignmentDeadline("");
+      setAssignmentRequiresHandwriting(false);
       setGeneratedAssignment(null);
       setAssignmentError(null);
       setAssignmentGenerationStatus("");
@@ -279,6 +284,8 @@ export default function AIAssistantModal({
         emphasize: assignmentEmphasize || null,
         deadline: new Date(assignmentDeadline).toISOString(),
         topic: "the course material",
+        // Only sent when the institution has the add-on; otherwise the server refuses the field.
+        ...(handwritingAddon && assignmentRequiresHandwriting ? { requires_handwriting: true } : {}),
       };
 
       setAssignmentGenerationStatus("Loading and processing PDF...");
@@ -931,6 +938,22 @@ export default function AIAssistantModal({
                       required
                     />
                   </div>
+
+                  {handwritingAddon && (
+                    <div>
+                      <label htmlFor="ai-assignment-handwriting" className="block text-sm font-medium mb-2">Handwriting verification</label>
+                      <select
+                        id="ai-assignment-handwriting"
+                        value={assignmentRequiresHandwriting ? "true" : "false"}
+                        onChange={(e) => setAssignmentRequiresHandwriting(e.target.value === "true")}
+                        className="w-full px-3 py-2 border rounded-md"
+                        disabled={isGeneratingAssignment}
+                      >
+                        <option value="false">No - Regular assignment</option>
+                        <option value="true">Yes - Students hand in handwritten work to verify</option>
+                      </select>
+                    </div>
+                  )}
 
                   {/* Generate Button */}
                   <div>

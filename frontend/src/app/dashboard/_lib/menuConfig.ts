@@ -10,6 +10,8 @@ import {
   mdiShieldAccount,
   mdiStarCircle,
   mdiDoorOpen,
+  mdiFingerprint,
+  mdiFileSearch,
 } from "@mdi/js";
 import {
   mdiAccount,
@@ -20,11 +22,14 @@ import {
 } from "@mdi/js";
 import { MenuAsideItem, MenuNavBarItem } from "../../_interfaces";
 import { User } from "@/lib/api";
+import { HANDWRITING } from "../../_lib/addons";
 
-export function getMenuAside(role: User['role']): MenuAsideItem[] {
+/** `addons` is the institution's list of enabled add-ons; add-on pages only appear when they are on. */
+export function getMenuAside(role: User['role'], addons: string[] = []): MenuAsideItem[] {
   const home: MenuAsideItem[] = [
     { href: "/dashboard", icon: mdiMonitor, label: "Home" },
   ];
+  const handwriting = addons.includes(HANDWRITING);
 
   if (role === "Admin") {
     return [
@@ -32,12 +37,15 @@ export function getMenuAside(role: User['role']): MenuAsideItem[] {
       { section: "Teaching", label: "" },
       { href: "/courses", label: "Courses", icon: mdiSchool },
       { href: "/schedule", label: "Timetable", icon: mdiCalendar },
+      ...(handwriting ? [{ href: "/dashboard/forensics", label: "Handwriting review", icon: mdiFileSearch }] : []),
       { section: "People", label: "" },
       { href: "/users", label: "Members", icon: mdiAccountGroup },
+      ...(handwriting ? [{ href: "/dashboard/admin/baseline-management", label: "Handwriting baselines", icon: mdiFingerprint }] : []),
       { href: "/dashboard/admin/teacher-reviews", label: "Teacher reviews", icon: mdiStarCircle },
       { section: "Institution", label: "" },
       { href: "/dashboard/admin/rooms", label: "Rooms", icon: mdiDoorOpen },
       { href: "/dashboard/admin/settings", label: "Settings", icon: mdiCog },
+      ...(handwriting ? [{ href: "/dashboard/admin/forensics-settings", label: "Handwriting settings", icon: mdiCog }] : []),
       { href: "/dashboard/admin/audit-logs", label: "Activity log", icon: mdiShieldAccount },
     ];
   } else if (role === "Faculty") {
@@ -46,6 +54,7 @@ export function getMenuAside(role: User['role']): MenuAsideItem[] {
       { section: "Teaching", label: "" },
       { href: "/courses", label: "My courses", icon: mdiBookEducation },
       { href: "/schedule", label: "Timetable", icon: mdiCalendar },
+      ...(handwriting ? [{ href: "/dashboard/forensics", label: "Handwriting review", icon: mdiFileSearch }] : []),
     ];
   } else if (role === "Student") {
     return [
@@ -54,6 +63,7 @@ export function getMenuAside(role: User['role']): MenuAsideItem[] {
       { href: "/courses", label: "My courses", icon: mdiBookEducation },
       { href: "/schedule", label: "Timetable", icon: mdiCalendar },
       { href: "/dashboard/student/registration", label: "Join a course", icon: mdiBookPlus },
+      ...(handwriting ? [{ href: "/dashboard/handwriting/enroll", label: "My handwriting", icon: mdiFingerprint }] : []),
     ];
   }
 

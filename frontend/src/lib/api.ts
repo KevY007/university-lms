@@ -97,6 +97,8 @@ export interface InstitutionBrief {
   name: string;
   slug: string;
   logo_url: string | null;
+  /** Paid or granted extras switched on by the platform administrator, e.g. "handwriting_verification". */
+  addons?: string[];
 }
 
 export interface User {
@@ -1183,6 +1185,8 @@ export interface Assignment {
   total_marks: string;
   assignment_file_id: number | null;
   requires_typed_plagiarism: boolean;
+  /** Needs the handwriting verification add-on. */
+  requires_handwriting?: boolean;
   is_coding_assignment: boolean;
   difficulty: string | null;
   /** Drafts (including AI-generated items) are invisible to students until published. */
@@ -1224,6 +1228,10 @@ export interface AssignmentSubmission {
   forensic_progress?: number;  // 0-100 percentage
   // Quick-overview plagiarism score
   plagiarism_score?: number | null;         // 0-100 percentage (highest match)
+  // Handwriting verification (add-on): result of comparing the writing with the student's baseline samples
+  writer_verification_status?: 'verified' | 'flagged' | 'review_needed' | 'pending' | null;
+  writer_similarity_score?: number | null;  // 0-100 percentage
+  preprocessing_metadata?: string | null;
 }
 
 export interface CreateAssignmentRequest {
@@ -1628,7 +1636,8 @@ export async function createAssignmentWithFile(
   requiresTypedPlagiarism: boolean,
   isCodingAssignment: boolean,
   file?: File,
-  difficulty?: string
+  difficulty?: string,
+  requiresHandwriting?: boolean
 ): Promise<Assignment> {
   const url = `${API_BASE_URL}/assignments/`;
   try {
@@ -1649,6 +1658,10 @@ export async function createAssignmentWithFile(
     formData.append('requires_typed_plagiarism', requiresTypedPlagiarism.toString());
     formData.append('is_coding_assignment', isCodingAssignment.toString());
     formData.append('difficulty', difficulty || 'Medium');
+    // Only sent when asked for: institutions without the add-on are refused if it is present.
+    if (requiresHandwriting) {
+      formData.append('requires_handwriting', 'true');
+    }
     if (file) {
       formData.append('file', file);
     }
@@ -1699,7 +1712,8 @@ export async function updateAssignmentWithFile(
   isCodingAssignment?: boolean,
   file?: File,
   removeFile?: boolean,
-  difficulty?: string
+  difficulty?: string,
+  requiresHandwriting?: boolean
 ): Promise<Assignment> {
   const url = `${API_BASE_URL}/assignments/${assignmentId}/`;
   try {
@@ -1732,6 +1746,9 @@ export async function updateAssignmentWithFile(
     }
     if (difficulty !== undefined) {
       formData.append('difficulty', difficulty);
+    }
+    if (requiresHandwriting !== undefined) {
+      formData.append('requires_handwriting', requiresHandwriting.toString());
     }
     if (file) {
       formData.append('file', file);

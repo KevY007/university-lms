@@ -1,5 +1,6 @@
 "use client";
 
+import { ADDON_LABELS } from "../../../_lib/addons";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import SectionMain from "../../../_components/Section/Main";
 import SectionTitleLineWithButton from "../../../_components/Section/TitleLineWithButton";
@@ -346,6 +347,7 @@ function PlanSection({ settings, usage }: { settings: InstitutionSettings; usage
     ["Courses", String(usage.courses)],
     ["Storage", formatBytes(usage.storage_bytes)],
     ["AI calls this month", String(usage.ai_calls_this_month)],
+    ["Add-ons", (settings.profile.addons ?? []).length ? `${(settings.profile.addons ?? []).map((k) => ADDON_LABELS[k]?.label ?? k).join(", ")} · managed by the platform administrator` : "None enabled · managed by the platform administrator"],
   ];
   return (
     <FormSection title="Plan and usage" description="What your institution uses. Limits are set by the platform owner.">

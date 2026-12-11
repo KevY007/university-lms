@@ -69,8 +69,13 @@ async def serve_file(
         return RedirectResponse(url=signed_url, status_code=307)
 
     try:
-        full_path = BASE_DATA_DIR / file_path
-        if not full_path.resolve().is_relative_to(BASE_DATA_DIR.resolve()):
+        # LocalStorage.resolve() knows both layouts: uploads under data/ and keys written at the
+        # storage root (e.g. handwriting baselines), so use it instead of joining paths here.
+        full_path = storage.resolve(file_path)
+        if full_path is None:
+            raise HTTPException(status_code=404, detail="File not found")
+        root = Path(getattr(storage, "_base", BASE_DATA_DIR)).resolve()
+        if not full_path.resolve().is_relative_to(root):
             raise HTTPException(status_code=403, detail="Access denied")
         if not full_path.exists() or not full_path.is_file():
             raise HTTPException(status_code=404, detail="File not found")

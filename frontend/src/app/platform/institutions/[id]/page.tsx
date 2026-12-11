@@ -15,6 +15,7 @@ import { ApiError, enterSupportMode, fetchUser, getAuthToken } from "@/lib/api";
 import { platform } from "@/lib/tenancy";
 import type { InstitutionWithStats } from "@/lib/tenancy";
 import { formatBytes, formatDate, relativeTime } from "../../../_lib/dates";
+import { ADDON_LABELS } from "../../../_lib/addons";
 
 export default function InstitutionDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -35,8 +36,10 @@ export default function InstitutionDetailPage() {
   const [aiEnabled, setAiEnabled] = useState(true);
   const [unlimitedAi, setUnlimitedAi] = useState(true);
   const [aiQuota, setAiQuota] = useState("");
+  const [addons, setAddons] = useState<string[]>([]);
+  const [confirmOff, setConfirmOff] = useState(false);
 
-  const [msg, setMsg] = useState<{ kind: "success" | "error"; text: string; where: "profile" | "limits" | "top" } | null>(null);
+  const [msg, setMsg] = useState<{ kind: "success" | "error"; text: string; where: "profile" | "limits" | "addons" | "top" } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [suspendOpen, setSuspendOpen] = useState(false);
   const [reason, setReason] = useState("");
@@ -56,6 +59,8 @@ export default function InstitutionDetailPage() {
     setAiEnabled(i.ai_enabled);
     setUnlimitedAi(i.ai_daily_quota === null);
     setAiQuota(i.ai_daily_quota === null ? "" : String(i.ai_daily_quota));
+    setAddons(i.addons ?? []);
+    setConfirmOff(false);
   }, []);
 
   const load = useCallback(async () => {
@@ -106,6 +111,29 @@ export default function InstitutionDetailPage() {
       setMsg({ kind: "error", text: err instanceof ApiError ? err.message : "Could not save.", where: "limits" });
     } finally {
       setBusy(null);
+    }
+  };
+
+  const saveAddons = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (!inst) return;
+    const before = inst.addons ?? [];
+    const removing = before.filter((k) => !addons.includes(k));
+    if (removing.length > 0 && !confirmOff) {
+      setConfirmOff(true);
+      return;
+    }
+    setBusy("addons");
+    setMsg(null);
+    try {
+      await platform.updateInstitution(iid, { addons });
+      await load();
+      setMsg({ kind: "success", text: "Add-ons saved.", where: "addons" });
+    } catch (err) {
+      setMsg({ kind: "error", text: err instanceof ApiError ? err.message : "Could not save the add-ons.", where: "addons" });
+    } finally {
+      setBusy(null);
+      setConfirmOff(false);
     }
   };
 
@@ -202,7 +230,7 @@ export default function InstitutionDetailPage() {
   }
 
   const s = inst.stats;
-  const here = (w: "profile" | "limits" | "top") => (msg && msg.where === w ? <Notice kind={msg.kind}>{msg.text}</Notice> : null);
+  const here = (w: "profile" | "limits" | "addons" | "top") => (msg && msg.where === w ? <Notice kind={msg.kind}>{msg.text}</Notice> : null);
 
   return (
     <SectionMain>
@@ -264,6 +292,27 @@ export default function InstitutionDetailPage() {
             </>
           )}
           <Button type="submit" label={busy === "limits" ? "Saving…" : "Save limits"} color="info" disabled={busy === "limits"} />
+        </FormSection>
+      </form>
+
+      <form onSubmit={saveAddons}>
+        <FormSection title="Add-ons" description="Optional features this institution has access to. Only platform administrators can change these; changes are recorded in the platform audit log.">
+          {here("addons")}
+          {Object.entries(ADDON_LABELS).map(([key, a]) => (
+            <SwitchField
+              key={key}
+              label={a.label}
+              checked={addons.includes(key)}
+              onChange={(on) => { setConfirmOff(false); setAddons((cur) => (on ? Array.from(new Set([...cur, key])) : cur.filter((k) => k !== key))); }}
+              help={a.description}
+            />
+          ))}
+          {confirmOff && (
+            <Notice kind="warning">
+              Switching this off hides it from everyone at {inst.name}. Their data is kept, and it all comes back if you switch it on again. Save again to confirm.
+            </Notice>
+          )}
+          <Button type="submit" label={busy === "addons" ? "Saving…" : confirmOff ? "Yes, switch it off" : "Save add-ons"} color={confirmOff ? "danger" : "info"} disabled={busy === "addons" || JSON.stringify([...addons].sort()) === JSON.stringify([...(inst.addons ?? [])].sort())} />
         </FormSection>
       </form>
 

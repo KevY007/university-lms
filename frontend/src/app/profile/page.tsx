@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { roleLabel } from "../_lib/roles";
 import SectionMain from "../_components/Section/Main";
 import SectionTitleLineWithButton from "../_components/Section/TitleLineWithButton";
@@ -20,6 +21,8 @@ import Button from "../_components/Button";
 import { FormSection, Notice, TextField } from "../_components/Fields";
 import { ApiError } from "@/lib/api";
 import { changePassword, updateMe } from "@/lib/tenancy";
+import { HANDWRITING, hasAddon } from "../_lib/addons";
+import { HANDWRITING_MIN_APPROVED, getEnrollmentStatus, type BaselineEnrollmentStatus } from "@/lib/forensics";
 import { useAppDispatch } from "../_stores/hooks";
 import { setUser as setReduxUser } from "../_stores/mainSlice";
 
@@ -33,6 +36,7 @@ type AcademicStats = {
 export default function ProfilePage() {
   const [user, setUser] = useState<User | null>(null);
   const [stats, setStats] = useState<AcademicStats | null>(null);
+  const [handwriting, setHandwriting] = useState<BaselineEnrollmentStatus | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -40,6 +44,11 @@ export default function ProfilePage() {
       try {
         const userData = await fetchUser();
         setUser(userData);
+
+        // Handwriting enrolment is an add-on and only students enrol.
+        if (userData.role === "Student" && hasAddon(userData, HANDWRITING)) {
+          getEnrollmentStatus().then(setHandwriting).catch(() => undefined);
+        }
 
         // Role-aware academic summary — best-effort, never blocks the page.
         try {
@@ -109,6 +118,16 @@ export default function ProfilePage() {
         {user.is_active ? "Active" : "Inactive"}
       </span>,
     ],
+    ...(handwriting
+      ? ([[
+          "Handwriting enrolment",
+          <span key="hw">
+            {handwriting.approved_samples >= HANDWRITING_MIN_APPROVED ? "Enrolled" : `${handwriting.approved_samples} of ${HANDWRITING_MIN_APPROVED} samples approved`}
+            {" · "}
+            <Link href="/dashboard/handwriting/enroll" className="font-semibold text-blue-700 underline">Manage</Link>
+          </span>,
+        ]] as [string, React.ReactNode][])
+      : []),
     ["Member since", date(user.created_at)],
     ["Last updated", new Date(user.updated_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })],
   ];

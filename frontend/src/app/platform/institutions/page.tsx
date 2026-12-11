@@ -1,5 +1,6 @@
 "use client";
 
+import { ADDON_LABELS } from "../../_lib/addons";
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import SectionMain from "../../_components/Section/Main";
@@ -113,6 +114,13 @@ export default function InstitutionsPage() {
                       {i.name}
                     </Link>
                     <span className="block text-sm text-gray-700">/{i.slug}</span>
+                    {(i.addons ?? []).length > 0 && (
+                      <span className="mt-1 flex flex-wrap gap-1.5">
+                        {(i.addons ?? []).map((k) => (
+                          <span key={k} className="rounded border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-xs font-medium text-blue-800">{ADDON_LABELS[k]?.label ?? k}</span>
+                        ))}
+                      </span>
+                    )}
                   </td>
                   <td data-label="Plan" className="capitalize">{i.plan}</td>
                   <td data-label="Status">

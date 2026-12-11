@@ -25,6 +25,15 @@ import {
   gradeAssignmentSubmission,
 } from "@/lib/api";
 import SubmitAssignmentModal from "../../_components/SubmitAssignmentModal";
+import { HANDWRITING, hasAddon } from "../../../../_lib/addons";
+import { Notice } from "../../../../_components/Fields";
+import {
+  HANDWRITING_MIN_APPROVED,
+  analyzeAllSubmissionsForAssignment,
+  analyzeSubmission,
+  getEnrollmentStatus,
+  type BaselineEnrollmentStatus,
+} from "@/lib/forensics";
 import ConfirmDialog from "../../_components/ConfirmDialog";
 import StatusChip from "../../_components/StatusChip";
 import { downloadUpload } from "../../_lib/download";
@@ -70,6 +79,10 @@ export default function AssignmentDetailPage() {
   const [inputs, setInputs] = useState<Record<number, { grade: string; feedback: string }>>({});
   const [inputErrors, setInputErrors] = useState<Record<number, string>>({});
   const [saving, setSaving] = useState<Record<number, boolean>>({});
+  const [enrolment, setEnrolment] = useState<BaselineEnrollmentStatus | null | "unknown">(null);
+  const [analysingAll, setAnalysingAll] = useState(false);
+  const [analysing, setAnalysing] = useState<Record<number, boolean>>({});
+  const [analysisNote, setAnalysisNote] = useState<string | null>(null);
 
   const isTeacher = user?.role === "Faculty" || user?.role === "Admin";
 
@@ -89,6 +102,9 @@ export default function AssignmentDetailPage() {
         const enrolled = (await fetchMyCourses(1, 100)).some((rc) => rc.course_id === courseId);
         setIsEnrolled(enrolled);
         if (enrolled) setMine(await getStudentSubmissionForAssignment(assignmentId, u.id).catch(() => null));
+        if (a.requires_handwriting && hasAddon(u, HANDWRITING)) {
+          setEnrolment(await getEnrollmentStatus().catch(() => "unknown" as const));
+        }
       } else {
         setIsEnrolled(true);
         const [subs, students] = await Promise.all([fetchAssignmentSubmissions(assignmentId, 1, 100), fetchCourseStudents(courseId, 1, 100)]);
@@ -107,7 +123,8 @@ export default function AssignmentDetailPage() {
   }, [courseId, assignmentId, load]);
 
   // While a plagiarism check is running, refresh every 2 seconds until it's done.
-  const checking = !!assignment?.requires_typed_plagiarism;
+  const handwriting = !!assignment?.requires_handwriting && hasAddon(user, HANDWRITING);
+  const checking = !!assignment?.requires_typed_plagiarism || handwriting;
   const mineBusy = checking && !!mine && !mine.forensic_analysis_completed && (mine.forensic_progress ?? 0) < 100;
   const allBusy = checking && all.some((s) => !s.forensic_analysis_completed && (s.forensic_progress ?? 0) < 100);
   useEffect(() => {
@@ -185,7 +202,7 @@ export default function AssignmentDetailPage() {
   const coding = assignment.is_coding_assignment;
 
   const plagiarismBlock = (s: AssignmentSubmission) => {
-    if (!assignment.requires_typed_plagiarism) return null;
+    if (!assignment.requires_typed_plagiarism && !handwriting) return null;
     if (!s.forensic_analysis_completed) {
       return <p className="text-sm text-gray-700" role="status">Plagiarism check running{typeof s.forensic_progress === "number" && s.forensic_progress > 0 ? `, ${s.forensic_progress}%` : ""}…</p>;
     }
@@ -200,6 +217,59 @@ export default function AssignmentDetailPage() {
       </p>
     );
   };
+
+  const writerBlock = (s: AssignmentSubmission) => {
+    if (!handwriting) return null;
+    const st = s.writer_verification_status;
+    const score = s.writer_similarity_score;
+    const tone = st === "verified" ? "success" : st === "flagged" ? "danger" : st === "review_needed" ? "warning" : "neutral";
+    const label = st === "verified" ? "Handwriting matches" : st === "flagged" ? "Handwriting doesn't match" : st === "review_needed" ? "Needs a human look" : s.forensic_analysis_completed ? "No handwriting result" : "Handwriting check pending";
+    return (
+      <div className="space-y-2 rounded-md border border-gray-200 bg-gray-50 p-3">
+        <p className="flex flex-wrap items-center gap-2 text-sm">
+          <StatusChip tone={tone}>{label}</StatusChip>
+          {typeof score === "number" && <span className="tabular-nums text-gray-900">{score.toFixed(0)}% match with their samples</span>}
+        </p>
+        <p className="text-xs text-gray-700">A prompt for you to look, not proof. Open the review to see the writing side by side with their samples.</p>
+        <div className="flex flex-wrap gap-2">
+          <Link href={`/dashboard/forensics/review/${s.id}`} className="inline-flex min-h-11 items-center rounded-md border border-gray-300 bg-white px-4 text-sm font-medium hover:bg-gray-100">Open review</Link>
+          <Button label={analysing[s.id] ? "Analysing…" : s.forensic_analysis_completed ? "Analyse again" : "Analyse now"} color="white" small disabled={!!analysing[s.id]} onClick={() => runAnalysis(s.id)} />
+        </div>
+      </div>
+    );
+  };
+
+  const enrol = enrolment && enrolment !== "unknown" ? enrolment : null;
+  const needEnrolment = !isTeacher && handwriting && !!enrol && enrol.approved_samples < HANDWRITING_MIN_APPROVED;
+
+  async function runAnalysis(submissionId: number) {
+    setAnalysing((p) => ({ ...p, [submissionId]: true }));
+    setAnalysisNote(null);
+    try {
+      await analyzeSubmission(submissionId);
+      setAnalysisNote("Analysis started. Results appear here in a moment.");
+      setAll(await fetchAssignmentSubmissions(assignmentId, 1, 100));
+    } catch (e) {
+      setActionError(e instanceof ApiError ? e.message : "Couldn't start the analysis.");
+    } finally {
+      setAnalysing((p) => ({ ...p, [submissionId]: false }));
+    }
+  }
+
+  async function runAnalysisForAll() {
+    setAnalysingAll(true);
+    setAnalysisNote(null);
+    setActionError(null);
+    try {
+      const r = await analyzeAllSubmissionsForAssignment(assignmentId);
+      setAnalysisNote(`Analysed ${r.analyzed} of ${r.total_submissions} waiting submissions${r.failed ? `; ${r.failed} couldn't be analysed` : ""}.`);
+      setAll(await fetchAssignmentSubmissions(assignmentId, 1, 100));
+    } catch (e) {
+      setActionError(e instanceof ApiError ? e.message : "Couldn't analyse the submissions.");
+    } finally {
+      setAnalysingAll(false);
+    }
+  }
 
   return (
     <SectionMain>
@@ -232,6 +302,7 @@ export default function AssignmentDetailPage() {
           <div><dt className="text-gray-700">Marks</dt><dd className="font-semibold">{formatMarks(assignment.total_marks)}</dd></div>
           <div><dt className="text-gray-700">Status</dt><dd className="font-semibold">{locked ? "Locked" : closed ? "Past deadline" : "Open"}</dd></div>
           {assignment.requires_typed_plagiarism && <div><dt className="text-gray-700">Plagiarism check</dt><dd className="font-semibold">On</dd></div>}
+          {handwriting && <div><dt className="text-gray-700">Handwriting verification</dt><dd className="font-semibold">On</dd></div>}
         </dl>
       </section>
 
@@ -251,7 +322,7 @@ export default function AssignmentDetailPage() {
                   <Button label="Download" color="white" small onClick={() => download(mine.upload!.id, mine.upload!.name)} />
                 </p>
               )}
-              {checking && !mine.forensic_analysis_completed && <p role="status" className="text-sm text-gray-700">Your file is being checked for similarity to other submissions…</p>}
+              {checking && !mine.forensic_analysis_completed && <p role="status" className="text-sm text-gray-700">{handwriting ? "Your handwritten work is being checked…" : "Your file is being checked for similarity to other submissions…"}</p>}
               {mine.grade !== null && (
                 <div className="border-t border-gray-200 pt-4">
                   <p className="font-serif text-2xl font-semibold tabular-nums">{formatMarks(mine.grade)} <span className="text-base font-normal text-gray-700">out of {formatMarks(assignment.total_marks)}</span></p>
@@ -274,7 +345,17 @@ export default function AssignmentDetailPage() {
               ) : (
                 <>
                   <p className="mb-3 text-sm text-gray-800">{closed ? "The deadline has passed, but late submissions are still accepted." : "You haven't submitted yet."}</p>
-                  <Button label="Submit assignment" color="info" onClick={() => setSubmitOpen(true)} />
+                  {needEnrolment && enrol && (
+                    <Notice kind="warning" className="mb-3">
+                      <p className="font-semibold">Enrol your handwriting first</p>
+                      <p className="mt-1">This assignment is checked against your handwriting. You need {HANDWRITING_MIN_APPROVED} approved samples and you have {enrol.approved_samples}.</p>
+                      <p className="mt-2"><Link href="/dashboard/handwriting/enroll" className="font-semibold underline">Add handwriting samples</Link></p>
+                    </Notice>
+                  )}
+                  {handwriting && enrolment === "unknown" && (
+                    <Notice kind="info" className="mb-3">We couldn&rsquo;t check your handwriting enrolment just now. You can still submit, but the check works best once you have {HANDWRITING_MIN_APPROVED} approved samples.</Notice>
+                  )}
+                  <Button label="Submit assignment" color="info" disabled={!!needEnrolment} onClick={() => setSubmitOpen(true)} />
                 </>
               )}
             </div>
@@ -288,6 +369,13 @@ export default function AssignmentDetailPage() {
           <p className="mb-3 text-sm text-gray-700">
             {all.length} of {roster.length} submitted · {all.filter((s) => s.grade !== null).length} marked. Work that needs marking is listed first.
           </p>
+          {handwriting && (
+            <div className="mb-3 flex flex-wrap items-center gap-3">
+              <Button label={analysingAll ? "Analysing…" : "Analyse all submissions"} color="white" small disabled={analysingAll || all.length === 0} onClick={runAnalysisForAll} />
+              <span className="text-sm text-gray-700">Runs the handwriting check on every submission that hasn&rsquo;t been analysed. It can take a minute or more.</span>
+            </div>
+          )}
+          {analysisNote && <Notice kind="info" className="mb-3">{analysisNote}</Notice>}
           {roster.length === 0 ? (
             <EmptyState title="No students are enrolled">Submissions appear here once students join the course.</EmptyState>
           ) : (
@@ -322,6 +410,7 @@ export default function AssignmentDetailPage() {
                             <Button label="Download" color="white" small onClick={() => download(s.upload!.id, s.upload!.name)} />
                           </p>
                         )}
+                        {writerBlock(s)}
                         {plagiarismBlock(s)}
                         <form
                           className="grid gap-3 sm:grid-cols-[10rem_1fr]"

@@ -6,6 +6,7 @@ import CardBoxModal from "../../../_components/CardBox/Modal";
 import FormField from "../../../_components/FormField";
 import { createAssignmentWithFile, updateAssignmentWithFile, Assignment, API_BASE_URL } from "@/lib/api";
 import { ApiError } from "@/lib/api";
+import { HANDWRITING, useAddons } from "../../../_lib/addons";
 
 interface CreateAssignmentModalProps {
   isActive: boolean;
@@ -23,6 +24,8 @@ export default function CreateAssignmentModal({
   onSuccess,
 }: CreateAssignmentModalProps) {
   const isEdit = !!assignment;
+  const { has } = useAddons();
+  const handwritingAddon = has(HANDWRITING);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [removeFile, setRemoveFile] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -36,6 +39,7 @@ export default function CreateAssignmentModal({
     requires_typed_plagiarism: boolean;
     is_coding_assignment: boolean;
     difficulty: string;
+    requires_handwriting: boolean;
   }) => {
     setSaveError(null);
     try {
@@ -51,7 +55,8 @@ export default function CreateAssignmentModal({
           values.is_coding_assignment,
           selectedFile || undefined,
           removeFile,
-          values.difficulty
+          values.difficulty,
+          handwritingAddon ? values.requires_handwriting : undefined
         );
       } else {
         await createAssignmentWithFile(
@@ -64,7 +69,8 @@ export default function CreateAssignmentModal({
           values.requires_typed_plagiarism,
           values.is_coding_assignment,
           selectedFile || undefined,
-          values.difficulty
+          values.difficulty,
+          handwritingAddon ? values.requires_handwriting : undefined
         );
       }
 
@@ -89,6 +95,7 @@ export default function CreateAssignmentModal({
     requires_typed_plagiarism: assignment?.requires_typed_plagiarism ?? false,
     is_coding_assignment: assignment?.is_coding_assignment ?? false,
     difficulty: assignment?.difficulty || "Medium",
+    requires_handwriting: assignment?.requires_handwriting ?? false,
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -244,6 +251,26 @@ export default function CreateAssignmentModal({
               </Field>
             )}
           </FormField>
+
+          {handwritingAddon && (
+            <FormField label="Handwriting verification" labelFor="requires_handwriting" help="Students hand in handwritten work. It is read, compared with their enrolled handwriting and checked for similarity. Students need approved handwriting samples first.">
+              {({ className }) => (
+                <Field name="requires_handwriting" id="requires_handwriting">
+                  {({ field }: any) => (
+                    <select
+                      {...field}
+                      className={className}
+                      value={values.requires_handwriting ? "true" : "false"}
+                      onChange={(e) => setFieldValue("requires_handwriting", e.target.value === "true")}
+                    >
+                      <option value="false">No - Regular assignment</option>
+                      <option value="true">Yes - Verify the handwriting</option>
+                    </select>
+                  )}
+                </Field>
+              )}
+            </FormField>
+          )}
 
           <FormField label="Difficulty Level" labelFor="difficulty">
             {({ className }) => (

@@ -84,6 +84,27 @@ def test_file_endpoint_requires_login_and_owning_institution(two_inst, tmp_path,
     assert mt.client.get("/api/files/../../etc/passwd", headers=alpha).status_code in (404, 403)
 
 
+def test_file_endpoint_serves_keys_stored_at_the_storage_root(two_inst, tmp_path, monkeypatch):
+    """Keys written with save_path() (e.g. handwriting baselines) live at the storage root, not under data/."""
+    from app.core import storage as storage_module
+
+    mt, a, b, wa, wb = two_inst
+    provider = storage_module.LocalStorageProvider(tmp_path)
+    monkeypatch.setattr(storage_module, "_provider", provider)
+    src = tmp_path / "src.png"
+    src.write_bytes(b"\x89PNG baseline")
+    key = f"i{a}/handwriting_baselines/7/sample_1.png"
+    provider.save_path(src, key)
+    assert (tmp_path / key).exists() and not (tmp_path / "data" / key).exists()
+
+    alpha = mt.login(wa["student_email"])
+    bravo = mt.login(wb["student_email"])
+    ok = mt.client.get(f"/api/files/{key}", headers=alpha)
+    assert ok.status_code == 200 and ok.content == b"\x89PNG baseline"
+    assert mt.client.get(f"/api/files/{key}", headers=bravo).status_code == 404       # other institution
+    assert mt.client.get(f"/api/files/{key}").status_code == 401                      # anonymous
+
+
 def test_local_storage_refuses_path_traversal(tmp_path):
     from app.core.storage import LocalStorageProvider
 

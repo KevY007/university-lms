@@ -132,7 +132,7 @@ export default function AppShell({ children, area = "app", showChatWidget = fals
   const brand: ShellBrand = platform
     ? { name: "UniLMS", logoUrl: null, platform: true }
     : { name: user.institution?.name ?? "UniLMS", logoUrl: logoSrc(user.institution?.logo_url), platform: false };
-  const menuAside = platform ? getPlatformMenu() : getMenuAside(user.role);
+  const menuAside = platform ? getPlatformMenu() : getMenuAside(user.role, user.institution?.addons ?? []);
   const menuNavBar = getMenuNavBar(user.role);
   const layoutAsidePadding = "xl:pl-60";
   const inSupport = !!user.impersonated_by;
