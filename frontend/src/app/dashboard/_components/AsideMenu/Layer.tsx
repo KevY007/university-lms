@@ -38,8 +38,8 @@ export default function AsideMenuLayer({ menu, className = "", ...props }: Props
         >
           <div className="flex-1 flex items-center justify-center">
             <Image
-              src="/uw-large-preview.png"
-              alt="UniWise"
+              src="/logo-wordmark.png"
+              alt="University LMS"
               width={180}
               height={60}
               priority

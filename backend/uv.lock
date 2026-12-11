@@ -3680,7 +3680,7 @@ wheels = [
 ]
 
 [[package]]
-name = "uniwise-be"
+name = "university-lms-be"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

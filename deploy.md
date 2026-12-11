@@ -1,4 +1,4 @@
-UniWise deployment
+University LMS deployment
 
 Three things get deployed: the database on Supabase, the backend on a Hugging Face
 Space (Docker), the frontend on Vercel.

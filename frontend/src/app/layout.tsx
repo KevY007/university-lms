@@ -17,13 +17,13 @@ const inter = Inter({
   display: "swap",
 });
 
-const title = `UniWise`;
+const title = `University LMS`;
 
-const description = "UniWise - The future of education";
+const description = "University LMS - The future of education";
 
-const url = "https://uniwise.com";
+const url = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
-const image = `${url}/uw-large-preview.png`;
+const image = `${url}/logo-wordmark.png`;
 
 const imageWidth = "1920";
 

@@ -370,7 +370,7 @@ export default function AIChatPanel({ courseId, courseName, userRole = "Student"
               </div>
               <div>
                 <div className="font-bold text-white text-sm leading-tight flex items-center gap-1.5">
-                  UniWise {botLabel}
+                  University LMS {botLabel}
                   <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-semibold bg-emerald-400/30 text-emerald-100 border border-emerald-300/30">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse" />
                     Live
@@ -507,7 +507,7 @@ export default function AIChatPanel({ courseId, courseName, userRole = "Student"
                           <Icon path={mdiRobotHappy} size="0.9rem" className="text-white" />
                         </div>
                         <div className="min-w-0">
-                          <p className="text-white font-bold text-xs sm:text-sm truncate">UniWise {botLabel}</p>
+                          <p className="text-white font-bold text-xs sm:text-sm truncate">University LMS {botLabel}</p>
                           <p className="text-indigo-200 text-[9px] sm:text-[10px]">{isTeacher ? "Teaching Assistant" : "AI Learning Assistant"}</p>
                         </div>
                         <span className="ml-auto shrink-0">

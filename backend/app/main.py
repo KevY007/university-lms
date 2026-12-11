@@ -25,8 +25,8 @@ sys.stdout.reconfigure(line_buffering=True) if hasattr(sys.stdout, 'reconfigure'
 
 def create_app() -> FastAPI:
     app_ = FastAPI(
-        title="UniWise Backend API",
-        description="Backend API for the UniWise project.",
+        title="University LMS Backend API",
+        description="Backend API for University LMS.",
         version="1.0.0",
         # docs_url=None if config.ENVIRONMENT == "production" else "/docs",
         # redoc_url=None if config.ENVIRONMENT == "production" else "/redoc",

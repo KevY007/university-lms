@@ -221,7 +221,7 @@ class TestOutputValidator:
             assert q.get("marks") == 1.0
 
     def test_difficulty_levels_accepted(self):
-        """Parser works for all 4 UniWise difficulty labels."""
+        """Parser works for all 4 difficulty labels."""
         for difficulty in ["Easy", "Conceptual", "Scenario-based", "Logical"]:
             questions = _parse(_make_mock_output(2, difficulty=difficulty))
             assert len(questions) == 2, f"Failed for difficulty={difficulty}"

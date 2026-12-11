@@ -1,4 +1,4 @@
-# UniWise
+# University LMS
 
 An LMS with built-in AI tooling (chatbot, quiz and assignment generation) and
 academic-integrity features (handwriting forensics, OCR, plagiarism detection).
@@ -77,6 +77,7 @@ requires `backend/.env` to exist with a syntactically valid `DATABASE_URL`.
 | Key | What it controls |
 |---|---|
 | `NEXT_PUBLIC_API_URL` | Backend base URL — `http://localhost:8000` locally. Baked into the bundle at build time, so rebuild after changing it. |
+| `NEXT_PUBLIC_SITE_URL` | Public URL of the frontend, used for social-preview (Open Graph / Twitter) links. Optional — defaults to `http://localhost:3000`. |
 
 ## Running without Supabase
 
